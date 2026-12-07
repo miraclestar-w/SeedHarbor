@@ -39,7 +39,9 @@ def verify_install(wheel, lock, *, report=None):
     if not uv:
         raise RuntimeError('Install uv before verifying distribution packages')
     with tempfile.TemporaryDirectory(prefix='seedharbor-install-') as name:
-        root = Path(name)
+        # macOS exposes /var through /private/var, and CI can use other temp
+        # symlinks. Compare canonical paths without relaxing install isolation.
+        root = Path(name).resolve()
         env_root = root / 'environment'
         env = isolated_environment(root / 'data', 1)
         def run(args):
@@ -52,7 +54,7 @@ def verify_install(wheel, lock, *, report=None):
         run([uv, 'pip', 'check', '--python', str(python)])
         location = subprocess.check_output([str(python), '-I', '-c',
             'import qbclean; print(qbclean.__file__)'], cwd=root, env=env, text=True, encoding='utf-8').strip()
-        if not Path(location).is_relative_to(env_root):
+        if not Path(location).resolve().is_relative_to(env_root.resolve()):
             raise AssertionError('Application was imported from the development checkout')
         results = []
         for password in (None, secrets.token_urlsafe(24)):

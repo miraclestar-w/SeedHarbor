@@ -142,6 +142,10 @@ def show_error(message):
 
 
 def run_window(backend, directory, *, smoke_report=None):
+    def progress(stage):
+        if smoke_report:
+            Path(smoke_report).write_text(json.dumps({'status': 'running', 'stage': stage}), encoding='utf-8')
+    progress('importing native webview')
     import webview
     webview.settings['ALLOW_DOWNLOADS'] = True
     webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
@@ -166,9 +170,12 @@ def run_window(backend, directory, *, smoke_report=None):
 
     def boot():
         try:
+            progress('starting local backend')
             backend.start()
             if backend.stopping.is_set():
                 return
+            progress('opening local page')
+            window.events.loaded.clear()
             window.load_url(backend.url)
             if smoke_report:
                 from .desktop_check import check_window
@@ -182,6 +189,7 @@ def run_window(backend, directory, *, smoke_report=None):
                 detail = str(exc) if isinstance(exc, RuntimeError) else '请检查安装包完整性与数据目录权限后重试。'
                 window.load_html(message_page('暂时无法启动', detail))
 
+    progress('starting native event loop')
     webview.start(boot, gui='edgechromium' if sys.platform == 'win32' else None,
         private_mode=False, storage_path=str(Path(directory) / 'webview'), debug=False,
         localization={'global.quit': '退出', 'global.cancel': '取消', 'global.saveFile': '保存文件',
@@ -199,6 +207,18 @@ def main(argv=None):
     report = report.resolve() if report else None
     if report:
         report.write_text(json.dumps({'status': 'running'}), encoding='utf-8')
+    trace_log = None
+    if report:
+        # Windowed Windows binaries have no stderr. Test-only diagnostics must
+        # survive a hung GUI and must never open real application data.
+        import faulthandler
+        trace_log = report.with_suffix('.log').open('w', encoding='utf-8', buffering=1)
+        if sys.stdout is None:
+            sys.stdout = trace_log
+        if sys.stderr is None:
+            sys.stderr = trace_log
+        faulthandler.enable(file=trace_log)
+        faulthandler.dump_traceback_later(120, file=trace_log)
     temp = tempfile.TemporaryDirectory(prefix='seedharbor-desktop-check-') if report else None
     backend = None
     try:
@@ -230,6 +250,14 @@ def main(argv=None):
     finally:
         if temp:
             temp.cleanup()
+        if trace_log:
+            faulthandler.cancel_dump_traceback_later()
+            faulthandler.disable()
+            if sys.stdout is trace_log:
+                sys.stdout = None
+            if sys.stderr is trace_log:
+                sys.stderr = None
+            trace_log.close()
 
 
 if __name__ == '__main__':

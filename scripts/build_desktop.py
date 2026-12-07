@@ -116,7 +116,14 @@ def main():
         env['PYTHONUTF8'] = '1'
         for mode in ['backend-test'] + (['smoke-test'] if args.native_smoke else []):
             report = temp / (mode + '.json')
-            process = subprocess.run([str(executable), '--' + mode, str(report)], cwd=temp, env=env, timeout=150)
+            print('Checking packaged ' + mode, flush=True)
+            try:
+                process = subprocess.run([str(executable), '--' + mode, str(report)], cwd=temp, env=env, timeout=150)
+            except subprocess.TimeoutExpired:
+                for path in (report, report.with_suffix('.log')):
+                    if path.exists():
+                        print(path.read_text(encoding='utf-8')[-12000:], flush=True)
+                raise
             if process.returncode:
                 if report.exists():
                     print(report.read_text(encoding='utf-8'), flush=True)

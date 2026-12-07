@@ -71,10 +71,17 @@ def check_backend(backend):
 
 
 def check_window(window, backend, report):
+    def progress(stage):
+        Path(report).write_text(json.dumps({'status': 'running', 'stage': stage}), encoding='utf-8')
+    progress('backend checks')
     result = check_backend(backend)
     def js(expression):
         # evaluate_js wraps the code in eval(), which our CSP intentionally forbids.
         return json.loads(window.run_js('JSON.stringify((() => {' + expression + '})())'))
+    progress('waiting for native page load')
+    if not window.events.loaded.wait(30):
+        raise RuntimeError('Desktop page load timed out')
+    progress('waiting for UI initialization')
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
         try:
@@ -89,9 +96,11 @@ def check_window(window, backend, report):
     if '初始化失败' in notice:
         raise RuntimeError('Desktop UI initialization failed')
     for page in ('settings', 'sites', 'crossseed', 'disk', 'overview'):
+        progress('navigation: ' + page)
         actual = js('showPage(' + json.dumps(page) + '); return document.body.dataset.page')
         if actual != page:
             raise AssertionError('Desktop navigation failed')
+    progress('appearance and preferences')
     if js("chooseAppearance('theme','light');return document.documentElement.dataset.theme") != 'light':
         raise AssertionError('Desktop appearance failed')
     saved = js("return localStorage.getItem('seedharbor.appearance')")
@@ -99,6 +108,7 @@ def check_window(window, backend, report):
         raise AssertionError('Desktop preferences unavailable')
     # Exercise the actual closing handler registered on the native window.
     state = backend.module.state
+    progress('busy close protection')
     with state.lock:
         state.job = {'status': 'running', 'kind': 'execute'}
     try:
@@ -108,6 +118,7 @@ def check_window(window, backend, report):
         with state.lock:
             state.job = None
     window.events.loaded.clear()
+    progress('page reload')
     window.load_url(backend.url)
     if not window.events.loaded.wait(20):
         raise RuntimeError('Desktop page reload timed out')
