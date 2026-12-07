@@ -3,10 +3,10 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = n => Number(n || 0).toLocaleString('zh-CN');
-const bytes = n => {n=Number(n||0);const units=['B','KiB','GiB','TiB','PiB'];if(n<1024)return `${number(n)} B`;if(n<1048576)return `${(n/1024).toFixed(1)} KiB`;if(n<1073741824)return `${(n/1048576).toFixed(1)} MiB`;if(n<1099511627776)return `${(n/1073741824).toFixed(2)} GiB`;return `${(n/1099511627776).toFixed(2)} TiB`;};
+const bytes = n => {n=Number(n||0);if(n<1024)return `${number(n)} B`;if(n<1048576)return `${(n/1024).toFixed(1)} KiB`;if(n<1073741824)return `${(n/1048576).toFixed(1)} MiB`;if(n<1099511627776)return `${(n/1073741824).toFixed(2)} GiB`;return `${(n/1099511627776).toFixed(2)} TiB`;};
 const names={overview:'总览',sites:'全部站点',crossseed:'多站做种',disk:'磁盘空间',settings:'目录与连接'};
 const groupNames={idle:'长期无传输',cumulative:'累计表现低',large:'大体积低回报',anomaly:'异常',exit:'整站清退'};
-let appReady=false,connectionConfig=null;
+let appReady=false,connectionConfig=null,catalogInfo=null;
 let token='', data=null, policy=null, page='overview', diskPage=1;
 let policySaving=false,savedSitePolicy=null,previewPending=false,previewSession=null,dialogRevision=0,accessMode='local';
 let pendingExecution='',pageRevision=0,jobResultView=null,readyResult=null,pollInFlight=null,jobGeneration=0,jobSubmissionPending=false;
@@ -82,7 +82,7 @@ function renderQbMetadata(){
 let siteView='all';
 const siteIcon=s=>`<span class="site-icon ${s.icon?'':'monogram'}">${s.icon?`<img src="${esc(s.icon)}" alt="${esc(s.name)} 图标" loading="lazy">`:esc(s.recognized?s.name.slice(0,2).toUpperCase():'?')}</span>`;
 const siteAmount=s=>measuredStorage(s);
-function renderMapping(){const c=data?.site_catalog;$('#mapping-summary').textContent=c?`${c.total_hosts} 个 tracker 域名 · ${c.recognized_sites} 个已识别站点 · ${c.unmatched_hosts.length} 个域名待确认`:'';$('#mapping-source').textContent=c?`PT-depiler · ${c.entries} 站 · ${c.revision.slice(0,8)}`:'';}
+function renderMapping(){const c=data?.site_catalog,synced=catalogInfo?.synced_at?' · GitHub 同步 '+new Date(catalogInfo.synced_at*1000).toLocaleString('zh-CN'):'';$('#mapping-summary').textContent=c?`${c.total_hosts} 个 tracker 域名 · ${c.recognized_sites} 个已识别站点 · ${c.unmatched_hosts.length} 个域名待确认`:'';$('#mapping-source').textContent=c?`站点库 · ${c.entries} 站 · ${c.revision.slice(0,8)}${synced}`:(synced?synced.slice(3):'');}
 function renderSites(refreshMetadata=true){
  const allSites=data?.sites||[],sites=allSites.filter(visibleStorageSite),c=data?.site_catalog;
  if(refreshMetadata){renderMapping();renderQbMetadata();}$('#cross-seed').checked=policy?.include_cross_seed||false;
@@ -190,22 +190,59 @@ function renderSettingsSummary(){
 }
 function fillSettings(connection){connectionConfig=connection;const form=$('#connection-form');Object.entries(connection).forEach(([k,v])=>{if(form.elements[k]){if(form.elements[k].type==='checkbox')form.elements[k].checked=v;else form.elements[k].value=v;}});renderConnectionOptions();$('#path-maps').value=policy.path_maps.map(x=>x.from+' = '+x.to).join('\n');$('#site-aliases').value=Object.entries(policy.aliases).map(([a,b])=>a+' = '+b).join('\n');}
 let connectionSaving=false;
-async function saveConnection(){
- const form=$('#connection-form'),value=Object.fromEntries(new FormData(form));
- for(const key of ['qb_enabled','transmission_enabled'])value[key]=form.elements[key].checked;
- value.ssh_port=Number(value.ssh_port);latestRequest('connection-health');
- await api('connection',value);
- connectionConfig=Object.fromEntries(Object.entries(value).filter(([key])=>!key.endsWith('_password')));
- for(const key of ['qb_password','transmission_password','ssh_password'])if(form.elements[key].value===value[key])form.elements[key].value='';
- latestRequest('connection-health');connectionHealth=null;renderConnectionHealth();clearCleanupSelection();await reload();
+function validateConnectionCard(key){
+ const form=$('#connection-form');if(!form)return;
+ if(key==='qb'||key==='transmission'){
+  const url=form.elements[key+'_url'];
+  if(form.elements[key+'_enabled']?.checked&&(!url?.value.trim()||!url.checkValidity())){url?.reportValidity();throw Error('请先填写有效的下载器管理地址');}
+ }
+ if(key==='nas'&&form.elements.ssh_enabled?.checked){
+  for(const name of ['ssh_host','ssh_port','ssh_username']){
+   const el=form.elements[name];
+   if(!el?.value.trim()||!el.checkValidity()){el?.reportValidity();throw Error('请先填写完整的 NAS 主机、端口和用户名');}
+  }
+ }
 }
-async function connectionAction(action){
+async function saveConnection(cardKey=''){
+ if(cardKey)validateConnectionCard(cardKey);
+ const form=$('#connection-form'),value=Object.fromEntries(new FormData(form));
+ for(const key of ['qb_enabled','transmission_enabled','ssh_enabled'])value[key]=Boolean(form.elements[key]?.checked);
+ value.ssh_port=Number(value.ssh_port||22);latestRequest('connection-health');
+ const saved=await api('connection',value);
+ connectionConfig=saved?.connection||Object.fromEntries(Object.entries(value).filter(([key])=>!key.endsWith('_password')));
+ if(form.elements.ssh_fingerprint)form.elements.ssh_fingerprint.value=connectionConfig.ssh_fingerprint||'';
+ for(const key of ['qb_password','transmission_password','ssh_password'])if(form.elements[key]?.value===value[key])form.elements[key].value='';
+ latestRequest('connection-health');connectionHealth=null;renderConnectionOptions();clearCleanupSelection();await reload();
+}
+async function connectionAction(action,cardKey=''){
  if(connectionSaving||busy)return;connectionSaving=true;
- const controls=[...$('#connection-form').elements],disabled=controls.map(el=>el.disabled);
+ const controls=[...$('#connection-form').elements,...$$('.connection-toolbar button')],disabled=controls.map(el=>el.disabled);
  // Capture form values before disabling inputs (FormData omits disabled fields).
- const saving=saveConnection();controls.forEach(el=>el.disabled=true);
+ const saving=saveConnection(cardKey);controls.forEach(el=>el.disabled=true);
  try{await saving;await action();}
- finally{connectionSaving=false;controls.forEach((el,i)=>el.disabled=disabled[i]||busy);renderSetup();}
+ finally{connectionSaving=false;controls.forEach((el,i)=>el.disabled=disabled[i]||busy);renderConnectionOptions();renderSetup();}
+}
+function addConnection(key){
+ const form=$('#connection-form');if(!form||busy||connectionSaving)return;
+ const field=key==='nas'?'ssh_enabled':key+'_enabled';
+ if(form.elements[field])form.elements[field].checked=true;
+ renderConnectionOptions();
+ const focusName=key==='nas'?'ssh_host':key+'_url';
+ form.elements[focusName]?.focus();
+}
+async function removeConnection(key){
+ const form=$('#connection-form');if(!form||busy||connectionSaving)return;
+ const field=key==='nas'?'ssh_enabled':key+'_enabled';
+ if(form.elements[field])form.elements[field].checked=false;
+ if(key==='nas'){
+  for(const n of ['ssh_host','ssh_username','ssh_password','ssh_key','ssh_fingerprint'])if(form.elements[n])form.elements[n].value='';
+  if(form.elements.ssh_port)form.elements.ssh_port.value='22';
+  $('#ssh-result')?.classList.add('hidden');
+ }else{
+  for(const n of [key+'_url',key+'_username',key+'_password'])if(form.elements[n])form.elements[n].value='';
+ }
+ renderConnectionOptions();
+ await connectionAction(async()=>{toast('已移除连接设置。');});
 }
 
 function collectSiteModes(){for(const el of $$('[data-rule]')){const s=data.sites.find(s=>s.id===el.dataset.rule);policy.sites[s.id]={...(policy.sites[s.id]||structuredClone(s.rule)),mode:el.value};}policy.include_cross_seed=$('#cross-seed').checked;}
@@ -242,7 +279,7 @@ async function inspectTask(hash,fromSite=null,fromGroup=null){const t=data.tasks
  await loadMore();
 }}
 
-function setBusy(value){if(busy===value)return;busy=value;if(typeof updateInfo!=='undefined'&&updateInfo)showUpdateStatus(updateInfo);renderSetup();renderConnectionHealth();renderCache();renderStorageStatus();for(const id of ['sync-labels-button','refresh-button','details-button','disk-button','save-rules','preview-button','host-key','test-ssh','disk-match-page'])$('#'+id).disabled=value;$$('#connection-form button,#scope-form button').forEach(b=>b.disabled=value);if(scopeDraft)renderDirectoryHistory();renderSiteSaveState();renderDisk();renderCrossSeed();}
+function setBusy(value){if(busy===value)return;busy=value;if(typeof updateInfo!=='undefined'&&updateInfo)showUpdateStatus(updateInfo);renderSetup();renderConnectionHealth();renderCache();renderStorageStatus();for(const id of ['sync-labels-button','refresh-button','details-button','disk-button','save-rules','preview-button','disk-match-page','match-site-labels','sync-catalog-button']){const el=$('#'+id);if(el)el.disabled=value;}$$('#connection-form button,.connection-toolbar button,#scope-form button').forEach(b=>b.disabled=value);if(scopeDraft)renderDirectoryHistory();renderSiteSaveState();renderDisk();renderCrossSeed();}
 function renderReadyResult(){
  $('#ready-result').classList.toggle('hidden',!readyResult);
  if(readyResult)$('#ready-result-message').textContent=readyResult.kind==='diagnostics'?'连接诊断已完成。':'清理结果已更新。';
@@ -355,9 +392,62 @@ on('#disk-search','input',()=>{diskPage=1;renderDisk();});on('#disk-type','chang
 on('#disk-body','change',e=>{const p=e.target.dataset.orphan;if(p){e.target.checked?orphans.add(p):orphans.delete(p);e.target.closest('tr').classList.toggle('task-selected',e.target.checked);activePlan=null;renderSelection();}});
 on('#select-directory','click',()=>{if(!data?.disk_scanned||data.disk_errors.length)throw Error('请先完成无错误的磁盘扫描。');const dirs=groupFileDirectories(diskRows());modal('按目录勾选未关联文件',`<p class="muted">仅勾选当前类型和路径筛选结果中，该目录直属的未关联文件。已关联任务的文件不会被选中。</p><div class="table-scroll"><table><thead><tr><th>目录</th><th>文件</th><th>逻辑大小</th><th></th></tr></thead><tbody>${dirs.map(v=>`<tr><td class="path-cell">${esc(v.path)}</td><td>${v.count}</td><td>${bytes(v.size)}</td><td><button class="button small" data-dir="${esc(v.key)}">勾选</button></td></tr>`).join('')}</tbody></table></div>`);$$('[data-dir]').forEach(b=>b.addEventListener('click',()=>{let n=0;for(const f of diskRows())if(directoryKey(fileDirectory(f.path))===b.dataset.dir){orphans.add(f.path);n++;}renderDisk();renderSelection();b.textContent='已勾选 '+n+' 项';b.disabled=true;}));});
 on('#clear-selection','click',()=>{if(busy)return;selected.clear();orphans.clear();activePlan=null;renderSelection();renderDisk();});
-on('#connection-form','submit',e=>{e.preventDefault();return connectionAction(async()=>{await checkConnections(true);toast('连接已保存；检查结果见状态栏。');});});
-on('#host-key','click',()=>connectionAction(async()=>{const key=await api('ssh/host',{});$('#ssh-result').classList.remove('hidden');$('#ssh-result').innerHTML=`主机 ${esc(key.host)}:${key.port} · ${esc(key.algorithm)}<br><strong>${esc(key.fingerprint)}</strong><br>请与 NAS 上的 SSH 主机指纹核对，确认后填入“已核对的主机指纹”并保存。`;}));
-on('#test-ssh','click',()=>connectionAction(async()=>{const result=await api('ssh/test',{});$('#ssh-result').classList.remove('hidden');$('#ssh-result').textContent=`SSH 已连接 ${result.hostname}，Python ${result.python}，UID ${result.uid}。`;}));
+on('#connection-form','submit',e=>{e.preventDefault();return connectionAction(async()=>{await checkConnections(true);toast('连接已保存。');});});
+on('.connection-toolbar','click',e=>{const add=e.target.closest('[data-add-connection]');if(add)addConnection(add.dataset.addConnection);});
+on('#connection-form','click',e=>{
+ const remove=e.target.closest('[data-remove-connection]');if(remove)return removeConnection(remove.dataset.removeConnection);
+ const save=e.target.closest('[data-save-connection]');
+ if(save){const key=save.dataset.saveConnection;return connectionAction(async()=>{await checkConnections(true,key);toast('已保存并检查连接。');},key);}
+ const test=e.target.closest('[data-test-connection]');
+ if(test){
+  const key=test.dataset.testConnection;
+  if(key==='nas'){
+   return connectionAction(async()=>{
+    const result=await api('ssh/test',{});
+    if(result.fingerprint&&connectionConfig){
+     connectionConfig.ssh_fingerprint=result.fingerprint;
+     if($('#connection-form')?.elements?.ssh_fingerprint)$('#connection-form').elements.ssh_fingerprint.value=result.fingerprint;
+     renderSshFingerprint();
+    }
+    const box=$('#ssh-result');if(box){box.classList.remove('hidden');box.textContent=`NAS 已连接 ${result.hostname}，Python ${result.python}，UID ${result.uid}。`;}
+    await checkConnections(true,'nas');
+    toast('NAS 连接正常。');
+   },'nas');
+  }
+  return connectionAction(async()=>{await checkConnections(true,key);toast('连接测试完成，结果见状态标签。');},key);
+ }
+});
+if($('#reset-ssh-fingerprint'))on('#reset-ssh-fingerprint','click',async()=>{
+ if(busy||connectionSaving)return;
+ const res=await api('ssh/reset-fingerprint',{});
+ if(res?.connection)connectionConfig=res.connection;
+ if($('#connection-form')?.elements?.ssh_fingerprint)$('#connection-form').elements.ssh_fingerprint.value='';
+ renderSshFingerprint();
+ toast('已重置 NAS 主机指纹，下次连接将自动重新记录。');
+});
+if($('#match-site-labels'))on('#match-site-labels','click',async()=>{
+ if(busy)return;
+ const btn=$('#match-site-labels');btn.disabled=true;
+ try{
+  const res=await api('sites/match-labels',{});
+  if(res.matched>0){
+   const b=await api('bootstrap');policy=b.policy;savedSitePolicy=structuredClone(policy);
+   await reload();
+   toast(`已根据下载器标签自动匹配 ${res.matched} 个站点域名。`);
+  }else{toast('当前没有可通过下载器标签自动匹配的新域名。');}
+ }finally{btn.disabled=busy;}
+});
+if($('#sync-catalog-button'))on('#sync-catalog-button','click',async()=>{
+ if(busy)return;
+ const btn=$('#sync-catalog-button'),origin=btn.textContent;btn.disabled=true;btn.textContent='正在从 GitHub 同步…';
+ try{
+  const res=await api('catalog/sync',{});
+  catalogInfo=res;
+  const b=await api('bootstrap');policy=b.policy;savedSitePolicy=structuredClone(policy);
+  await reload();
+  toast(`已从 GitHub 同步最新映射与资料（更新 ${res.updated_files?.length||0} 份配置${res.new_icons?`、${res.new_icons} 个新图标`:''}）。`);
+ }finally{btn.disabled=busy;btn.textContent=origin;}
+});
 
 function protectedReviewHtml(plan){
  const tasks=plan.overridden_tasks||[];if(!tasks.length)return '';
@@ -437,6 +527,6 @@ on('#view-ready-result','click',openReadyResult);
 on('#dismiss-ready-result','click',()=>{readyResult=null;renderReadyResult();});
 async function logout(){const r=await fetch('/auth/logout',{method:'POST',headers:{'X-Local-Token':token}});if(!r.ok)throw Error('退出失败，请刷新后重试');location.replace('/login');}
 on('#logout-button','click',logout);
-async function init(){try{const b=await api('bootstrap');token=b.token;accessMode=b.access?.mode||'local';$('#logout-button').classList.toggle('hidden',b.access?.mode!=='password');$('#runtime-label').textContent=b.access?.mode==='password'?'登录保护已启用':'本机访问';policy=b.policy;savedSitePolicy=structuredClone(policy);scopeInfo=await api('scope');fillSettings(b.connection);await reload();await loadHistoryStats();startConnectionHealth();showPage(location.hash.slice(1)||'overview');await poll();initUpdates(b.updates);appReady=true;}catch(e){notice('初始化失败：'+e.message);}}
+async function init(){try{const b=await api('bootstrap');token=b.token;accessMode=b.access?.mode||'local';catalogInfo=b.catalog||null;$('#logout-button').classList.toggle('hidden',b.access?.mode!=='password');$('#runtime-label').textContent=b.access?.mode==='password'?'登录保护已启用':'本机访问';policy=b.policy;savedSitePolicy=structuredClone(policy);scopeInfo=await api('scope');fillSettings(b.connection);await reload();await loadHistoryStats();startConnectionHealth();showPage(location.hash.slice(1)||'overview');await poll();initUpdates(b.updates);appReady=true;}catch(e){notice('初始化失败：'+e.message);}}
 bindCrossSeed();bindWorkspace();bindRowSelection();bindScopeEditor();bindAppearance();bindDiskMap();bindSettingsTools();
 init();

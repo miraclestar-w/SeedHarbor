@@ -8,25 +8,82 @@ from urllib.parse import urlsplit
 
 from .models import SiteRule, Thresholds
 
-CATALOG = json.loads((Path(__file__).parent / "data/pt-depiler.json").read_text(encoding='utf-8'))
-BY_ID = {"ptd:" + s["id"]: s for s in CATALOG["sites"]}
+_DATA_DIR = Path(__file__).parent / "data"
+_BUILTIN_ICONS = Path(__file__).parent / "static/site-icons"
+_EXTRA_ICON_DIR = None
+
+CATALOG = json.loads((_DATA_DIR / "pt-depiler.json").read_text(encoding='utf-8'))
+SITE_MAPPINGS = json.loads((_DATA_DIR / "site-mappings.json").read_text(encoding='utf-8')) if (_DATA_DIR / "site-mappings.json").is_file() else {"version": 1, "hosts": {}, "sites": []}
+BY_ID = {}
 HOSTS = collections.defaultdict(set)
-for site_id, site in BY_ID.items():
-    for field in ("urls", "legacyUrls", "trackerUrls"):
-        for url in site.get(field, []):
-            host = urlsplit(url).hostname.lower().rstrip(".")
-            HOSTS[host].add(site_id)
-            # A registered www website is also evidence for its bare domain.
-            if host.startswith("www."):
-                HOSTS[host[4:]].add(site_id)
 
 
 def normalize_host(host):
     return str(host).strip().lower().rstrip(".")
 
 
+def _rebuild_index():
+    BY_ID.clear()
+    HOSTS.clear()
+    for s in CATALOG.get("sites", []):
+        if isinstance(s, dict) and s.get("id") and s.get("name"):
+            BY_ID["ptd:" + s["id"]] = dict(s)
+    for extra in SITE_MAPPINGS.get("sites", []):
+        if not isinstance(extra, dict) or not extra.get("id") or not extra.get("name"):
+            continue
+        raw_id = str(extra["id"])
+        key = raw_id if raw_id.startswith(("ptd:", "custom:")) else "ptd:" + raw_id
+        merged = {**BY_ID.get(key, {}), **extra}
+        if key in BY_ID:
+            merged["aka"] = list(dict.fromkeys([*BY_ID[key].get("aka", []), *extra.get("aka", [])]))
+            for field in ("urls", "legacyUrls", "trackerUrls"):
+                merged[field] = list(dict.fromkeys([*BY_ID[key].get(field, []), *extra.get(field, [])]))
+        BY_ID[key] = merged
+    for site_id, site in BY_ID.items():
+        for field in ("urls", "legacyUrls", "trackerUrls"):
+            for url in site.get(field, []):
+                parsed_host = urlsplit(url).hostname if "://" in str(url) else str(url)
+                if not parsed_host:
+                    continue
+                host = normalize_host(parsed_host)
+                HOSTS[host].add(site_id)
+                if host.startswith("www."):
+                    HOSTS[host[4:]].add(site_id)
+    for raw_host, target in (SITE_MAPPINGS.get("hosts") or {}).items():
+        host = normalize_host(raw_host)
+        target_id = str(target).strip()
+        if host and target_id:
+            if target_id not in BY_ID and ("ptd:" + target_id) in BY_ID:
+                target_id = "ptd:" + target_id
+            if target_id in BY_ID:
+                HOSTS[host] = {target_id}
+
+
+_rebuild_index()
+
+
+def reload_catalog(*, pt_depiler=None, site_mappings=None, icon_dir=None):
+    global _EXTRA_ICON_DIR
+    if pt_depiler is not None:
+        CATALOG.clear()
+        CATALOG.update(pt_depiler)
+    if site_mappings is not None:
+        SITE_MAPPINGS.clear()
+        SITE_MAPPINGS.update(site_mappings)
+    if icon_dir is not None:
+        _EXTRA_ICON_DIR = Path(icon_dir)
+    _rebuild_index()
+    automatic_match.cache_clear()
+
+
 def site_icon(site_id):
-    return BY_ID.get(site_id, {}).get("icon", "")
+    icon = BY_ID.get(site_id, {}).get("icon", "")
+    if not icon:
+        return ""
+    filename = icon.rsplit("/", 1)[-1]
+    if _EXTRA_ICON_DIR and not (_BUILTIN_ICONS / filename).is_file() and (_EXTRA_ICON_DIR / filename).is_file():
+        return "/api/catalog/icons/" + filename
+    return icon
 
 
 @lru_cache(maxsize=4096)

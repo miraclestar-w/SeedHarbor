@@ -529,7 +529,8 @@ def test_transmission_credentials_are_memory_only_and_preserved_when_blank(conte
     value['transmission_username'] = 'changed'
     client.post('/api/connection', headers=headers, json=value)
     assert server.state.connection.transmission_password == ''
-    assert client.post('/api/connection', headers=headers, json={'qb_enabled': False}).status_code == 422
+    assert client.post('/api/connection', headers=headers, json={'qb_enabled': False}).status_code == 200
+    assert client.post('/api/connection', headers=headers, json={'qb_enabled': True}).status_code == 400
 
 
 def test_enabling_second_client_preserves_qb_cache_but_requires_combined_sync(context):
@@ -676,7 +677,7 @@ def test_personal_tiers_reject_duplicate_names_missing_builtins_and_bad_colors(c
 
 
 @pytest.mark.parametrize('payload', [
-    {'qb_enabled': False, 'transmission_enabled': False},
+    {'ssh_port': 70000},
     {'ssh_port': 'SECRET_MARKER'},
     {'qb_url': 'http://user:SECRET_MARKER@example.test'},
     {'qb_password': {'secret': 'SECRET_MARKER'}},

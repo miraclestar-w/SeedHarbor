@@ -29,15 +29,16 @@ class ConnectionStatus:
         with self.lock:
             return {**copy.deepcopy(self.values), 'checking': self.checking, 'interval_seconds': 60}
 
-    def check(self, connection, qb_factory, nas_factory, force=False, expected_generation=None, transmission_factory=None):
+    def check(self, connection, qb_factory, nas_factory, force=False, expected_generation=None, transmission_factory=None, service=None):
+        targets = (service,) if service in ('qb', 'transmission', 'nas') else ('qb', 'transmission', 'nas')
         with self.lock:
             if expected_generation is not None and expected_generation != self.generation:
                 return self.view()
             if self.checking:
                 return self.view()
-            checked = [v['checked_at'] for v in self.values.values()]
+            checked = [self.values[name]['checked_at'] for name in targets]
             ttl = 5 if force else 60
-            if all(checked) and time.time() - min(checked) < ttl:
+            if not service and all(checked) and time.time() - min(checked) < ttl:
                 return self.view()
             self.checking = True
             generation = self.generation
@@ -46,7 +47,7 @@ class ConnectionStatus:
             try:
                 if name in ('qb', 'transmission'):
                     if not getattr(connection, name + '_enabled'):
-                        return name, {**self.empty(), 'status': 'disabled', 'checked_at': time.time(), 'detail': '未纳入统计和文件引用核对'}
+                        return name, {**self.empty(), 'status': 'disabled', 'checked_at': time.time(), 'detail': '未添加此连接'}
                     if not getattr(connection, name + '_url'):
                         return name, {**self.empty(), 'status': 'unconfigured', 'checked_at': time.time(), 'detail': '请填写下载器地址'}
                     factory = qb_factory if name == 'qb' else transmission_factory
@@ -59,8 +60,10 @@ class ConnectionStatus:
                     finally:
                         qb.close()
                 else:
+                    if not getattr(connection, 'ssh_enabled', bool(connection.ssh_host)):
+                        return name, {**self.empty(), 'status': 'disabled', 'checked_at': time.time(), 'detail': '未添加 NAS SSH 连接'}
                     if not connection.ssh_host or not connection.ssh_username:
-                        return name, {**self.empty(), 'status': 'unconfigured', 'checked_at': time.time(), 'detail': '请填写 SSH 用户名'}
+                        return name, {**self.empty(), 'status': 'unconfigured', 'checked_at': time.time(), 'detail': '请填写 SSH 地址和用户名'}
                     with nas_factory(connection) as nas:
                         result = nas.run({'op': 'probe'}, timeout=8)
                         detail = f"SSH · Python {result['python']}"
@@ -70,8 +73,8 @@ class ConnectionStatus:
                 return name, {'status': 'offline', 'checked_at': time.time(), 'latency_ms': None,
                               **classify_error(exc)}
         try:
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                results = list(pool.map(probe, ('qb', 'transmission', 'nas')))
+            with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+                results = list(pool.map(probe, targets))
             with self.lock:
                 if generation == self.generation:
                     for name, result in results:

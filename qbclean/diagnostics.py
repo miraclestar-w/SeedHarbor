@@ -13,7 +13,7 @@ from .ssh import HostKeyUnconfirmed, PythonUnavailable
 
 ISSUES = {
     'authentication': ('认证未通过', '重新填写账号和密码；服务重启后需重新输入内存中的密码。'),
-    'host_key': ('SSH 主机指纹未确认或已变化', '在 SSH 高级设置查看指纹，与设备端核对后保存。'),
+    'host_key': ('SSH 主机指纹已变化', '如确认主机已重装系统，请在 NAS 卡片中点击“重置指纹”后重连。'),
     'python': ('远程 Python 不可用', '在文件设备安装 Python 3.11+；Windows 可选择 python 或 py -3。'),
     'timeout': ('连接超时', '检查主机是否在线、端口、防火墙和局域网连通性。'),
     'network': ('无法建立连接', '检查地址、端口、DNS 和服务监听设置。'),

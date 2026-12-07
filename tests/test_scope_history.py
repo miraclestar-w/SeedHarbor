@@ -86,8 +86,9 @@ def test_fresh_install_has_no_personal_endpoints_and_does_not_probe(context):
     from qbclean.connection_status import ConnectionStatus
     def fail(*a):pytest.fail('unconfigured connection must not contact network')
     state=ConnectionStatus().check(Connection(),fail,fail)
-    assert state['qb']['status']==state['nas']['status']=='unconfigured'
-    assert client.post('/api/connection',headers=headers,json={}).status_code==400
+    assert state['qb']['status']==state['nas']['status']=='disabled'
+    assert client.post('/api/connection',headers=headers,json={}).status_code==200
+    assert client.post('/api/connection',headers=headers,json={'qb_enabled':True}).status_code==400
 
 
 def test_history_lists_all_runs_and_enriches_only_confirmed_outcomes(context):

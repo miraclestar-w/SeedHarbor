@@ -450,10 +450,12 @@ def dispatch(req):
         if '/' in roots:
             raise ValueError('禁止操作系统根目录')
         excludes = [validate(p) for p in req.get('excludes', [])]
+        approved_dirs = set(req.get('approved_directories', ()))
+        hard_excludes = req.get('hard_excludes', ())
         results = []
         for item in req['directories']:
             try:
-                remove_empty_directory(item, roots, excludes, req.get('approved_directories', ()), req.get('hard_excludes', ()))
+                remove_empty_directory(item, roots, excludes, approved_dirs, hard_excludes)
                 results.append({'path': item['path'], 'ok': True})
             except (OSError, ValueError) as exc:
                 results.append({'path': item.get('path', ''), 'ok': False, 'error': str(exc)})
@@ -463,6 +465,8 @@ def dispatch(req):
         if "/" in roots:
             raise ValueError("禁止操作系统根目录")
         excludes = [validate(p) for p in req.get("excludes", [])]
+        approved_paths = set(req.get('approved_paths', ()))
+        hard_excludes = req.get('hard_excludes', ())
         check_retained_references(req.get('retained_paths', []), req['files'])
         results = []
         own_link_changes = {}
@@ -473,7 +477,7 @@ def dispatch(req):
                     item = {**item, **own_link_changes[inode]}
                 # Each approved path is acted on individually; never recursively delete directories.
                 current = checked_file(item, roots, excludes, remove=op == "delete",
-                                       approved_paths=req.get('approved_paths', ()), hard_excludes=req.get('hard_excludes', ()))
+                                       approved_paths=approved_paths, hard_excludes=hard_excludes)
                 if current.get("after_unlink"):
                     own_link_changes[inode] = current["after_unlink"]
                 results.append({"path": item["path"], "ok": True, "stat": current})

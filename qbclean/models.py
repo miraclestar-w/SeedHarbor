@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Connection(BaseModel):
-    qb_enabled: bool = True
+    qb_enabled: bool = False
     qb_url: str = ""
     qb_username: str = ""
     qb_password: str = Field(default="", repr=False)
@@ -12,6 +12,7 @@ class Connection(BaseModel):
     transmission_url: str = ""
     transmission_username: str = ""
     transmission_password: str = Field(default="", repr=False)
+    ssh_enabled: bool = False
     ssh_host: str = ""
     ssh_port: int = Field(default=22, ge=1, le=65535)
     ssh_username: str = ""
@@ -19,6 +20,20 @@ class Connection(BaseModel):
     ssh_key: str = ""
     ssh_fingerprint: str = ""
     ssh_python: Literal['auto', 'python3', 'python', 'py -3'] = 'auto'
+
+    @model_validator(mode='before')
+    @classmethod
+    def infer_enabled_flags(cls, data):
+        if isinstance(data, dict):
+            value = dict(data)
+            if 'qb_enabled' not in value and str(value.get('qb_url', '')).strip():
+                value['qb_enabled'] = True
+            if 'transmission_enabled' not in value and str(value.get('transmission_url', '')).strip():
+                value['transmission_enabled'] = True
+            if 'ssh_enabled' not in value and str(value.get('ssh_host', '')).strip():
+                value['ssh_enabled'] = True
+            return value
+        return data
 
     @field_validator("qb_url", "transmission_url")
     @classmethod
@@ -30,12 +45,6 @@ class Connection(BaseModel):
         if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password or p.query or p.fragment:
             raise ValueError("请输入不含密码、查询参数的 HTTP(S) 管理地址")
         return value.rstrip("/")
-
-    @model_validator(mode='after')
-    def at_least_one_downloader(self):
-        if not self.qb_enabled and not self.transmission_enabled:
-            raise ValueError('请至少启用一个下载器')
-        return self
 
     def public(self):
         return self.model_dump(exclude={"qb_password", "transmission_password", "ssh_password"})

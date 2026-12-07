@@ -9,6 +9,15 @@ from .sites import BY_ID
 CATALOG = json.loads((Path(__file__).parent / 'data/release-groups.json').read_text(encoding='utf-8'))
 GROUPS = {group.casefold(): {**site, 'group': group}
           for site in CATALOG['sites'] for group in site['groups']}
+
+
+def reload_releases(data):
+    CATALOG.clear()
+    CATALOG.update(data)
+    GROUPS.clear()
+    GROUPS.update({group.casefold(): {**site, 'group': group}
+                   for site in CATALOG.get('sites', []) for group in site.get('groups', [])})
+    parse_name.cache_clear()
 GROUP_NAME = r'[A-Za-z0-9][A-Za-z0-9-]{1,31}'
 # A terminal release signature, not a tracker/site prefix such as [HDHome].
 SUFFIX = re.compile(r'(?:[-@]\s*(' + GROUP_NAME + r')|\[(' + GROUP_NAME + r')\])'

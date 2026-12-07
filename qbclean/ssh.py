@@ -47,27 +47,38 @@ def inspect_host(connection):
 
 
 class PinnedPolicy(paramiko.MissingHostKeyPolicy):
-    def __init__(self, expected):
+    def __init__(self, expected, on_trust=None):
         self.expected = expected
+        self.on_trust = on_trust
 
     def missing_host_key(self, client, hostname, key):
-        if not self.expected or fingerprint(key) != self.expected:
-            raise HostKeyUnconfirmed("SSH 主机密钥尚未确认或已变化，请先核对指纹")
+        actual = fingerprint(key)
+        if not self.expected:
+            if self.on_trust is not None:
+                self.on_trust(actual)
+                return
+            raise HostKeyUnconfirmed("SSH 主机密钥尚未确认，请先测试连接以自动记录指纹")
+        if actual != self.expected:
+            raise HostKeyUnconfirmed("SSH 主机指纹与上次记录不一致；如确认主机已重装系统，请在 NAS 设置中重置指纹后重连")
 
 
 class NASClient:
-    def __init__(self, connection):
+    def __init__(self, connection, *, on_trust=None):
         self.connection = connection
+        self.on_trust = on_trust
         self.client = None
         self.interpreter = None
 
     def __enter__(self):
         c = self.connection
+        if not c.ssh_host:
+            raise ValueError("请先填写 NAS SSH 地址")
         if not c.ssh_username:
             raise ValueError("请先填写 NAS SSH 用户名")
         self.client = paramiko.SSHClient()
-        self.client.load_system_host_keys()
-        self.client.set_missing_host_key_policy(PinnedPolicy(c.ssh_fingerprint))
+        if not c.ssh_fingerprint and self.on_trust is None:
+            self.client.load_system_host_keys()
+        self.client.set_missing_host_key_policy(PinnedPolicy(c.ssh_fingerprint, on_trust=self.on_trust))
         try:
             self.client.connect(c.ssh_host, port=c.ssh_port, username=c.ssh_username,
                             password=c.ssh_password or None,

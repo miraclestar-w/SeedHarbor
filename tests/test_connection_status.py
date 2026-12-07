@@ -43,7 +43,7 @@ def test_failure_keeps_success_timestamp_but_hides_exception_secrets():
     result = status.check(config, qb, nas)
     assert result['qb']['status'] == 'offline' and result['qb']['last_success'] == 100
     assert 'secret' not in str(result)
-    assert result['nas']['status'] == 'unconfigured' and 'probe' not in calls
+    assert result['nas']['status'] == 'disabled' and 'probe' not in calls
 
 
 def test_reset_while_checking_discards_old_connection_result():

@@ -378,7 +378,8 @@ def site_storage(files, task_stations):
 def storage_estimate(files):
     groups = collections.defaultdict(list)
     for f in files:
-        groups[(f.get("dev"), f.get("ino"))].append(f)
+        key = (f["dev"], f["ino"]) if f.get("dev") is not None and f.get("ino") is not None else f["path"]
+        groups[key].append(f)
     known, uncertain = 0, 0
     for group in groups.values():
         f = group[0]

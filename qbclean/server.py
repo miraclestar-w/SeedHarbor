@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Literal
 import httpx
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -16,15 +17,18 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .engine import analyze, file_refs, make_plan, root_paths, discovered_roots, prepare_structure, preflight_tasks, mapped, norm
-from .models import Connection, Execute, Policy, Selection, MediaSearch, MediaConfirm, MediaBatch, ResourceSites, FilterPreset, SiteProfileUpdate
+from .models import (ColumnFilter, Connection, Execute, FilterPreset, MediaBatch, MediaConfirm, MediaSearch, Policy,
+                     ProfileGroupDefinition, ProfileGroupsUpdate, ReleaseGroupMapping, ResourceFilterState, ResourceSites,
+                     Selection, SiteProfileUpdate, SiteRule, TableSort, Thresholds)
 from .connection_status import ConnectionStatus
 from .site_profiles import profile_for, profile_groups, GROUPS as PROFILE_GROUPS, CATALOG as PROFILE_CATALOG
 from .qbit import QBClient, task_fingerprint
 from .transmission import TransmissionClient
 from .downloaders import DownloaderFleet, source_manifest
 from .ssh import NASClient, inspect_host
-from .sites import migrate_policy, BY_ID
-from .models import ReleaseGroupMapping, ProfileGroupsUpdate
+from .sites import migrate_policy, resolve_site, BY_ID
+from .qb_labels import infer_host_aliases
+from . import catalog_sync
 from .media import annotate, TitleLookup, safe_query
 from .cache import merge_snapshot, merge_disk, after_cleanup
 from .remote import stat_signature
@@ -47,24 +51,55 @@ os.chmod(DATA, 0o700)
 STATIC = Path(__file__).parent / "static"
 
 
+_DEFAULT_NAS_CLIENT = NASClient
+_DEFAULT_QB_CLIENT = QBClient
+ALLOWED_ERROR_FIELDS = frozenset().union(*(
+    model.model_fields for model in (
+        Connection, Thresholds, SiteRule, Policy, Selection, ResourceSites, Execute,
+        ReleaseGroupMapping, ColumnFilter, TableSort, ResourceFilterState,
+        SiteProfileUpdate, ProfileGroupDefinition, ProfileGroupsUpdate, FilterPreset,
+        MediaSearch, MediaConfirm, MediaBatch,
+    )
+))
+
+
 def save(name, value, *, durable=False):
     target = DATA / name
-    temp = target.with_suffix(".tmp")
-    with temp.open("w", encoding="utf-8") as f:
-        os.chmod(temp, 0o600)
-        # Snapshot files contain hundreds of thousands of entries. The C encoder
-        # plus one buffered write avoids millions of Python-level dump/write calls.
-        f.write(json.dumps(value, ensure_ascii=False, separators=(',', ':')))
-        if durable:
-            f.flush()
-            os.fsync(f.fileno())
-    temp.replace(target)
+    temp = target.parent / f"{target.name}.{uuid.uuid4().hex[:8]}.tmp"
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            # Snapshot files contain hundreds of thousands of entries. The C encoder
+            # plus one buffered write avoids millions of Python-level dump/write calls.
+            f.write(json.dumps(value, ensure_ascii=False, separators=(',', ':')))
+            if durable:
+                f.flush()
+                os.fsync(f.fileno())
+        temp.replace(target)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
     if durable and os.name != 'nt':
         fd = os.open(DATA, os.O_RDONLY)
         try:
             os.fsync(fd)
         finally:
             os.close(fd)
+
+
+def nas_client(connection):
+    if NASClient is not _DEFAULT_NAS_CLIENT or connection.ssh_fingerprint:
+        return NASClient(connection)
+    host, port = connection.ssh_host, connection.ssh_port
+
+    def remember(fp):
+        with state.lock:
+            if (state.connection.ssh_host, state.connection.ssh_port) == (host, port) and not state.connection.ssh_fingerprint:
+                state.connection.ssh_fingerprint = fp
+                save("connection.json", state.connection.public())
+        connection.ssh_fingerprint = fp
+
+    return NASClient(connection, on_trust=remember)
 
 
 def read(name, default):
@@ -106,6 +141,7 @@ def cleaned_snapshots(snapshot, disk_cache, report):
 
 class State:
     def __init__(self):
+        catalog_sync.apply_cached(DATA)
         # Finish a previously confirmed settings import after an interrupted write.
         pending = read('settings-import.pending.json', None)
         if pending and set(pending) == settings_transfer.FILES:
@@ -189,10 +225,8 @@ async def validation_error(request, exc):
     errors = []
     for error in exc.errors():
         # Dict keys are also user input. Only expose schema field names/indices.
-        loc = [part for part in error.get('loc', ()) if isinstance(part, int) or part in Connection.model_fields]
+        loc = [part for part in error.get('loc', ()) if isinstance(part, int) or part in ALLOWED_ERROR_FIELDS]
         message = messages.get(error['type'], '参数格式或组合不正确，请检查设置')
-        if error['type'] == 'value_error' and error.get('loc') == ('body',) and request.url.path == '/api/connection':
-            message = '请至少启用一个下载器'
         errors.append({'loc': loc, 'msg': message})
     return JSONResponse({'detail': errors}, status_code=422)
 
@@ -306,7 +340,66 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/api/bootstrap")
 def bootstrap():
     return {"token": state.token, "connection": state.connection.public(), "policy": state.policy.model_dump(),
-            "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}, "updates": state.updates.public()}
+            "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}, "updates": state.updates.public(),
+            "catalog": catalog_sync.catalog_status(DATA)}
+
+
+@app.get('/api/catalog/status')
+def get_catalog_status():
+    return catalog_sync.catalog_status(DATA)
+
+
+@app.post('/api/catalog/sync')
+def sync_catalog():
+    with state.lock:
+        idle_required()
+    result = catalog_sync.sync_from_github(DATA)
+    with state.lock:
+        if state.snapshot:
+            migrated = migrate_policy(state.policy, state.snapshot)
+            if migrated != state.policy:
+                state.policy = migrated
+                save('policy.json', migrated.model_dump())
+        state.view_cache = state.structure_cache = state.media_view_cache = state.response_cache = None
+        state.view_revision = uuid.uuid4().hex
+    return result
+
+
+@app.get('/api/catalog/icons/{filename}')
+def catalog_icon(filename: str):
+    if not catalog_sync.ICON_NAME.fullmatch(filename):
+        raise HTTPException(404, '图标不存在')
+    target = (DATA / 'catalog/site-icons' / filename).resolve()
+    base = (DATA / 'catalog/site-icons').resolve()
+    if not target.is_relative_to(base) or not target.is_file():
+        raise HTTPException(404, '图标不存在')
+    return FileResponse(target)
+
+
+def apply_label_matches(snapshot):
+    inferred = infer_host_aliases(snapshot, state.policy.aliases, resolve_site)
+    if not inferred:
+        return {}
+    updated = state.policy.model_copy(deep=True)
+    updated.aliases.update(inferred)
+    updated = migrate_policy(updated, snapshot, state.policy)
+    state.policy = updated
+    save('policy.json', updated.model_dump())
+    state.view_cache = state.structure_cache = state.response_cache = None
+    state.view_revision = uuid.uuid4().hex
+    return inferred
+
+
+@app.post('/api/sites/match-labels')
+def match_sites_by_labels():
+    with state.lock:
+        idle_required()
+        if not state.snapshot:
+            raise ValueError('请先读取下载器任务')
+        matched = apply_label_matches(state.snapshot)
+        return {'matched': len(matched),
+                'mappings': [{'host': host, 'site_id': site_id, 'site_name': BY_ID.get(site_id, {}).get('name', site_id)}
+                             for host, site_id in sorted(matched.items())]}
 
 
 def capacity_scope():
@@ -438,7 +531,7 @@ def refresh_storage():
     if not state.capacity_lock.acquire(blocking=False):
         raise HTTPException(409, '磁盘容量正在读取')
     try:
-        with NASClient(connection) as nas:
+        with nas_client(connection) as nas:
             value = nas.run({'op': 'capacity', 'paths': scope[1]}, timeout=30)
         with state.lock:
             if capacity_scope() != scope:
@@ -462,14 +555,27 @@ def connection(value: Connection):
         for key in ('qb', 'transmission'):
             if getattr(value, key + '_enabled') and not getattr(value, key + '_url'):
                 raise ValueError('请填写已启用下载器的管理地址')
-        if value.qb_url == state.connection.qb_url and value.qb_username == state.connection.qb_username and not value.qb_password:
+        if not value.qb_enabled:
+            value.qb_password = ""
+        elif value.qb_url == state.connection.qb_url and value.qb_username == state.connection.qb_username and not value.qb_password:
             value.qb_password = state.connection.qb_password
-        if value.transmission_url == state.connection.transmission_url and value.transmission_username == state.connection.transmission_username and not value.transmission_password:
+        if not value.transmission_enabled:
+            value.transmission_password = ""
+        elif value.transmission_url == state.connection.transmission_url and value.transmission_username == state.connection.transmission_username and not value.transmission_password:
             value.transmission_password = state.connection.transmission_password
-        if (value.ssh_host, value.ssh_port, value.ssh_username) == (state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username) and not value.ssh_password:
-            value.ssh_password = state.connection.ssh_password
+        if not value.ssh_enabled:
+            value.ssh_password = ""
+            value.ssh_fingerprint = ""
+        else:
+            if (value.ssh_host, value.ssh_port) != (state.connection.ssh_host, state.connection.ssh_port):
+                if value.ssh_fingerprint == state.connection.ssh_fingerprint:
+                    value.ssh_fingerprint = ""
+            elif not value.ssh_fingerprint and state.connection.ssh_fingerprint:
+                value.ssh_fingerprint = state.connection.ssh_fingerprint
+            if (value.ssh_host, value.ssh_port, value.ssh_username) == (state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username) and not value.ssh_password:
+                value.ssh_password = state.connection.ssh_password
         old_sources, new_sources = source_manifest(state.connection), source_manifest(value)
-        nas_changed = (value.ssh_host, value.ssh_port, value.ssh_username) != (state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username)
+        nas_changed = (value.ssh_enabled, value.ssh_host, value.ssh_port, value.ssh_username) != (state.connection.ssh_enabled, state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username)
         changed_sources = {key for key in old_sources.keys() | new_sources.keys() if old_sources.get(key) != new_sources.get(key)}
         state.connection = value
         state.connection_status.reset()
@@ -500,7 +606,7 @@ def connection(value: Connection):
             if snap is None:
                 state.disk_cache = None
                 save('disk-cache.json', None)
-    return {"ok": True}
+    return {"ok": True, "connection": value.public()}
 
 
 @app.get('/api/connection/status')
@@ -509,13 +615,15 @@ def connection_status():
 
 
 @app.post('/api/connection/check')
-def connection_check(force: bool = False):
+def connection_check(force: bool = False, service: Literal['qb', 'transmission', 'nas'] | None = None):
     with state.lock:
         if state.shutting_down or state.job and state.job.get('status') == 'running':
             return {**state.connection_status.view(), 'deferred': True}
         config = state.connection.model_copy(deep=True)
         generation = state.connection_status.generation
-    return state.connection_status.check(config, QBClient, NASClient, force=force, expected_generation=generation, transmission_factory=TransmissionClient)
+    result = state.connection_status.check(config, QBClient, nas_client, force=force, expected_generation=generation,
+                                           transmission_factory=TransmissionClient, service=service)
+    return {**result, 'ssh_fingerprint': state.connection.ssh_fingerprint}
 
 
 @app.get('/api/site-profiles')
@@ -577,21 +685,36 @@ def profile_groups_update(value: ProfileGroupsUpdate):
 
 @app.post("/api/ssh/host")
 def ssh_host():
-    idle_required()
+    with state.lock:
+        idle_required()
+        config = state.connection.model_copy(deep=True)
     try:
-        return inspect_host(state.connection)
+        return inspect_host(config)
     except Exception as exc:
         raise HTTPException(400, f"无法读取 SSH 主机密钥：{type(exc).__name__}") from None
 
 
+@app.post("/api/ssh/reset-fingerprint")
+def ssh_reset_fingerprint():
+    with state.lock:
+        idle_required()
+        state.connection.ssh_fingerprint = ""
+        save("connection.json", state.connection.public())
+        state.connection_status.reset()
+        return {"ok": True, "connection": state.connection.public()}
+
+
 @app.post("/api/ssh/test")
 def ssh_test():
-    idle_required()
+    with state.lock:
+        idle_required()
+        config = state.connection.model_copy(deep=True)
     try:
-        with NASClient(state.connection) as nas:
-            return nas.run({"op": "probe"})
+        with nas_client(config) as nas:
+            result = nas.run({"op": "probe"})
+        return {**result, "fingerprint": config.ssh_fingerprint or state.connection.ssh_fingerprint}
     except Exception as exc:
-        raise HTTPException(400, str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"SSH 连接失败：{type(exc).__name__}。请检查用户名、认证信息和主机指纹。") from None
+        raise HTTPException(400, str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"SSH 连接失败：{type(exc).__name__}。请检查地址、用户名和密码。") from None
 
 
 @app.post("/api/policy")
@@ -808,9 +931,10 @@ def media_index():
 
 @app.post("/api/media/search")
 def media_search(value: MediaSearch):
-    idle_required()
-    if value.key not in media_index():
-        raise ValueError("资源已变化，请重新读取列表")
+    with state.lock:
+        idle_required()
+        if value.key not in media_index():
+            raise ValueError("资源已变化，请重新读取列表")
     query = safe_query(value.query)
     lookup = TitleLookup()
     try:
@@ -872,6 +996,10 @@ def media_batch(value: MediaBatch):
 
 
 def downloader_client():
+    if not state.connection.qb_enabled and not state.connection.transmission_enabled:
+        if QBClient is not _DEFAULT_QB_CLIENT:
+            return QBClient(state.connection)
+        raise ValueError('请先添加至少一个下载器')
     if state.connection.qb_enabled and not state.connection.transmission_enabled:
         return QBClient(state.connection)
     return DownloaderFleet(state.connection, qb_factory=QBClient, transmission_factory=TransmissionClient)
@@ -886,7 +1014,7 @@ def sync_scope(progress):
     requests = disk_scope.additions(cached, roots, excludes)
     results = []
     if requests:
-        with NASClient(state.connection) as nas:
+        with nas_client(state.connection) as nas:
             for i, request in enumerate(requests):
                 progress(i, len(requests), '保留原有统计，正在读取新增范围：' + '、'.join(request['roots']))
                 results.append((request, nas.run({'op': 'scan', **request})))
@@ -925,12 +1053,13 @@ def sync_qb(progress, include_details=False, force=False):
                 snap['detail_errors']['changed'] = snap['refresh_reason']
             record_observations(snap)
         with state.lock:
+            apply_label_matches(snap)
             migrated = migrate_policy(state.policy, snap)
             if migrated != state.policy:
                 state.policy = migrated
                 save('policy.json', migrated.model_dump())
             store_snapshot(snap)
-        if cached_disk and snap.get('disk_scope_pending') and state.connection.ssh_host:
+        if cached_disk and snap.get('disk_scope_pending') and state.connection.ssh_enabled and state.connection.ssh_host:
             sync_scope(progress)
     finally:
         qb.close()
@@ -986,7 +1115,7 @@ def disk(force: bool = False):
         known = {f['path']: stat_signature(f) for f in previous['files']} if previous and not force else None
         known_dirs = {d['path']: stat_signature(d) for d in previous.get('directories', [])} if previous and not force else None
         progress(0, 0, f"核对 NAS 文件元数据；复用 {len(known or {})} 条本地记录，仅传回变化项")
-        with NASClient(state.connection) as nas:
+        with nas_client(state.connection) as nas:
             result = nas.run({"op": "scan", "roots": root_paths(snap, state.policy),
                               "excludes": scan_excludes(snap, state.policy), 'known': known, 'known_dirs': known_dirs})
         snap['disk'] = merge_disk(previous, result)
@@ -997,10 +1126,11 @@ def disk(force: bool = False):
 
 @app.post("/api/plan")
 def plan(selection: Selection):
-    idle_required()
-    if not state.snapshot:
-        raise HTTPException(400, "请先读取任务")
-    snapshot, policy, connection = state.snapshot, state.policy.model_copy(deep=True), state.connection
+    with state.lock:
+        idle_required()
+        if not state.snapshot:
+            raise HTTPException(400, "请先读取任务")
+        snapshot, policy, connection = state.snapshot, state.policy.model_copy(deep=True), state.connection
     return build_plan(snapshot, policy, connection, selection)
 
 
@@ -1015,8 +1145,11 @@ def build_plan(snapshot, policy, connection, selection, progress=None, backgroun
         result["id"] = uuid.uuid4().hex
         result["task_fingerprint"] = task_fingerprint(snapshot["torrents"])
         result["reference_digest"] = refs_digest(snapshot, policy)
+        now = time.time()
+        state.plans = {k: v for k, v in state.plans.items() if now - v.get("created_at", 0) <= 3600}
+        while len(state.plans) >= 10:
+            state.plans.pop(next(iter(state.plans)))
         state.plans[result["id"]] = result
-        save("plan-" + result["id"] + ".json", result)
     return result
 
 
@@ -1044,7 +1177,7 @@ def prepared_plan(ident: str):
 def checked_plan(snapshot, policy, selection, connection, progress=None):
     def resolve(paths):
         try:
-            with NASClient(connection) as nas:
+            with nas_client(connection) as nas:
                 return nas.run({'op': 'resolve_refs', 'paths': paths})['results']
         except (ValueError, RuntimeError):
             raise
@@ -1052,7 +1185,7 @@ def checked_plan(snapshot, policy, selection, connection, progress=None):
             raise ValueError('无法通过 SSH 核对保留任务文件：' + type(exc).__name__
                              + '。请在“连接与目录”检查 SSH 认证及权限；尚未生成删除清单') from None
     def inspect(paths, roots, hard_excludes):
-        with NASClient(connection) as nas:
+        with nas_client(connection) as nas:
             return nas.run({'op': 'inspect_files', 'paths': paths, 'roots': roots, 'hard_excludes': hard_excludes})
     return make_plan(snapshot, policy, selection, state.observations, reference_resolver=resolve, file_inspector=inspect,
                      progress=progress)
@@ -1104,7 +1237,7 @@ def reconcile_report(report):
         finally:
             client.close()
     def paths(items):
-        with NASClient(state.connection) as nas:
+        with nas_client(state.connection) as nas:
             return nas.run({'op': 'inspect_outcomes', 'paths': items})
     operations.reconcile(report, tasks, paths, checkpoint)
     # Unlink changes every surviving hardlink's ctime/nlink. Only stat peers of
@@ -1129,7 +1262,7 @@ def refresh_report_space(report):
     if not before.get('volumes'):
         return
     try:
-        with NASClient(state.connection) as nas:
+        with nas_client(state.connection) as nas:
             report['space']['after'] = nas.run({'op': 'space', 'volumes': before['volumes']}, timeout=45)
         report['space'].pop('error', None)
     except Exception:
@@ -1144,7 +1277,7 @@ def verify_report(report, task_reader=None):
         finally:
             client.close()
     def paths(items):
-        with NASClient(state.connection) as nas:
+        with nas_client(state.connection) as nas:
             return nas.run({'op': 'inspect_outcomes', 'paths': items}, timeout=45)
     if any(report.get(k) for k in ('removed_tasks', 'deleted_files', 'removed_directories')):
         report['verification'] = cleanup_results.verification(report, task_reader or tasks, paths)
@@ -1174,6 +1307,7 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                      'hard_excludes': plan.get('hard_excludes', [])}
     def checkpoint():
         checkpoint_report(report)
+    save("plan-" + plan["id"] + ".json", plan)
     checkpoint()
     try:
         progress(0, 0, "对比所有已启用下载器的当前任务与已审核清单")
@@ -1206,7 +1340,7 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
             raise ValueError('新增受保护任务，请重新生成清单并确认解除保护')
         files = plan["files"]
         if files:
-            with NASClient(state.connection) as nas:
+            with nas_client(state.connection) as nas:
                 result = nas.run({"op": "check", "capture_space": True, "files": files, "roots": plan["roots"], "excludes": scan_excludes(fresh, state.policy),
                                   'retained_paths': replan['reference_paths'], **scope_options})
             if result.get("space"):
@@ -1235,7 +1369,7 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
         if task_fingerprint(current) != expected:
             raise ValueError("移除后的任务状态与预期不符，已停止文件删除")
         if files:
-            with NASClient(state.connection) as nas:
+            with nas_client(state.connection) as nas:
                 # Keep links to one inode in the same remote call, so own unlink changes
                 # can be distinguished from external file changes.
                 inode_groups = collections.defaultdict(list)
@@ -1313,7 +1447,6 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
         verify_report(report, qb.infos)
         report["finished"] = time.time()
         checkpoint()
-        save("execution-" + plan["id"] + ".json", report)
         store_cleanup(report)
         qb.close()
 
@@ -1357,6 +1490,7 @@ def execute(req: Execute):
             raise HTTPException(400, '请二次确认清理原未统计目录的文件')
         # Allocation and consumption share one lock. Even a fast completed job
         # cannot allow a concurrent request to reuse this one-time plan.
+        save("plan-" + selected_plan["id"] + ".json", selected_plan)
         response = start_job("执行审核清单", lambda progress: execute_and_sync(selected_plan, progress, req.confirm_protected, req.confirm_unmeasured), kind="execute")
         response["plan_id"] = selected_plan["id"]
         state.plans.pop(req.plan_id, None)
@@ -1425,7 +1559,7 @@ app.include_router(diagnostic_routes.create_router(
     current_roots=lambda: root_paths(state.snapshot or {'torrents': []}, state.policy),
     connection_scope=connection_scope,
     collect=lambda config, roots, progress: diagnostics.collect(
-        config, roots, state.connection_status, QBClient, TransmissionClient, NASClient, progress),
+        config, roots, state.connection_status, QBClient, TransmissionClient, nas_client, progress),
     support_export=diagnostics.support_export))
 
 app.include_router(history_routes.create_router(

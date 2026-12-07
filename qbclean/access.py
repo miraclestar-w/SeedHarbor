@@ -57,7 +57,10 @@ class Access:
     def authenticated(self, request):
         if self.mode == 'local':
             return True
-        key = hashlib.sha256(request.cookies.get(self.cookie, '').encode()).digest()
+        token = request.cookies.get(self.cookie, '')
+        if not token:
+            return False
+        key = hashlib.sha256(token.encode()).digest()
         with self.lock:
             now = time.monotonic()
             self.sessions = {k: v for k, v in self.sessions.items() if v > now}

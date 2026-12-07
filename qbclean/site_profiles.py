@@ -6,6 +6,13 @@ CATALOG = json.loads((Path(__file__).parent / 'data/site-profiles.json').read_te
 GROUPS = {g['id']: g for g in CATALOG['groups']}
 
 
+def reload_profiles(data):
+    CATALOG.clear()
+    CATALOG.update(data)
+    GROUPS.clear()
+    GROUPS.update({g['id']: g for g in CATALOG.get('groups', [])})
+
+
 def profile_groups(settings=None):
     settings = settings or {}
     known = {**GROUPS, **{g['id']: {**g, 'custom': True} for g in settings.get('custom', [])}}

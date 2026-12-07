@@ -15,15 +15,23 @@ def normalized(value):
 
 
 NAMES = collections.defaultdict(set)
-for key, site in BY_ID.items():
-    for label in [site["id"], site["name"], *site.get("aka", [])]:
-        if label:
-            NAMES[normalized(label)].add(key)
+
+
+def reload_names():
+    NAMES.clear()
+    for key, site in BY_ID.items():
+        for label in [site["id"], site["name"], *site.get("aka", [])]:
+            if label:
+                NAMES[normalized(label)].add(key)
+    station_candidates.cache_clear()
 
 
 @lru_cache(maxsize=4096)
 def station_candidates(label):
     return tuple(sorted(NAMES.get(normalized(label), ())))
+
+
+reload_names()
 
 
 def split_tags(value):
@@ -104,3 +112,35 @@ def tracker_evidence(host_tasks, labels):
         result[host] = [{**{k: v for k, v in row.items() if k != "hashes"}, "count": len(row["hashes"]),
                          "total": len(hashes), "host": host} for row in sorted(groups.values(), key=lambda r: (-len(r["hashes"]), r["raw"]))]
     return result
+
+
+def infer_host_aliases(snapshot, existing_aliases, resolve_fn):
+    """Auto-match unknown/ambiguous tracker hosts using unambiguous downloader site tags."""
+    if not snapshot or not snapshot.get("torrents"):
+        return {}
+    labels, _ = build_labels(snapshot)
+    host_tasks = collections.defaultdict(set)
+    for tracker in snapshot.get("trackers", []):
+        if tracker.get("host"):
+            host_tasks[tracker["host"]].update(tracker.get("hashes", ()))
+    for t in snapshot.get("torrents", []):
+        if t.get("tracker_host") and not any(t["hash"] in hashes for hashes in host_tasks.values()):
+            host_tasks[t["tracker_host"]].add(t["hash"])
+    inferred = {}
+    for host, hashes in host_tasks.items():
+        if resolve_fn(host, existing_aliases)["match"] not in ("unknown", "ambiguous"):
+            continue
+        votes = collections.defaultdict(set)
+        for h in hashes:
+            for item in labels.get(h, {}).get("sites", []):
+                candidates = item.get("candidates", [])
+                if len(candidates) == 1:
+                    votes[candidates[0]["id"]].add(h)
+        if not votes:
+            continue
+        ranked = sorted(((site_id, len(matched)) for site_id, matched in votes.items()), key=lambda x: (-x[1], x[0]))
+        top_id, top_count = ranked[0]
+        total_votes = sum(count for _, count in ranked)
+        if len(ranked) == 1 or (top_count > ranked[1][1] and top_count / total_votes >= 0.7):
+            inferred[host] = top_id
+    return inferred

@@ -59,7 +59,7 @@ SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工
 
 ## 安装
 
-当前为 **0.1.0rc2 测试版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
+当前为 **0.1.0rc3 测试版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
 
 | 使用方式 | 平台 | 启动方式 |
 | --- | --- | --- |

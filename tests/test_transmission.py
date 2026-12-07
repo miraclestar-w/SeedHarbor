@@ -172,7 +172,7 @@ def fleet_fixture():
                 deleted.append((label, ids));self.current = [t for t in self.current if t['hash'] not in ids]
             def close(self): pass
         return Fake
-    fleet = DownloaderFleet(Connection(transmission_enabled=True), factory(qb, 'qb'), factory(tr, 'tr'))
+    fleet = DownloaderFleet(Connection(qb_enabled=True, transmission_enabled=True), factory(qb, 'qb'), factory(tr, 'tr'))
     return fleet, qb, tr_id, deleted
 
 
@@ -229,7 +229,7 @@ def test_retained_transmission_task_blocks_file_delete_during_execution(tmp_path
     snapshot = fleet.overview()
     snapshot.update(files=fleet.read_files(snapshot['torrents'], lambda *a: None), files_complete=True, disk=qb['disk'])
     server.state.snapshot = snapshot
-    server.state.connection = Connection(transmission_enabled=True)
+    server.state.connection = Connection(qb_enabled=True, transmission_enabled=True)
     server.state.policy = Policy(include_cross_seed=True)
     plan = make_plan(snapshot, server.state.policy, Selection(hashes=[tr_id[3:]], delete_task_files=True, allow_protected=True))
     plan.update(id='cross-client-test', task_fingerprint=task_fingerprint(snapshot['torrents']), reference_digest=server.refs_digest(snapshot, server.state.policy))

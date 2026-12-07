@@ -21,7 +21,40 @@ function visibleStorageSite(site){return site.count>0;}
 function capacityClass(){return 'capacity-value';}
 function downloaderName(task){return task.downloader||(task.hash?.startsWith('tr:')?'Transmission':'qBittorrent');}
 function resourceStationChips(ids){return `<div class="station-scroll" tabindex="0" title="${esc(ids.map(siteName).join(' · '))}；所有站名均已列出，可左右滚动"><div class="station-chip-track">${ids.map(id=>`<span class="resource-station">${esc(siteName(id))}</span>`).join('')}</div></div>`;}
-function renderConnectionOptions(){const form=$('#connection-form');for(const key of ['qb','transmission']){const enabled=form.elements[key+'_enabled'].checked;document.querySelector(`[data-connection-card="${key}"]`).classList.toggle('connection-disabled',!enabled);form.elements[key+'_url'].required=enabled;}}
+function isServiceAdded(name){
+ const form=$('#connection-form');
+ const field=name==='nas'?'ssh_enabled':name+'_enabled';
+ if(form?.elements?.[field])return Boolean(form.elements[field].checked);
+ return Boolean(connectionConfig?.[field]);
+}
+function renderSshFingerprint(){
+ const form=$('#connection-form');if(!form)return;
+ const fp=(form.elements.ssh_fingerprint?.value||connectionConfig?.ssh_fingerprint||'').trim();
+ const text=$('#ssh-fingerprint-text'),reset=$('#reset-ssh-fingerprint');
+ if(text)text.textContent=fp?'已信任主机指纹：'+fp:'首次连接时自动记录主机指纹';
+ if(reset)reset.classList.toggle('hidden',!fp);
+}
+function renderConnectionOptions(){
+ const form=$('#connection-form');if(!form)return;
+ let any=false;
+ for(const [key,field]of [['qb','qb_enabled'],['transmission','transmission_enabled'],['nas','ssh_enabled']]){
+  const enabled=Boolean(form.elements[field]?.checked);
+  any||=enabled;
+  const card=document.querySelector(`[data-connection-card="${key}"]`);
+  if(card){card.classList.toggle('hidden',!enabled);card.classList.toggle('connection-disabled',!enabled);}
+  const add=document.querySelector(`[data-add-connection="${key}"]`);
+  if(add)add.classList.toggle('hidden',enabled);
+  if(key!=='nas'&&form.elements[key+'_url'])form.elements[key+'_url'].required=enabled;
+  if(key==='nas'){
+   if(form.elements.ssh_host)form.elements.ssh_host.required=enabled;
+   if(form.elements.ssh_port)form.elements.ssh_port.required=enabled;
+   if(form.elements.ssh_username)form.elements.ssh_username.required=enabled;
+  }
+ }
+ $('#connection-empty')?.classList.toggle('hidden',any);
+ renderSshFingerprint();
+ renderConnectionHealth();
+}
 
 function updateStationProfileFilters(){
  for(const id of ['cross-site-group','site-group']){const el=$('#'+id),value=el.value;el.innerHTML='<option value="all">全部分级</option>'+stationProfiles.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.label)}</option>`).join('');el.value=[...el.options].some(o=>o.value===value)?value:'all';}
@@ -59,7 +92,9 @@ function connectionDisplay(value,now=Date.now()/1000){
  return {state:stale?'stale':v.status||'unknown',label:stale?'待检查':({online:'已连接',offline:'连接失败',unconfigured:'未配置',disabled:'未启用',unknown:'未检查'})[v.status]||'未检查'};
 }
 function renderConnectionHealth(){
+ let any=false;
  for(const name of ['qb','transmission','nas']){
+  const added=isServiceAdded(name);any||=added;
   const v=connectionHealth?.[name],d=connectionDisplay(v),time=v?.checked_at?new Date(v.checked_at*1000).toLocaleTimeString('zh-CN',{hour12:false}):'—';
   if(connectionCheckPending&&!['disabled','unconfigured'].includes(d.state)){d.state='checking';d.label='检查中';}
   const html=`<strong>${name==='qb'?'qB':name==='transmission'?'TR':'NAS'}</strong><span>${d.label}</span>`;
@@ -67,18 +102,33 @@ function renderConnectionHealth(){
   if(v?.checked_at&&v.status!=='disabled')details.push('检查于 '+new Date(v.checked_at*1000).toLocaleString('zh-CN')+(v.latency_ms!=null?' · 耗时 '+number(v.latency_ms)+' ms':''));
   if(v?.last_success&&d.state!=='online')details.push('最近连通 '+new Date(v.last_success*1000).toLocaleString('zh-CN'));
   details.push('连接状态不代表缓存已同步；点击重新检查');
-  const el=$('#health-'+name);el.innerHTML=html;el.title=details.filter(Boolean).join('\n');
-  el.dataset.state=d.state;el.disabled=connectionCheckPending||busy;
+  const el=$('#health-'+name);
+  if(el){el.classList.toggle('hidden',!added);el.innerHTML=html;el.title=details.filter(Boolean).join('\n');el.dataset.state=d.state;el.disabled=connectionCheckPending||busy;}
   const status=$('#settings-'+name+'-status');if(status){status.textContent=d.label+(v?.checked_at&&v.status!=='disabled'?' · '+time:'');status.className='settings-status '+d.state;}
  }
- $('#connection-recheck').disabled=connectionCheckPending||busy;$('#connection-recheck').textContent=connectionCheckPending?'检查中…':'检查连接';
+ $('#health-empty')?.classList.toggle('hidden',any);
+ const recheck=$('#connection-recheck');if(recheck){recheck.disabled=connectionCheckPending||busy;recheck.textContent=connectionCheckPending?'检查中…':'检查连接';}
 }
-async function checkConnections(force=false){
+async function checkConnections(force=false,service=''){
  if(connectionCheckPending||busy||(!force&&document.hidden))return;
+ if(!service&&!['qb','transmission','nas'].some(isServiceAdded))return;
  connectionCheckPending=true;renderConnectionHealth();
  const request=latestRequest('connection-health');
- try{const next=await api('connection/check'+(force?'?force=true':''),{});if(request.current())connectionHealth=next;}
- catch(e){if(force)toast('连接检查失败：'+e.message);}
+ const params=new URLSearchParams();
+ if(force)params.set('force','true');
+ if(service)params.set('service',service);
+ const query=params.toString();
+ try{
+  const next=await api('connection/check'+(query?'?'+query:''),{});
+  if(request.current()){
+   connectionHealth=next;
+   if(next?.ssh_fingerprint&&connectionConfig){
+    connectionConfig.ssh_fingerprint=next.ssh_fingerprint;
+    if($('#connection-form')?.elements?.ssh_fingerprint)$('#connection-form').elements.ssh_fingerprint.value=next.ssh_fingerprint;
+    renderSshFingerprint();
+   }
+  }
+ }catch(e){if(force)toast('连接检查失败：'+e.message);}
  finally{connectionCheckPending=false;renderConnectionHealth();}
  maybeRefreshStorage();
 }
@@ -88,13 +138,18 @@ function startConnectionHealth(){
 }
 function bindWorkspace(){
  on('#storage-refresh','click',()=>refreshStorage(true));
- for(const key of ['qb','transmission'])on(`input[name="${key}_enabled"]`,'change',renderConnectionOptions);
- for(const id of ['health-qb','health-transmission','health-nas','connection-recheck'])on('#'+id,'click',()=>checkConnections(true));
+ for(const key of ['qb','transmission','nas']){
+  const el=$('#health-'+key);if(el)on('#health-'+key,'click',()=>checkConnections(true,key));
+ }
+ for(const key of ['qb','transmission']){
+  const field=$(`input[name="${key}_enabled"]`);if(field)on(`input[name="${key}_enabled"]`,'change',renderConnectionOptions);
+ }
+ if($('#connection-recheck'))on('#connection-recheck','click',()=>checkConnections(true));
  on('#site-group','change',()=>renderSites(false));on('#site-profile-guide','click',openProfileGuide);
  on('#site-cards','click',e=>{const b=e.target.closest('[data-site-detail]');if(b)openSiteDetails(b.dataset.siteDetail);});
  on('body','click',e=>{const manager=e.target.closest('[data-profile-groups]');if(manager){openProfileGroups(manager.dataset.profileGroups);return;}const b=e.target.closest('[data-site-profile]');if(b)openSiteProfile(b.dataset.siteProfile);const tasks=e.target.closest('[data-site-tasks]');if(tasks)openSiteTasks(tasks.dataset.siteTasks);const detail=e.target.closest('[data-return-site]');if(detail)openSiteDetails(detail.dataset.returnSite);});
  on('#settings-tabs','click',e=>{const b=e.target.closest('[data-settings-tab]');if(b)showSettingsPane(b.dataset.settingsTab);});
- on('#setup-guide','click',e=>{const b=e.target.closest('[data-setup-action]');if(!b||busy)return;const action=b.dataset.setupAction;if(action==='read')return launch('details');showPage('settings');showSettingsPane(action==='scope'&&connectionConfig?.ssh_host&&connectionConfig?.ssh_username?'directories':'connection');});
+ on('#setup-guide','click',e=>{const b=e.target.closest('[data-setup-action]');if(!b||busy)return;const action=b.dataset.setupAction;if(action==='read')return launch('details');showPage('settings');showSettingsPane(action==='scope'&&connectionConfig?.ssh_enabled&&connectionConfig?.ssh_host&&connectionConfig?.ssh_username?'directories':'connection');});
 }
 function bindRowSelection(){
  for(const id of ['disk-body'])on('#'+id,'click',e=>{
