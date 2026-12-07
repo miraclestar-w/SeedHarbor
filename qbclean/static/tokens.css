@@ -1,0 +1,83 @@
+/* 泊种 · NAS 做种整理 — Design Tokens (Dark / Titanium Pro) */
+:root {
+  color-scheme: dark;
+
+  /* 表面与层级 */
+  --bg-canvas: #0d0e10;
+  --bg-sidebar: #141518;
+  --bg-surface: #18191d;
+  --bg-surface-hover: #1f2126;
+  --bg-elevated: #23252b;
+  --bg-input: #111215;
+  --bg-glass: rgba(24, 25, 29, 0.82);
+  --bg-scrim: rgba(0, 0, 0, 0.62);
+
+  /* 极细描边 */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  /* 文字层级 */
+  --text-primary: #f5f5f7;
+  --text-secondary: #c0c7d2;
+  --text-tertiary: #969fac;
+  --text-inverse: #0d0e10;
+
+  /* 钛银与纯白主交互 */
+  --accent-primary: #f5f5f7;
+  --accent-primary-hover: #ffffff;
+  --accent-nav-active: rgba(255, 255, 255, 0.11);
+  --accent-pill-bg: rgba(255, 255, 255, 0.07);
+
+  /* 克制语义色 */
+  --color-success: #79cfa2;
+  --color-success-bg: rgba(82, 168, 118, 0.14);
+  --color-success-border: rgba(82, 168, 118, 0.28);
+  --color-warning: #efbc73;
+  --color-warning-bg: rgba(217, 155, 67, 0.13);
+  --color-warning-border: rgba(217, 155, 67, 0.30);
+  --color-danger: #e78989;
+  --color-danger-bg: rgba(212, 91, 91, 0.15);
+  --color-danger-border: rgba(212, 91, 91, 0.32);
+  --color-danger-solid: #7d2c2c;
+  --color-danger-solid-hover: #963636;
+
+  /* 字体与字号 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+               "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --text-kpi: 32px;
+
+  /* 圆角 */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+
+  /* 间距与布局 */
+  --sidebar-width: 208px;
+  --drawer-width: 380px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 浮层 */
+  --blur-glass: blur(20px) saturate(140%);
+  --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  /* 动效 */
+  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+}

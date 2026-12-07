@@ -1,0 +1,121 @@
+name: checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - name: Audit locked runtime dependencies
+        run: uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip -r requirements.lock
+      - name: Audit desktop and build dependencies
+        run: |
+          uv export --locked --no-dev --no-emit-project --extra desktop --extra desktop-build --format requirements-txt --output-file desktop-requirements.txt > /dev/null
+          uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip -r desktop-requirements.txt
+  python:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v6
+      - name: Install locked dependencies and test tools
+        run: uv sync --locked --extra test --python "${{ matrix.python }}"
+      - if: runner.os != 'Windows'
+        run: uv run --no-sync python -m pytest -q
+      - if: runner.os == 'Windows'
+        name: Host compatibility and native Windows file-handle safety
+        run: uv run --no-sync python -m pytest -q tests/test_access.py tests/test_paths.py tests/test_windows_remote.py tests/test_qbit.py tests/test_transmission.py tests/test_cache.py tests/test_engine.py tests/test_server.py tests/test_sites.py tests/test_site_profiles.py tests/test_qb_labels.py tests/test_connection_status.py tests/test_results.py tests/test_results_integration.py tests/test_treemap.py tests/test_settings_transfer.py tests/test_diagnostics.py tests/test_distribution.py tests/test_desktop.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test tests/test_crossseed_ui.cjs tests/test_releases_ui.cjs tests/test_workspace_ui.cjs tests/test_tools_ui.cjs
+      - name: Build and inspect distribution packages
+        shell: bash
+        run: |
+          uv build --quiet
+          python scripts/check_release.py dist/*.tar.gz dist/*.whl
+          python scripts/verify_install.py dist/*.whl
+  container:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t seedharbor:test .
+      - name: Authenticated container smoke test
+        run: |
+          docker run -d --name seedharbor-test -p 127.0.0.1:8765:8765 --read-only --tmpfs /tmp:size=64m,mode=1777 --cap-drop ALL --security-opt no-new-privileges:true -e QBCLEAN_PASSWORD=temporary-ci-password -e QBCLEAN_ALLOWED_HOSTS=127.0.0.1 seedharbor:test
+          python scripts/smoke_container.py
+          docker exec seedharbor-test python -c "import os; assert os.getuid() == 10001"
+          docker restart seedharbor-test
+          python scripts/smoke_container.py
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs seedharbor-test
+      - name: Remove temporary container and anonymous volume
+        if: always()
+        run: docker rm -fv seedharbor-test
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.12 --extra test --extra desktop --extra desktop-build
+      - run: uv run --no-sync python -m pytest -q tests/test_desktop.py tests/test_access.py
+      - name: Build and test packaged backend and native window
+        run: uv run --no-sync python scripts/build_desktop.py --native-smoke --output dist/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seedharbor-desktop-${{ matrix.os }}
+          path: dist/desktop/
+          if-no-files-found: error
+          retention-days: 14
+
+  release-candidate:
+    needs: [security, python, container, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Prepare verified candidate (does not publish)
+        run: python scripts/prepare_release.py --output dist/candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seedharbor-release-candidate
+          path: dist/candidate/
+          if-no-files-found: error
+          retention-days: 14

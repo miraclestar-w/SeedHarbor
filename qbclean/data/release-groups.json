@@ -1,0 +1,491 @@
+{
+  "revision": "2026-12-04",
+  "note": "发布组的公开对照，仅用于文件名推断；不代表种子已获站内官种认证。历史归属可能变化，用户校对优先。",
+  "sources": {
+    "seeding": {
+      "name": "官种保种统计 · 发布组对照",
+      "url": "https://greasyfork.org/zh-CN/scripts/432969/code"
+    },
+    "feed": {
+      "name": "auto_feed · 原发布组对照",
+      "url": "https://greasyfork.org/en/scripts/489076/code"
+    },
+    "rules": {
+      "name": "MoviePilot 公开官组规则参考",
+      "url": "https://hi.keba.host/archives/MOVIEPILOT-Rules"
+    },
+    "cs_review": {
+      "name": "CS-Torrent-Assistant · official_tags",
+      "url": "https://greasyfork.org/zh-CN/scripts/536211/code"
+    },
+    "long_config": {
+      "name": "EasyUpload · LongPT 发布组选项",
+      "url": "https://github.com/xheiop/easy-upload/blob/master/src/config/LongPT.yaml"
+    },
+    "nova_config": {
+      "name": "EasyUpload · NovaHD 发布组选项",
+      "url": "https://github.com/xheiop/easy-upload/blob/master/src/config/NovaHD.yaml"
+    }
+  },
+  "sites": [
+    {
+      "id": "agsvpt",
+      "label": "AGSV",
+      "groups": [
+        "AGSVWEB"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "audiences",
+      "label": "观众",
+      "groups": [
+        "Audies",
+        "ADE",
+        "ADWeb",
+        "ADAudio",
+        "ADeBook",
+        "ADMusic"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "beitai",
+      "label": "备胎",
+      "groups": [
+        "BeiTai"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "btschool",
+      "label": "学校",
+      "groups": [
+        "BtsHD",
+        "BtsTV",
+        "BtsPAD"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "carpt",
+      "label": "车站",
+      "groups": [
+        "CarPT"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "chdbits",
+      "label": "CHDBits",
+      "groups": [
+        "CHD",
+        "CHDBits",
+        "CHDWEB",
+        "CHDHKTV",
+        "CHDPAD",
+        "CHDTV"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "crabpt",
+      "label": "蟹堡",
+      "groups": [
+        "XHBWeb"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "cspt",
+      "label": "财神",
+      "groups": [
+        "CSWEB",
+        "CSPT"
+      ],
+      "source": "cs_review"
+    },
+    {
+      "id": "dajiao",
+      "label": "大蕉",
+      "groups": [
+        "DJWEB",
+        "DJTV"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "filelist",
+      "label": "FileList",
+      "groups": [
+        "playHD",
+        "playSD",
+        "playWEB",
+        "playTV"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "hares",
+      "label": "Hares",
+      "groups": [
+        "Hares",
+        "HaresWEB",
+        "HareWEB",
+        "HaresTV"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "hd4fans",
+      "label": "兽站",
+      "groups": [
+        "beAst",
+        "beAstTV"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "hdchina",
+      "label": "HDChina",
+      "groups": [
+        "HDChina",
+        "HDC",
+        "HDCTV",
+        "k9611",
+        "HDWinG",
+        "HDWTV"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "hddolby",
+      "label": "杜比",
+      "groups": [
+        "Dream",
+        "QHstudIo",
+        "DBTV",
+        "CornerMV",
+        "HDo"
+      ],
+      "source": "rules",
+      "references": {
+        "HDo": "seeding",
+        "CornerMV": "rules"
+      }
+    },
+    {
+      "id": "hdfans",
+      "label": "红豆饭",
+      "groups": [
+        "HDFans"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "hdhome",
+      "label": "HDHome",
+      "groups": [
+        "HDHome",
+        "HDH",
+        "HDHTV",
+        "HDHWEB",
+        "HDHPad"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "hdpt",
+      "label": "明教",
+      "groups": [
+        "HDPTWEB"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "hdsky",
+      "label": "HDSky",
+      "groups": [
+        "HDSky",
+        "HDS",
+        "HDSWEB",
+        "HDSTV",
+        "HDSPad"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "hdvideo",
+      "label": "HDVideo",
+      "groups": [
+        "HDVWEB",
+        "HDVMV"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "hhanclub",
+      "label": "憨憨",
+      "groups": [
+        "HHWEB"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "keepfrds",
+      "label": "FRDS",
+      "groups": [
+        "FRDS"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "longpt",
+      "label": "LongPT",
+      "groups": [
+        "LongWeb",
+        "LongA",
+        "LongPT"
+      ],
+      "source": "long_config"
+    },
+    {
+      "id": "mteam",
+      "label": "M-Team",
+      "groups": [
+        "MTeam",
+        "MWeb",
+        "MPad",
+        "BMDru"
+      ],
+      "source": "feed",
+      "references": {
+        "MTeam": "rules",
+        "MWeb": "rules"
+      }
+    },
+    {
+      "id": "nanyangpt",
+      "label": "南洋",
+      "groups": [
+        "NYTV"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "novahd",
+      "label": "NovaHD",
+      "groups": [
+        "NHDWEB"
+      ],
+      "source": "nova_config"
+    },
+    {
+      "id": "okpt",
+      "label": "OKPT",
+      "groups": [
+        "OKWEB"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "ourbits",
+      "label": "OurBits",
+      "groups": [
+        "OurBits",
+        "OurTV",
+        "OurPad",
+        "FLTTH",
+        "Ao",
+        "PbK",
+        "MGs",
+        "iLoveTV",
+        "iLoveHD"
+      ],
+      "source": "seeding",
+      "references": {
+        "OurPad": "feed"
+      }
+    },
+    {
+      "id": "pandapt",
+      "label": "Panda",
+      "groups": [
+        "Panda",
+        "AilMWeb"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "piggo",
+      "label": "猪猪",
+      "groups": [
+        "PigoHD",
+        "PigoWeb",
+        "PiGoNF"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "ptcafe",
+      "label": "咖啡",
+      "groups": [
+        "CafeWEB",
+        "CafeTV",
+        "PTCafe"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "pter",
+      "label": "PTer",
+      "groups": [
+        "PTer",
+        "PTerWEB",
+        "PTerTV",
+        "PTerMV"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "pthome",
+      "label": "PTHome",
+      "groups": [
+        "PTHome",
+        "PTH",
+        "PTHweb",
+        "PTHeBook",
+        "PTHtv",
+        "PTHAudio",
+        "PTHmusic"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "ptlsp",
+      "label": "PTLSP",
+      "groups": [
+        "PTLSP",
+        "LSPWEB",
+        "LSPDIY",
+        "LSPMUSIC"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "ptsbao",
+      "label": "烧包",
+      "groups": [
+        "OPS",
+        "FFansBD",
+        "FFansWEB",
+        "FFansTV",
+        "FFansDVD",
+        "FHDMv"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "qingwa",
+      "label": "青蛙",
+      "groups": [
+        "FROG",
+        "FROGE",
+        "FROGWeb"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "redleaves",
+      "label": "红叶",
+      "groups": [
+        "RLWEB",
+        "RLeaves",
+        "RLTV",
+        "RL",
+        "RL4B"
+      ],
+      "source": "feed",
+      "references": {
+        "RL": "seeding",
+        "RL4B": "seeding"
+      }
+    },
+    {
+      "id": "sharkpt",
+      "label": "鲨鱼",
+      "groups": [
+        "Shark"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "springsunday",
+      "label": "SSD",
+      "groups": [
+        "CMCT",
+        "CMCTV",
+        "CMCTA"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "tjupt",
+      "label": "北洋园",
+      "groups": [
+        "TJUPT"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "tlfbits",
+      "label": "TLF",
+      "groups": [
+        "TLF",
+        "iNT-TLF"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "totheglory",
+      "label": "TTG",
+      "groups": [
+        "WiKi",
+        "DoA",
+        "TTG",
+        "NGB",
+        "ARiN",
+        "ExREN"
+      ],
+      "source": "seeding"
+    },
+    {
+      "id": "ubits",
+      "label": "UBits",
+      "groups": [
+        "UBits",
+        "UBWEB",
+        "UBTV"
+      ],
+      "source": "rules"
+    },
+    {
+      "id": "wintersakura",
+      "label": "冬樱",
+      "groups": [
+        "SakuraWEB",
+        "SakuraSUB",
+        "WScode"
+      ],
+      "source": "feed"
+    },
+    {
+      "id": "zmpt",
+      "label": "织梦",
+      "groups": [
+        "ZmWeb"
+      ],
+      "source": "rules"
+    }
+  ]
+}

@@ -1,0 +1,4672 @@
+{
+  "source": "https://github.com/pt-plugins/PT-depiler",
+  "revision": "2eb7738459ea74ba5ade19eb46818505be81b2f2",
+  "license": "MIT",
+  "sites": [
+    {
+      "id": "0dayfiles",
+      "name": "0DayFiles",
+      "aka": [
+        "0DF"
+      ],
+      "type": "private",
+      "urls": [
+        "https://0dayfiles.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/0dayfiles.png"
+    },
+    {
+      "id": "13city",
+      "name": "13city",
+      "aka": [
+        "13城"
+      ],
+      "type": "private",
+      "urls": [
+        "https://13city.org/",
+        "https://www.13city.org/"
+      ],
+      "legacyUrls": [
+        "https://13city.online/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/13city.ico"
+    },
+    {
+      "id": "1ptba",
+      "name": "1PTBar",
+      "aka": [
+        "壹PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://1ptba.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/1ptba.ico"
+    },
+    {
+      "id": "2xfree",
+      "name": "2xFree",
+      "type": "private",
+      "urls": [
+        "https://pt.2xfree.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/2xfree.png"
+    },
+    {
+      "id": "52movie",
+      "name": "52movie",
+      "type": "private",
+      "urls": [
+        "https://www.52movie.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/52movie.png"
+    },
+    {
+      "id": "52pt",
+      "name": "52PT",
+      "aka": [
+        "我爱PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://52pt.site/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/52pt.ico"
+    },
+    {
+      "id": "abtorrents",
+      "name": "ABTorrents",
+      "aka": [
+        "ABT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://usefultrash.net/"
+      ],
+      "legacyUrls": [
+        "https://abtorrents.me/",
+        "https://abtorrents.xyz/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/abtorrents.ico"
+    },
+    {
+      "id": "afun",
+      "name": "Afun",
+      "type": "private",
+      "urls": [
+        "https://www.ptlover.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/afun.ico"
+    },
+    {
+      "id": "agsvpt",
+      "name": "AGSVPT",
+      "aka": [
+        "末日种子库"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.agsvpt.cn/",
+        "https://www.agsvpt.com/",
+        "https://new.agsvpt.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/agsvpt.png"
+    },
+    {
+      "id": "aidoruonline",
+      "name": "Aidoru!Online",
+      "type": "private",
+      "urls": [
+        "https://aidoru-online.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/aidoruonline.ico"
+    },
+    {
+      "id": "aither",
+      "name": "Aither",
+      "aka": [
+        "ATH"
+      ],
+      "type": "private",
+      "urls": [
+        "https://aither.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/aither.ico"
+    },
+    {
+      "id": "alingpt",
+      "name": "alingPT",
+      "type": "private",
+      "urls": [
+        "https://pt.aling.de/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/alingpt.ico"
+    },
+    {
+      "id": "alpharatio",
+      "name": "AlphaRatio",
+      "aka": [
+        "AR"
+      ],
+      "type": "private",
+      "urls": [
+        "https://alpharatio.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/alpharatio.ico"
+    },
+    {
+      "id": "animebytes",
+      "name": "AnimeBytes",
+      "aka": [
+        "AB"
+      ],
+      "type": "private",
+      "urls": [
+        "https://animebytes.tv/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/animebytes.ico"
+    },
+    {
+      "id": "animelovers",
+      "name": "ANIMELOVERS",
+      "aka": [
+        "动漫爱好者"
+      ],
+      "type": "private",
+      "urls": [
+        "https://animelovers.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/animelovers.ico"
+    },
+    {
+      "id": "animez",
+      "name": "AnimeZ",
+      "aka": [
+        "AnimeTorrents"
+      ],
+      "type": "private",
+      "urls": [
+        "https://animez.to/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/animez.png"
+    },
+    {
+      "id": "anthelion",
+      "name": "Anthelion",
+      "aka": [
+        "ANT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://anthelion.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/anthelion.ico"
+    },
+    {
+      "id": "asiancinema",
+      "name": "AsianCinema",
+      "aka": [
+        "ACM"
+      ],
+      "type": "private",
+      "urls": [
+        "https://eiga.moi/"
+      ],
+      "legacyUrls": [
+        "https://asiancinema.me/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/asiancinema.ico"
+    },
+    {
+      "id": "asmrpt",
+      "name": "ASMR PT",
+      "type": "private",
+      "urls": [
+        "https://www.asmrpt.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/asmrpt.png"
+    },
+    {
+      "id": "audiences",
+      "name": "Audiences",
+      "aka": [
+        "观众",
+        "人人人"
+      ],
+      "type": "private",
+      "urls": [
+        "https://audiences.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/audiences.ico"
+    },
+    {
+      "id": "audionews",
+      "name": "AudioNews",
+      "aka": [
+        "AN"
+      ],
+      "type": "private",
+      "urls": [
+        "https://audionews.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/audionews.ico"
+    },
+    {
+      "id": "aura4k",
+      "name": "Aura4k",
+      "aka": [
+        "A4K"
+      ],
+      "type": "private",
+      "urls": [
+        "https://aura4k.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/aura4k.png"
+    },
+    {
+      "id": "avgv",
+      "name": "爱薇网",
+      "aka": [
+        "AVGV"
+      ],
+      "type": "private",
+      "urls": [
+        "https://avgv.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/avgv.ico"
+    },
+    {
+      "id": "avistaz",
+      "name": "AvistaZ",
+      "aka": [
+        "Avz"
+      ],
+      "type": "private",
+      "urls": [
+        "https://avistaz.to/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/avistaz.png"
+    },
+    {
+      "id": "awesomehd",
+      "name": "Awesome-HD",
+      "aka": [
+        "AHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://awesome-hd.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/awesomehd.ico"
+    },
+    {
+      "id": "azusa",
+      "name": "梓喵",
+      "aka": [
+        "Azusa"
+      ],
+      "type": "private",
+      "urls": [
+        "https://azusa.wiki/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/azusa.ico"
+    },
+    {
+      "id": "baconbits",
+      "name": "baconBits",
+      "aka": [
+        "bB"
+      ],
+      "type": "private",
+      "urls": [
+        "https://baconbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/baconbits.ico"
+    },
+    {
+      "id": "bakabt",
+      "name": "BakaBT",
+      "aka": [
+        "BBT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://bakabt.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bakabt.png"
+    },
+    {
+      "id": "baozi",
+      "name": "包子",
+      "type": "private",
+      "urls": [
+        "https://p.t-baozi.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/baozi.png"
+    },
+    {
+      "id": "beitai",
+      "name": "备胎",
+      "type": "private",
+      "urls": [
+        "https://www.beitai.pt/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/beitai.png"
+    },
+    {
+      "id": "bemaniso",
+      "name": "Bemaniso",
+      "type": "private",
+      "urls": [
+        "https://bemaniso.ws/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bemaniso.png"
+    },
+    {
+      "id": "beyondhd",
+      "name": "BeyondHD",
+      "aka": [
+        "BHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://beyond-hd.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/beyondhd.ico"
+    },
+    {
+      "id": "bibliotik",
+      "name": "Bibliotik",
+      "aka": [
+        "BiB"
+      ],
+      "type": "private",
+      "urls": [
+        "https://bibliotik.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bibliotik.png"
+    },
+    {
+      "id": "bitbr",
+      "name": "bitbr",
+      "type": "private",
+      "urls": [
+        "https://bitbr.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bitbr.ico"
+    },
+    {
+      "id": "bitporn",
+      "name": "BitPorn",
+      "type": "private",
+      "urls": [
+        "https://bitporn.eu/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bitporn.ico"
+    },
+    {
+      "id": "bitpt",
+      "name": "极速之星",
+      "type": "private",
+      "urls": [
+        "https://bitpt.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bitpt.ico"
+    },
+    {
+      "id": "blutopia",
+      "name": "Blutopia",
+      "aka": [
+        "BLU"
+      ],
+      "type": "private",
+      "urls": [
+        "https://blutopia.cc/"
+      ],
+      "legacyUrls": [
+        "https://blutopia.xyz/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/blutopia.ico"
+    },
+    {
+      "id": "broadcasthenet",
+      "name": "BroadcastTheNet",
+      "aka": [
+        "BTN"
+      ],
+      "type": "private",
+      "urls": [
+        "https://broadcasthe.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/broadcasthenet.ico"
+    },
+    {
+      "id": "brokenstones",
+      "name": "BrokenStones",
+      "aka": [
+        "BRKs"
+      ],
+      "type": "private",
+      "urls": [
+        "https://brokenstones.is/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/brokenstones.ico"
+    },
+    {
+      "id": "btschool",
+      "name": "BTSCHOOL",
+      "aka": [
+        "学校"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.btschool.club/"
+      ],
+      "legacyUrls": [
+        "https://pt.btschool.net/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/btschool.ico"
+    },
+    {
+      "id": "bwtorrents",
+      "name": "BWT",
+      "aka": [
+        "BwTorrents"
+      ],
+      "type": "private",
+      "urls": [
+        "https://bwtorrents.tv/",
+        "https://bwtorrents.cc/",
+        "https://bwtorrents.xyz/",
+        "https://bwtorrents.us/"
+      ],
+      "legacyUrls": [
+        "https://bwtorrents.fun/",
+        "https://bwtorrents.co/",
+        "https://www.bwtorrents.life/",
+        "https://www.bwtorrents.pro/",
+        "https://bwtorrents.live/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/bwtorrents.ico"
+    },
+    {
+      "id": "byrbt",
+      "name": "北邮人-BYRBT",
+      "type": "private",
+      "urls": [
+        "https://byr.pt/"
+      ],
+      "legacyUrls": [
+        "https://bt.byr.cn/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/byrbt.ico"
+    },
+    {
+      "id": "c411",
+      "name": "C411",
+      "aka": [
+        "Community 411"
+      ],
+      "type": "private",
+      "urls": [
+        "https://c411.org/"
+      ],
+      "legacyUrls": [
+        "https://staging-68d548c5bd4.c411.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/c411.png"
+    },
+    {
+      "id": "capybarabr",
+      "name": "CapybaraBR",
+      "type": "private",
+      "urls": [
+        "https://capybarabr.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/capybarabr.ico"
+    },
+    {
+      "id": "carpt",
+      "name": "CarPT",
+      "aka": [
+        "车PT",
+        "车站"
+      ],
+      "type": "private",
+      "urls": [
+        "https://carpt.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/carpt.ico"
+    },
+    {
+      "id": "cathoderaytube",
+      "name": "Cathode-Ray.Tube",
+      "aka": [
+        "CRT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.cathode-ray.tube/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cathoderaytube.ico"
+    },
+    {
+      "id": "cbg",
+      "name": "藏宝阁",
+      "aka": [
+        "藏宝阁",
+        "cbg",
+        "CangBaoGe"
+      ],
+      "type": "private",
+      "urls": [
+        "https://cangbao.ge/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cbg.png"
+    },
+    {
+      "id": "ccfbits",
+      "name": "CCFBits",
+      "type": "private",
+      "urls": [
+        "https://ccfbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ccfbits.ico"
+    },
+    {
+      "id": "cdfile",
+      "name": "CD File",
+      "type": "private",
+      "urls": [
+        "https://pt.cdfile.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": []
+    },
+    {
+      "id": "cdy",
+      "name": "传道院",
+      "type": "private",
+      "urls": [
+        "https://pt.cdy.pics/"
+      ],
+      "legacyUrls": [
+        "https://pt.cdy.skin/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cdy.png"
+    },
+    {
+      "id": "ceskeforum",
+      "name": "CeskeForum",
+      "type": "private",
+      "urls": [
+        "https://t.ceskeforum.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ceskeforum.png"
+    },
+    {
+      "id": "cgpeers",
+      "name": "CGPeers",
+      "aka": [
+        "CGP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://cgpeers.to/"
+      ],
+      "legacyUrls": [
+        "https://www.cgpeers.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cgpeers.ico"
+    },
+    {
+      "id": "chdbits",
+      "name": "CHDBits",
+      "aka": [
+        "彩虹岛",
+        "CHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ptchdbits.co/"
+      ],
+      "legacyUrls": [
+        "https://chdbits.co/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/chdbits.ico"
+    },
+    {
+      "id": "cinemageddon",
+      "name": "Cinemageddon",
+      "type": "private",
+      "urls": [
+        "https://cinemageddon.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cinemageddon.ico"
+    },
+    {
+      "id": "cinematik",
+      "name": "Cinematik",
+      "aka": [
+        "tik"
+      ],
+      "type": "private",
+      "urls": [
+        "https://cinematik.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cinematik.ico"
+    },
+    {
+      "id": "cinemaz",
+      "name": "CinemaZ",
+      "type": "private",
+      "urls": [
+        "https://cinemaz.to/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cinemaz.png"
+    },
+    {
+      "id": "clearjav",
+      "name": "ClearJAV",
+      "type": "private",
+      "urls": [
+        "https://clearjav.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/clearjav.ico"
+    },
+    {
+      "id": "cnlang",
+      "name": "国语视界",
+      "type": "private",
+      "urls": [
+        "https://cnlang.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cnlang.ico"
+    },
+    {
+      "id": "cnscg",
+      "name": "圣城家园PT",
+      "type": "private",
+      "urls": [
+        "https://www.cnscg.club/"
+      ],
+      "legacyUrls": [
+        "https://www.hdscg.cc/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cnscg.png"
+    },
+    {
+      "id": "colapt",
+      "name": "可乐",
+      "aka": [
+        "Cola",
+        "ColaPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.colapt.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/colapt.ico"
+    },
+    {
+      "id": "concen",
+      "name": "ConCen",
+      "aka": [
+        "Conspiracy Central"
+      ],
+      "type": "private",
+      "urls": [
+        "https://concen.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/concen.ico"
+    },
+    {
+      "id": "concertos",
+      "name": "Concertos",
+      "type": "private",
+      "urls": [
+        "https://concertos.live/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/concertos.ico"
+    },
+    {
+      "id": "crabpt",
+      "name": "CrabPt",
+      "aka": [
+        "蟹黄堡"
+      ],
+      "type": "private",
+      "urls": [
+        "https://crabpt.vip/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/crabpt.ico"
+    },
+    {
+      "id": "cspt",
+      "name": "财神",
+      "aka": [
+        "CSPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://cspt.top/",
+        "https://cspt.cc/",
+        "https://cspt.date/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cspt.ico"
+    },
+    {
+      "id": "cyanbug",
+      "name": "CyanBug",
+      "aka": [
+        "大青虫"
+      ],
+      "type": "private",
+      "urls": [
+        "https://cyanbug.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/cyanbug.ico"
+    },
+    {
+      "id": "dabaojian",
+      "name": "大宝剑",
+      "aka": [
+        "大保健"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.525968.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dabaojian.png"
+    },
+    {
+      "id": "dajiao",
+      "name": "DAJIAO",
+      "aka": [
+        "打胶"
+      ],
+      "type": "private",
+      "urls": [
+        "https://dajiao.cyou/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dajiao.png"
+    },
+    {
+      "id": "danishbytes",
+      "name": "DanishBytes",
+      "aka": [
+        "DBy"
+      ],
+      "type": "private",
+      "urls": [
+        "https://danishbytes.club/"
+      ],
+      "legacyUrls": [
+        "https://danishbytes2.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/danishbytes.png"
+    },
+    {
+      "id": "darkland",
+      "name": "Darkland",
+      "type": "private",
+      "urls": [
+        "https://darkland.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/darkland.png"
+    },
+    {
+      "id": "darkpeers",
+      "name": "darkpeers",
+      "aka": [
+        "DP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://darkpeers.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/darkpeers.png"
+    },
+    {
+      "id": "datascene",
+      "name": "DataScene",
+      "aka": [
+        "DS"
+      ],
+      "type": "private",
+      "urls": [
+        "https://datascene.xyz/"
+      ],
+      "legacyUrls": [
+        "https://datascene.net/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/datascene.ico"
+    },
+    {
+      "id": "daxiangjiao",
+      "name": "DaXiangJiao",
+      "aka": [
+        "大象蕉",
+        "大香蕉"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.daxiangjiao.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/daxiangjiao.ico"
+    },
+    {
+      "id": "desigaane",
+      "name": "DesiGaane",
+      "aka": [
+        "DG"
+      ],
+      "type": "private",
+      "urls": [
+        "https://desigaane.rocks/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/desigaane.png"
+    },
+    {
+      "id": "desitorrents",
+      "name": "DesiTorrents",
+      "aka": [
+        "Desitorrents"
+      ],
+      "type": "private",
+      "urls": [
+        "https://torrent.desi/",
+        "https://desitorrents.tv/",
+        "https://desitorrents.rocks/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/desitorrents.ico"
+    },
+    {
+      "id": "dhtclub",
+      "name": "DHTCLUB PT",
+      "type": "private",
+      "urls": [
+        "https://pt.dhtclub.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dhtclub.ico"
+    },
+    {
+      "id": "dicmusic",
+      "name": "DICMusic",
+      "aka": [
+        "DIC",
+        "海豚"
+      ],
+      "type": "private",
+      "urls": [
+        "https://dicmusic.com/"
+      ],
+      "legacyUrls": [
+        "https://dicmusic.club/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dicmusic.ico"
+    },
+    {
+      "id": "digitalcore",
+      "name": "DigitalCore",
+      "aka": [
+        "DC",
+        "DCC"
+      ],
+      "type": "private",
+      "urls": [
+        "https://digitalcore.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/digitalcore.ico"
+    },
+    {
+      "id": "dirtybytes",
+      "name": "DirtyBytes",
+      "type": "private",
+      "urls": [
+        "https://dirtybytes.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dirtybytes.svg"
+    },
+    {
+      "id": "discfan",
+      "name": "DiscFan",
+      "aka": [
+        "碟粉",
+        "蝶粉"
+      ],
+      "type": "private",
+      "urls": [
+        "https://discfan.net/"
+      ],
+      "legacyUrls": [
+        "https://pt.gztown.net/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/discfan.ico"
+    },
+    {
+      "id": "dragonhd",
+      "name": "龍之家",
+      "aka": [
+        "DragonHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.dragonhd.xyz/"
+      ],
+      "legacyUrls": [
+        "https://dragonhd.xyz/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dragonhd.ico"
+    },
+    {
+      "id": "dreadvault",
+      "name": "DreadVault",
+      "type": "private",
+      "urls": [
+        "https://dreadvault.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dreadvault.ico"
+    },
+    {
+      "id": "dstudio",
+      "name": "Depth Studio",
+      "type": "private",
+      "urls": [
+        "https://dstudio.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dstudio.ico"
+    },
+    {
+      "id": "dubhe",
+      "name": "天枢",
+      "aka": [
+        "Dubhe"
+      ],
+      "type": "private",
+      "urls": [
+        "https://dubhe.site/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dubhe.ico"
+    },
+    {
+      "id": "dxdhd",
+      "name": "DXDHD",
+      "type": "private",
+      "urls": [
+        "https://dxdhd.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/dxdhd.ico"
+    },
+    {
+      "id": "ecustpt",
+      "name": "ECUSTPT",
+      "aka": [
+        "花梨月下"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.ecust.pp.ua/"
+      ],
+      "legacyUrls": [
+        "https://public.ecustpt.eu.org/",
+        "https://ecustpt.eu.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ecustpt.png"
+    },
+    {
+      "id": "empornium",
+      "name": "Empornium",
+      "aka": [
+        "EMP",
+        "峨眉派"
+      ],
+      "type": "private",
+      "urls": [
+        "https://emparadise.rs/",
+        "https://www.empornium.sx/"
+      ],
+      "legacyUrls": [
+        "https://www.empornium.is/",
+        "https://www.empornium.me/",
+        "https://www.empornium.rs/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/empornium.ico"
+    },
+    {
+      "id": "emuwarez",
+      "name": "eMuwarez",
+      "aka": [
+        "eMz"
+      ],
+      "type": "private",
+      "urls": [
+        "https://emu-warez.com/"
+      ],
+      "legacyUrls": [
+        "https://emuwarez.com/",
+        "https://emuwarez.it/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/emuwarez.png"
+    },
+    {
+      "id": "exoticaz",
+      "name": "ExoticaZ",
+      "aka": [
+        "Exo",
+        "YourExotic"
+      ],
+      "type": "private",
+      "urls": [
+        "https://exoticaz.to/"
+      ],
+      "legacyUrls": [
+        "https://torrents.yourexotic.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/exoticaz.png"
+    },
+    {
+      "id": "fappaizuri",
+      "name": "Fappaizuri",
+      "type": "private",
+      "urls": [
+        "https://www.fappaizuri.me/"
+      ],
+      "legacyUrls": [
+        "https://fappaizuri.me/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/fappaizuri.png"
+    },
+    {
+      "id": "fearnopeer",
+      "name": "FearNoPeer",
+      "aka": [
+        "FNP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://fearnopeer.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/fearnopeer.ico"
+    },
+    {
+      "id": "femdomcult",
+      "name": "Femdomcult",
+      "type": "private",
+      "urls": [
+        "https://femdomcult.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/femdomcult.ico"
+    },
+    {
+      "id": "fhpt",
+      "name": "凤凰PT",
+      "aka": [
+        "FengHuang PT",
+        "521best",
+        "PhoenixPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.521.best/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/fhpt.png"
+    },
+    {
+      "id": "filelist",
+      "name": "FileList",
+      "aka": [
+        "FL"
+      ],
+      "type": "private",
+      "urls": [
+        "https://filelist.io/"
+      ],
+      "legacyUrls": [
+        "https://flro.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/filelist.ico"
+    },
+    {
+      "id": "filept",
+      "name": "Filept",
+      "type": "private",
+      "urls": [
+        "https://www.filept.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/filept.png"
+    },
+    {
+      "id": "freefarm",
+      "name": "自由农场",
+      "aka": [
+        "FreeFarm",
+        "Farmm"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.0ff.cc/"
+      ],
+      "trackerUrls": [
+        "https://tracker.0ff.cc/"
+      ],
+      "legacyUrls": [],
+      "icon": "/static/site-icons/freefarm.ico"
+    },
+    {
+      "id": "fsm",
+      "name": "FSM",
+      "aka": [
+        "飞天拉面神教"
+      ],
+      "type": "private",
+      "urls": [
+        "https://fsm.name/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/fsm.jpg"
+    },
+    {
+      "id": "gainbound",
+      "name": "丐帮",
+      "type": "private",
+      "urls": [
+        "https://gainbound.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/gainbound.ico"
+    },
+    {
+      "id": "gazellegames",
+      "name": "GazelleGames",
+      "aka": [
+        "GGn"
+      ],
+      "type": "private",
+      "urls": [
+        "https://gazellegames.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/gazellegames.ico"
+    },
+    {
+      "id": "geminitracker",
+      "name": "GeminiTracker",
+      "aka": [
+        "G3MINI"
+      ],
+      "type": "private",
+      "urls": [
+        "https://gemini-tracker.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/geminitracker.png"
+    },
+    {
+      "id": "generationfree",
+      "name": "Generation-Free",
+      "aka": [
+        "GF-FREE",
+        "GF"
+      ],
+      "type": "private",
+      "urls": [
+        "https://generation-free.org/"
+      ],
+      "legacyUrls": [
+        "https://generation-free.biz/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/generationfree.ico"
+    },
+    {
+      "id": "gfxpeers",
+      "name": "GFXPeers",
+      "type": "private",
+      "urls": [
+        "https://gfxpeers.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/gfxpeers.ico"
+    },
+    {
+      "id": "ggpt",
+      "name": "GGPT",
+      "type": "private",
+      "urls": [
+        "https://www.gamegamept.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ggpt.ico"
+    },
+    {
+      "id": "greatposterwall",
+      "name": "GreatPosterWall",
+      "aka": [
+        "海豹",
+        "GPW"
+      ],
+      "type": "private",
+      "urls": [
+        "https://greatposterwall.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/greatposterwall.png"
+    },
+    {
+      "id": "gtnet",
+      "name": "Gay-Torrents.net",
+      "type": "private",
+      "urls": [
+        "https://www.gay-torrents.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/gtnet.ico"
+    },
+    {
+      "id": "gtorg",
+      "name": "Gay-Torrents.Org",
+      "type": "private",
+      "urls": [
+        "https://gay-torrents.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/gtorg.png"
+    },
+    {
+      "id": "gtru",
+      "name": "GayTorrent.ru",
+      "type": "private",
+      "urls": [
+        "https://www.gaytor.rent/"
+      ],
+      "legacyUrls": [
+        "https://www.gaytorrent.ru/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/gtru.ico"
+    },
+    {
+      "id": "haidan",
+      "name": "海胆",
+      "aka": [
+        "海胆之家",
+        "HaiDan"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.haidan.cc/"
+      ],
+      "legacyUrls": [
+        "https://www.haidan.video/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/haidan.png"
+    },
+    {
+      "id": "happyfappy",
+      "name": "HappyFappy",
+      "aka": [
+        "HF"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.happyfappy.net/"
+      ],
+      "legacyUrls": [
+        "https://happyfappy.net/",
+        "https://www.happyfappy.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/happyfappy.ico"
+    },
+    {
+      "id": "hares",
+      "name": "HaresClub",
+      "aka": [
+        "白兔",
+        "白兔俱乐部"
+      ],
+      "type": "private",
+      "urls": [
+        "https://club.hares.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hares.png"
+    },
+    {
+      "id": "hd4fans",
+      "name": "HD4FANS",
+      "type": "private",
+      "urls": [
+        "https://pt.hd4fans.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hd4fans.png"
+    },
+    {
+      "id": "hd4free",
+      "name": "HD4Free",
+      "type": "private",
+      "urls": [
+        "https://hd4.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hd4free.ico"
+    },
+    {
+      "id": "hdai",
+      "name": "HDAI",
+      "type": "private",
+      "urls": [
+        "https://www.hd.ai/"
+      ],
+      "legacyUrls": [
+        "https://hd.ai/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdai.png"
+    },
+    {
+      "id": "hdarea",
+      "name": "HDArea",
+      "aka": [
+        "高清视界",
+        "好大"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdarea.club/"
+      ],
+      "legacyUrls": [
+        "https://www.hdarea.co/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdarea.ico"
+    },
+    {
+      "id": "hdatmos",
+      "name": "HDATMOS",
+      "aka": [
+        "阿童木"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdatmos.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdatmos.png"
+    },
+    {
+      "id": "hdbao",
+      "name": "HDBao",
+      "type": "private",
+      "urls": [
+        "https://hdbao.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdbao.ico"
+    },
+    {
+      "id": "hdbits",
+      "name": "HDBits",
+      "aka": [
+        "HDB"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdbits.ico"
+    },
+    {
+      "id": "hdchina",
+      "name": "HDChina",
+      "aka": [
+        "HDWinG",
+        "HDW",
+        "瓷器"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdwing.org/"
+      ],
+      "legacyUrls": [
+        "https://hdchina.org/",
+        "https://hdchina.club/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdchina.jpg"
+    },
+    {
+      "id": "hdcity",
+      "name": "HDCity",
+      "aka": [
+        "城市"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdcity.city/",
+        "https://hdcity.leniter.org/",
+        "https://hdcity.work/"
+      ],
+      "legacyUrls": [
+        "https://hdcity.top/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdcity.png"
+    },
+    {
+      "id": "hdclone",
+      "name": "HDClone",
+      "type": "private",
+      "urls": [
+        "https://pt.hdclone.top/"
+      ],
+      "legacyUrls": [
+        "https://pt.hdclone.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdclone.ico"
+    },
+    {
+      "id": "hddisk",
+      "name": "HDDisk",
+      "aka": [
+        "HDD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hddisk.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hddisk.png"
+    },
+    {
+      "id": "hddolby",
+      "name": "UHDDolby",
+      "aka": [
+        "高清杜比",
+        "HD Dolby"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.uhddolby.com/"
+      ],
+      "legacyUrls": [
+        "https://hddolby.com/",
+        "https://www.hddolby.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hddolby.ico"
+    },
+    {
+      "id": "hdf",
+      "name": "HD-Forever",
+      "aka": [
+        "HD-F",
+        "HDF"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdf.world/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdf.ico"
+    },
+    {
+      "id": "hdfans",
+      "name": "HDFans",
+      "aka": [
+        "红豆饭"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdfans.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdfans.png"
+    },
+    {
+      "id": "hdhome",
+      "name": "HDHome",
+      "aka": [
+        "家园"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdhome.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdhome.ico"
+    },
+    {
+      "id": "hdkylin",
+      "name": "HDKylin",
+      "aka": [
+        "麒麟"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.hdkyl.in/",
+        "https://na.hdkylin.com/",
+        "https://cf.hdkylin.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdkylin.png"
+    },
+    {
+      "id": "hdmayi",
+      "name": "HDmayi",
+      "aka": [
+        "小蚂蚁PT",
+        "XiaoMayi"
+      ],
+      "type": "private",
+      "urls": [
+        "http://hdmayi.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdmayi.ico"
+    },
+    {
+      "id": "hdpost",
+      "name": "HDPOST",
+      "type": "private",
+      "urls": [
+        "https://pt.hdpost.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdpost.png"
+    },
+    {
+      "id": "hdpt",
+      "name": "明教",
+      "type": "private",
+      "urls": [
+        "https://hdpt.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdpt.png"
+    },
+    {
+      "id": "hdroute",
+      "name": "HDRoute",
+      "type": "private",
+      "urls": [
+        "http://hdroute.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdroute.ico"
+    },
+    {
+      "id": "hdsky",
+      "name": "HDSky",
+      "aka": [
+        "HDS",
+        "天空"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdsky.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdsky.png"
+    },
+    {
+      "id": "hdspace",
+      "name": "HD-Space",
+      "aka": [
+        "HD-S"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hd-space.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdspace.ico"
+    },
+    {
+      "id": "hdstreet",
+      "name": "高清街",
+      "type": "private",
+      "urls": [
+        "https://hdstreet.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdstreet.ico"
+    },
+    {
+      "id": "hdtime",
+      "name": "HDTime",
+      "aka": [
+        "时间",
+        "时光"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hdtime.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdtime.ico"
+    },
+    {
+      "id": "hdtorrents",
+      "name": "HD-Torrents",
+      "aka": [
+        "HDT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hd-torrents.org/",
+        "https://hd-torrents.net/",
+        "https://hd-torrents.me/",
+        "https://hdts.ru/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdtorrents.ico"
+    },
+    {
+      "id": "hdunited",
+      "name": "HD-UNiT3D",
+      "type": "private",
+      "urls": [
+        "https://hd-united.vn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdunited.png"
+    },
+    {
+      "id": "hdupt",
+      "name": "HDU",
+      "aka": [
+        "好多油"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.hdupt.com/",
+        "https://pt.upxin.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdupt.ico"
+    },
+    {
+      "id": "hdvideo",
+      "name": "HDVideo",
+      "type": "private",
+      "urls": [
+        "https://hdvideo.top/"
+      ],
+      "legacyUrls": [
+        "https://hdvideo.one/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdvideo.png"
+    },
+    {
+      "id": "hdzone",
+      "name": "HDZone",
+      "type": "private",
+      "urls": [
+        "https://hdfun.me/"
+      ],
+      "legacyUrls": [
+        "https://hdzone.me/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hdzone.png"
+    },
+    {
+      "id": "hellenichd",
+      "name": "HELLENIC-HD",
+      "type": "private",
+      "urls": [
+        "https://hellenic-hd.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hellenichd.ico"
+    },
+    {
+      "id": "hhanclub",
+      "name": "憨憨",
+      "aka": [
+        "HHanClub"
+      ],
+      "type": "private",
+      "urls": [
+        "https://hhanclub.net/"
+      ],
+      "legacyUrls": [
+        "https://hhanclub.top/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hhanclub.png"
+    },
+    {
+      "id": "hitpt",
+      "name": "百川PT",
+      "aka": [
+        "百川PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.hitpt.com/"
+      ],
+      "legacyUrls": [
+        "https://pt.ghtt.net/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hitpt.ico"
+    },
+    {
+      "id": "homiehelpdesk",
+      "name": "HomieHelpdesk",
+      "aka": [
+        "HHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://homiehelpdesk.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/homiehelpdesk.png"
+    },
+    {
+      "id": "hqmusic",
+      "name": "HQMusic",
+      "type": "private",
+      "urls": [
+        "https://tracker.hqmusic.info/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hqmusic.png"
+    },
+    {
+      "id": "hspt",
+      "name": "回声PT",
+      "type": "private",
+      "urls": [
+        "https://hspt.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hspt.png"
+    },
+    {
+      "id": "htpt",
+      "name": "海棠PT",
+      "aka": [
+        "海棠曲艺园",
+        "海棠"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.htpt.cc/",
+        "https://htpt.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/htpt.png"
+    },
+    {
+      "id": "hudbt",
+      "name": "蝴蝶-HUDBT",
+      "type": "private",
+      "urls": [
+        "https://hudbt.hust.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hudbt.png"
+    },
+    {
+      "id": "huno",
+      "name": "HUNO",
+      "type": "private",
+      "urls": [
+        "https://hawke.uno/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/huno.ico"
+    },
+    {
+      "id": "hxpt",
+      "name": "好学",
+      "aka": [
+        "HXPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.hxpt.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/hxpt.png"
+    },
+    {
+      "id": "ianon",
+      "name": "iAnon",
+      "type": "private",
+      "urls": [
+        "https://ianon.app/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ianon.ico"
+    },
+    {
+      "id": "icc2022",
+      "name": "ICC",
+      "aka": [
+        "冰淇淋"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.icc2022.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/icc2022.ico"
+    },
+    {
+      "id": "ihdbits",
+      "name": "iHDBits",
+      "type": "private",
+      "urls": [
+        "http://ihdbits.me/",
+        "https://pt.newworld.plus/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ihdbits.png"
+    },
+    {
+      "id": "ilolicon",
+      "name": "ilolicon",
+      "aka": [
+        "爱萝莉"
+      ],
+      "type": "private",
+      "urls": [
+        "https://mua.xloli.cc/"
+      ],
+      "legacyUrls": [
+        "https://share.ilolicon.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ilolicon.ico"
+    },
+    {
+      "id": "infinityhd",
+      "name": "InfinityHD",
+      "aka": [
+        "IHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://infinityhd.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/infinityhd.svg"
+    },
+    {
+      "id": "iptorrents",
+      "name": "IPTorrents",
+      "aka": [
+        "IPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://iptorrents.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/iptorrents.ico"
+    },
+    {
+      "id": "itzmx",
+      "name": "PT分享站",
+      "type": "private",
+      "urls": [
+        "https://pt.itzmx.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/itzmx.ico"
+    },
+    {
+      "id": "joyhd",
+      "name": "JoyHD",
+      "type": "private",
+      "urls": [
+        "https://www.joyhd.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/joyhd.png"
+    },
+    {
+      "id": "jpopsuki",
+      "name": "JPopSuki",
+      "aka": [
+        "JPS",
+        "JPOP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://jpopsuki.eu/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/jpopsuki.ico"
+    },
+    {
+      "id": "jptv4us",
+      "name": "JPTV4us",
+      "type": "private",
+      "urls": [
+        "https://jptv4.us/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/jptv4us.ico"
+    },
+    {
+      "id": "jptvclub",
+      "name": "JPTVClub",
+      "type": "private",
+      "urls": [
+        "https://jptv.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/jptvclub.ico"
+    },
+    {
+      "id": "kamept",
+      "name": "KamePT",
+      "aka": [
+        "龟站"
+      ],
+      "type": "private",
+      "urls": [
+        "https://kamept.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/kamept.png"
+    },
+    {
+      "id": "karagarga",
+      "name": "KaraGarga",
+      "aka": [
+        "KG"
+      ],
+      "type": "private",
+      "urls": [
+        "https://karagarga.in/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/karagarga.png"
+    },
+    {
+      "id": "keepfrds",
+      "name": "PT@KEEPFRDS",
+      "aka": [
+        "FRDS",
+        "朋友"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.keepfrds.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/keepfrds.png"
+    },
+    {
+      "id": "kelu",
+      "name": "Kelu",
+      "type": "private",
+      "urls": [
+        "https://our.kelu.one/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/kelu.ico"
+    },
+    {
+      "id": "kimoji",
+      "name": "KIMOJI",
+      "type": "private",
+      "urls": [
+        "https://kimoji.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/kimoji.ico"
+    },
+    {
+      "id": "kufei",
+      "name": "库非",
+      "aka": [
+        "Kufei"
+      ],
+      "type": "private",
+      "urls": [
+        "https://kufei.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/kufei.png"
+    },
+    {
+      "id": "kufirc",
+      "name": "kufirc",
+      "aka": [
+        "kf"
+      ],
+      "type": "private",
+      "urls": [
+        "https://kufirc.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/kufirc.png"
+    },
+    {
+      "id": "kunlun",
+      "name": "昆仑",
+      "aka": [
+        "Kunlun",
+        "YHPP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.yhpp.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/kunlun.png"
+    },
+    {
+      "id": "lajidui",
+      "name": "lajidui",
+      "aka": [
+        "垃圾堆"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.lajidui.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/lajidui.ico"
+    },
+    {
+      "id": "latteam",
+      "name": "LAT-Team",
+      "type": "private",
+      "urls": [
+        "https://lat-team.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/latteam.ico"
+    },
+    {
+      "id": "learnflakes",
+      "name": "LearnFlakes",
+      "type": "private",
+      "urls": [
+        "https://learnflakes.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/learnflakes.ico"
+    },
+    {
+      "id": "lemonhd",
+      "name": "LemonHD",
+      "aka": [
+        "柠檬不酸"
+      ],
+      "type": "private",
+      "urls": [
+        "https://lemonhd.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": []
+    },
+    {
+      "id": "lemonhdnet",
+      "name": "柠檬不甜",
+      "type": "private",
+      "urls": [
+        "https://lemonhd.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/lemonhdnet.ico"
+    },
+    {
+      "id": "lemonhdorg",
+      "name": "LemonHD",
+      "aka": [
+        "柠檬",
+        "LeagueHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://lemonhd.org/"
+      ],
+      "legacyUrls": [
+        "https://leaguehd.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/lemonhdorg.ico"
+    },
+    {
+      "id": "longpt",
+      "name": "LongPT",
+      "aka": [
+        "LongPT",
+        "龙PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://longpt.org/",
+        "https://wiiii.dpdns.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/longpt.png"
+    },
+    {
+      "id": "losslessclub",
+      "name": "LosslessClub",
+      "type": "private",
+      "urls": [
+        "https://losslessclub.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/losslessclub.ico"
+    },
+    {
+      "id": "lpbits",
+      "name": "LP-Bits",
+      "aka": [
+        "LP-Bits 2.0"
+      ],
+      "type": "private",
+      "urls": [
+        "https://lp-bits.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/lpbits.png"
+    },
+    {
+      "id": "lst",
+      "name": "LST",
+      "type": "private",
+      "urls": [
+        "https://lst.gg/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/lst.ico"
+    },
+    {
+      "id": "luckpt",
+      "name": "LuckPT",
+      "type": "private",
+      "urls": [
+        "https://pt.luckpt.de/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/luckpt.png"
+    },
+    {
+      "id": "luminarr",
+      "name": "Luminarr",
+      "aka": [
+        "LUME"
+      ],
+      "type": "private",
+      "urls": [
+        "https://luminarr.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/luminarr.ico"
+    },
+    {
+      "id": "lztr",
+      "name": "LzTr",
+      "type": "private",
+      "urls": [
+        "https://lztr.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/lztr.ico"
+    },
+    {
+      "id": "march",
+      "name": "March-Media",
+      "aka": [
+        "三月传媒"
+      ],
+      "type": "private",
+      "urls": [
+        "https://duckboobee.org/",
+        "https://marchcms.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/march.png"
+    },
+    {
+      "id": "midnightscene",
+      "name": "MidnightScene",
+      "aka": [
+        "MS"
+      ],
+      "type": "private",
+      "urls": [
+        "https://midnightscene.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/midnightscene.png"
+    },
+    {
+      "id": "milkie",
+      "name": "Milkie",
+      "aka": [
+        "ME",
+        "奶昔"
+      ],
+      "type": "private",
+      "urls": [
+        "https://milkie.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/milkie.png"
+    },
+    {
+      "id": "minept",
+      "name": "MINE.pt",
+      "aka": [
+        "MINE",
+        "地雷站",
+        "矿站"
+      ],
+      "type": "private",
+      "urls": [
+        "https://mine.pt/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/minept.ico"
+    },
+    {
+      "id": "moecat",
+      "name": "MoeCat",
+      "type": "private",
+      "urls": [
+        "https://moecat.best/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/moecat.ico"
+    },
+    {
+      "id": "momentpt",
+      "name": "MomentPT",
+      "aka": [
+        "瞬间"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.momentpt.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/momentpt.ico"
+    },
+    {
+      "id": "monikadesign",
+      "name": "Monikadesign",
+      "aka": [
+        "MDU",
+        "莫妮卡"
+      ],
+      "type": "private",
+      "urls": [
+        "https://monikadesign.uk/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/monikadesign.ico"
+    },
+    {
+      "id": "mooko",
+      "name": "MooKo",
+      "type": "private",
+      "urls": [
+        "https://mooko.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/mooko.png"
+    },
+    {
+      "id": "morethantv",
+      "name": "MoreThanTV",
+      "aka": [
+        "MTV"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.morethantv.me/"
+      ],
+      "legacyUrls": [
+        "https://www.morethan.tv/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/morethantv.ico"
+    },
+    {
+      "id": "mteam",
+      "name": "M-Team - TP",
+      "aka": [
+        "MTeam",
+        "馒头"
+      ],
+      "type": "private",
+      "urls": [
+        "https://kp.m-team.cc/",
+        "https://zp.m-team.io/",
+        "https://ob.m-team.cc/",
+        "https://h5.m-team.cc/"
+      ],
+      "legacyUrls": [
+        "https://xp.m-team.io/",
+        "https://pt.m-team.cc/",
+        "https://tp.m-team.cc/",
+        "https://xp.m-team.cc/",
+        "https://ap.m-team.cc/",
+        "https://next.m-team.cc/"
+      ],
+      "trackerUrls": [
+        "https://tracker.m-team.cc/"
+      ],
+      "icon": "/static/site-icons/mteam.ico"
+    },
+    {
+      "id": "musopia",
+      "name": "音乐乌托邦",
+      "type": "private",
+      "urls": [
+        "https://www.musopia.vip/",
+        "https://pt.xzt.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/musopia.png"
+    },
+    {
+      "id": "muxuege",
+      "name": "慕雪阁",
+      "type": "private",
+      "urls": [
+        "https://pt.muxuege.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/muxuege.png"
+    },
+    {
+      "id": "myanonamouse",
+      "name": "MyAnonamouse",
+      "aka": [
+        "MAM"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.myanonamouse.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/myanonamouse.ico"
+    },
+    {
+      "id": "mypt",
+      "name": "MyPT",
+      "aka": [
+        "我的PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://cc.mypt.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/mypt.ico"
+    },
+    {
+      "id": "myspleen",
+      "name": "MySpleen",
+      "aka": [
+        "MSP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.myspleen.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/myspleen.ico"
+    },
+    {
+      "id": "nanyangpt",
+      "name": "南洋PT",
+      "type": "private",
+      "urls": [
+        "https://nanyangpt.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/nanyangpt.png"
+    },
+    {
+      "id": "ncore",
+      "name": "nCore",
+      "type": "private",
+      "urls": [
+        "https://ncore.pro/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ncore.ico"
+    },
+    {
+      "id": "nebulance",
+      "name": "Nebulance",
+      "aka": [
+        "NBL"
+      ],
+      "type": "private",
+      "urls": [
+        "https://nebulance.io/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/nebulance.png"
+    },
+    {
+      "id": "neu6",
+      "name": "六维空间",
+      "type": "private",
+      "urls": [
+        "http://bt.neu6.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/neu6.png"
+    },
+    {
+      "id": "nexushd",
+      "name": "NexusHD",
+      "type": "private",
+      "urls": [
+        "https://v6.nexushd.org/",
+        "https://www.nexushd.org/"
+      ],
+      "trackerUrls": [
+        "https://v6.tracker.nexushd.org/",
+        "https://tracker.nexushd.org/"
+      ],
+      "legacyUrls": [],
+      "icon": "/static/site-icons/nexushd.png"
+    },
+    {
+      "id": "nicept",
+      "name": "NicePT",
+      "aka": [
+        "老师"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.nicept.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/nicept.png"
+    },
+    {
+      "id": "njtupt",
+      "name": "浦园",
+      "type": "private",
+      "urls": [
+        "https://njtupt.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/njtupt.png"
+    },
+    {
+      "id": "nordicbytes",
+      "name": "NordicBytes",
+      "aka": [
+        "NBy",
+        "DanishBytes"
+      ],
+      "type": "private",
+      "urls": [
+        "https://nordicbytes.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/nordicbytes.png"
+    },
+    {
+      "id": "nordicquality",
+      "name": "NordicQuality",
+      "type": "private",
+      "urls": [
+        "https://nordicq.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/nordicquality.ico"
+    },
+    {
+      "id": "novahd",
+      "name": "NovaHD",
+      "aka": [
+        "星云"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.novahd.top/",
+        "https://tracker.novahd.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/novahd.ico"
+    },
+    {
+      "id": "npupt",
+      "name": "NPUBits",
+      "aka": [
+        "蒲公英"
+      ],
+      "type": "private",
+      "urls": [
+        "https://npupt.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/npupt.ico"
+    },
+    {
+      "id": "nwsuaf6",
+      "name": "麦田PT",
+      "type": "private",
+      "urls": [
+        "https://pt.nwsuaf6.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/nwsuaf6.ico"
+    },
+    {
+      "id": "okpt",
+      "name": "OKPT",
+      "type": "private",
+      "urls": [
+        "https://www.okpt.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/okpt.png"
+    },
+    {
+      "id": "oldtoonsworld",
+      "name": "OldToonsWorld",
+      "aka": [
+        "OTW"
+      ],
+      "type": "private",
+      "urls": [
+        "https://oldtoons.world/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/oldtoonsworld.png"
+    },
+    {
+      "id": "onlyencodes",
+      "name": "OnlyEncodes+",
+      "aka": [
+        "OE"
+      ],
+      "type": "private",
+      "urls": [
+        "https://onlyencodes.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/onlyencodes.ico"
+    },
+    {
+      "id": "opencd",
+      "name": "OpenCD",
+      "aka": [
+        "皇后"
+      ],
+      "type": "private",
+      "urls": [
+        "https://open.cd/",
+        "https://www.open.cd/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/opencd.ico"
+    },
+    {
+      "id": "oppaiti",
+      "name": "Oppaitime",
+      "type": "private",
+      "urls": [
+        "https://oppaiti.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/oppaiti.ico"
+    },
+    {
+      "id": "orpheus",
+      "name": "Orpheus",
+      "aka": [
+        "OPS"
+      ],
+      "type": "private",
+      "urls": [
+        "https://orpheus.network/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/orpheus.png"
+    },
+    {
+      "id": "oshenpt",
+      "name": "OshenPT",
+      "aka": [
+        "奥申"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.oshen.win/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/oshenpt.png"
+    },
+    {
+      "id": "ourbits",
+      "name": "OurBits",
+      "aka": [
+        "我堡",
+        "OB"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ourbits.club/",
+        "https://www.ourbits.club/",
+        "https://pt.ourhelp.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ourbits.ico"
+    },
+    {
+      "id": "pandapt",
+      "name": "PandaPT",
+      "aka": [
+        "熊猫高清"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pandapt.net/"
+      ],
+      "trackerUrls": [
+        "https://tracker.pandapt.net/"
+      ],
+      "legacyUrls": [],
+      "icon": "/static/site-icons/pandapt.png"
+    },
+    {
+      "id": "passthepopcorn",
+      "name": "PassThePopcorn",
+      "aka": [
+        "PTP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://passthepopcorn.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/passthepopcorn.png"
+    },
+    {
+      "id": "peergarden",
+      "name": "PeerGarden",
+      "aka": [
+        "PG"
+      ],
+      "type": "private",
+      "urls": [
+        "https://peergarden.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/peergarden.ico"
+    },
+    {
+      "id": "phoenixproject",
+      "name": "Phoenix Project",
+      "type": "private",
+      "urls": [
+        "https://phoenixproject.app/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/phoenixproject.png"
+    },
+    {
+      "id": "piggo",
+      "name": "Piggo",
+      "aka": [
+        "猪猪"
+      ],
+      "type": "private",
+      "urls": [
+        "https://piggo.me/"
+      ],
+      "trackerUrls": [
+        "https://tracker.piggo.me/"
+      ],
+      "legacyUrls": [],
+      "icon": "/static/site-icons/piggo.ico"
+    },
+    {
+      "id": "pixelcove",
+      "name": "PixelCove",
+      "aka": [
+        "PxC"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.pixelcove.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pixelcove.png"
+    },
+    {
+      "id": "playletpt",
+      "name": "PlayLet",
+      "type": "private",
+      "urls": [
+        "https://playlet.cc/"
+      ],
+      "legacyUrls": [
+        "https://playletpt.xyz/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/playletpt.ico"
+    },
+    {
+      "id": "polishtorrent",
+      "name": "PolishTorrent",
+      "aka": [
+        "PTT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://polishtorrent.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/polishtorrent.png"
+    },
+    {
+      "id": "pornbay",
+      "name": "Pornbay",
+      "aka": [
+        "PB"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pornbay.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pornbay.ico"
+    },
+    {
+      "id": "pornbits",
+      "name": "Pornbits",
+      "type": "private",
+      "urls": [
+        "https://pornbits.net/",
+        "https://pornbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pornbits.ico"
+    },
+    {
+      "id": "pornolab",
+      "name": "PornoLab",
+      "type": "private",
+      "urls": [
+        "https://pornolab.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pornolab.ico"
+    },
+    {
+      "id": "portugas",
+      "name": "Portugas",
+      "type": "private",
+      "urls": [
+        "https://portugas.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/portugas.ico"
+    },
+    {
+      "id": "privatehd",
+      "name": "PrivateHD",
+      "aka": [
+        "PHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://privatehd.to/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/privatehd.png"
+    },
+    {
+      "id": "pt99",
+      "name": "PT99",
+      "type": "private",
+      "urls": [
+        "https://pt.j99.info/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pt99.png"
+    },
+    {
+      "id": "ptcafe",
+      "name": "咖啡",
+      "aka": [
+        "PTCafe",
+        "咖啡PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ptcafe.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptcafe.ico"
+    },
+    {
+      "id": "ptchina",
+      "name": "PTChina",
+      "aka": [
+        "铂金学院"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ptchina.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": []
+    },
+    {
+      "id": "ptdream",
+      "name": "PTDream",
+      "aka": [
+        "PT梦想"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.ptdream.net/",
+        "https://plus.ptdream.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptdream.ico"
+    },
+    {
+      "id": "pter",
+      "name": "PTer",
+      "aka": [
+        "PTerClub",
+        "猫站"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pterclub.net/"
+      ],
+      "legacyUrls": [
+        "https://pter.club/",
+        "https://pterclub.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pter.ico"
+    },
+    {
+      "id": "ptfans",
+      "name": "PTFans",
+      "type": "private",
+      "urls": [
+        "https://ptfans.cc/",
+        "https://cusat.win/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptfans.ico"
+    },
+    {
+      "id": "ptgtk",
+      "name": "PT GTK",
+      "type": "private",
+      "urls": [
+        "https://pt.gtkpw.xyz/",
+        "https://pt.gtk.pw/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptgtk.png"
+    },
+    {
+      "id": "pthome",
+      "name": "PTHome",
+      "aka": [
+        "PT之家",
+        "铂金家"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pthome.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pthome.ico"
+    },
+    {
+      "id": "ptlao",
+      "name": "PTLAO",
+      "aka": [
+        "忘年桥"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ptlao.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptlao.ico"
+    },
+    {
+      "id": "ptlgs",
+      "name": "PTLGS",
+      "aka": [
+        "劳改所"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ptlgs.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptlgs.png"
+    },
+    {
+      "id": "ptlsp",
+      "name": "PTLSP",
+      "type": "private",
+      "urls": [
+        "https://www.ptlsp.com/"
+      ],
+      "legacyUrls": [
+        "https://ptlsp.com/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptlsp.ico"
+    },
+    {
+      "id": "ptmsg",
+      "name": "PTMSG",
+      "aka": [
+        "马杀鸡"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.msg.vg/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptmsg.ico"
+    },
+    {
+      "id": "ptneko",
+      "name": "超科学PT喵",
+      "type": "private",
+      "urls": [
+        "https://ptneko.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptneko.png"
+    },
+    {
+      "id": "ptsbao",
+      "name": "PTSBao",
+      "aka": [
+        "烧包",
+        "骚包"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ptsbao.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptsbao.png"
+    },
+    {
+      "id": "ptskit",
+      "name": "PTSkit",
+      "aka": [
+        "拾刻"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.ptskit.com/",
+        "https://www.ptskit.org/"
+      ],
+      "legacyUrls": [
+        "https://www.ptskit.net/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptskit.png"
+    },
+    {
+      "id": "pttime",
+      "name": "PTTime",
+      "aka": [
+        "PT时间"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.pttime.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pttime.ico"
+    },
+    {
+      "id": "ptvicomo",
+      "name": "象岛",
+      "type": "private",
+      "urls": [
+        "https://ptvicomo.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptvicomo.png"
+    },
+    {
+      "id": "ptzone",
+      "name": "PTzone",
+      "type": "private",
+      "urls": [
+        "https://ptzone.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ptzone.png"
+    },
+    {
+      "id": "pussytorrents",
+      "name": "Pussytorrents",
+      "aka": [
+        "PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pussytorrents.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/pussytorrents.ico"
+    },
+    {
+      "id": "qingwa",
+      "name": "QingWa",
+      "aka": [
+        "青蛙PT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.qingwapt.com/",
+        "https://www.qingwapt.org/",
+        "https://www.qingwa.pro/",
+        "https://qingwapt.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/qingwa.svg"
+    },
+    {
+      "id": "qingyingpt",
+      "name": "清影PT",
+      "type": "private",
+      "urls": [
+        "https://hitpt.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/qingyingpt.png"
+    },
+    {
+      "id": "racing4everyone",
+      "name": "Racing4Everyone",
+      "aka": [
+        "R4E"
+      ],
+      "type": "private",
+      "urls": [
+        "https://racing4everyone.eu/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/racing4everyone.png"
+    },
+    {
+      "id": "railgunpt",
+      "name": "RailgunPT",
+      "aka": [
+        "BILIBILI"
+      ],
+      "type": "private",
+      "urls": [
+        "https://bilibili.download/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/railgunpt.ico"
+    },
+    {
+      "id": "raingfh",
+      "name": "雨",
+      "type": "private",
+      "urls": [
+        "https://raingfh.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/raingfh.ico"
+    },
+    {
+      "id": "rastastugan",
+      "name": "Rastastugan",
+      "type": "private",
+      "urls": [
+        "https://rastastugan.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/rastastugan.png"
+    },
+    {
+      "id": "redacted",
+      "name": "Redacted",
+      "aka": [
+        "RED",
+        "红"
+      ],
+      "type": "private",
+      "urls": [
+        "https://redacted.sh/"
+      ],
+      "legacyUrls": [
+        "https://redacted.ch/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/redacted.ico"
+    },
+    {
+      "id": "redleaves",
+      "name": "红叶",
+      "aka": [
+        "RedLeaves"
+      ],
+      "type": "private",
+      "urls": [
+        "https://leaves.red/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/redleaves.png"
+    },
+    {
+      "id": "reelflix",
+      "name": "ReelFliX",
+      "aka": [
+        "RFX"
+      ],
+      "type": "private",
+      "urls": [
+        "https://reelflix.cc/",
+        "https://reelflix.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/reelflix.ico"
+    },
+    {
+      "id": "retroflix",
+      "name": "RetroFlix",
+      "aka": [
+        "RF"
+      ],
+      "type": "private",
+      "urls": [
+        "https://retroflix.net/",
+        "https://retroflix.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/retroflix.ico"
+    },
+    {
+      "id": "retromoviesclub",
+      "name": "RetroMoviesClub",
+      "aka": [
+        "RMC"
+      ],
+      "type": "private",
+      "urls": [
+        "https://retro-movies.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/retromoviesclub.ico"
+    },
+    {
+      "id": "retrotoon",
+      "name": "RetroToon World",
+      "aka": [
+        "RetroToon",
+        "RTW"
+      ],
+      "type": "private",
+      "urls": [
+        "https://retrotoon.world/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/retrotoon.png"
+    },
+    {
+      "id": "rockethd",
+      "name": "RocketHD",
+      "type": "private",
+      "urls": [
+        "https://rocket-hd.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/rockethd.ico"
+    },
+    {
+      "id": "rousi",
+      "name": "Rousi",
+      "aka": [
+        "肉丝"
+      ],
+      "type": "private",
+      "urls": [
+        "https://rousi.zip/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/rousi.ico"
+    },
+    {
+      "id": "rousipro",
+      "name": "Rousi Pro",
+      "aka": [
+        "Rousi",
+        "肉丝"
+      ],
+      "type": "private",
+      "urls": [
+        "https://rousi.pro/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/rousipro.ico"
+    },
+    {
+      "id": "rs",
+      "name": "睿思",
+      "aka": [
+        "西电睿思"
+      ],
+      "type": "private",
+      "urls": [
+        "https://resource.xidian.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/rs.png"
+    },
+    {
+      "id": "rutracker",
+      "name": "RuTracker.org",
+      "aka": [
+        "RUT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://rutracker.org/",
+        "https://rutracker.net/"
+      ],
+      "legacyUrls": [
+        "https://rutracker.nl/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/rutracker.ico"
+    },
+    {
+      "id": "sanpro",
+      "name": "伞",
+      "type": "private",
+      "urls": [
+        "https://sanpro.pw/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sanpro.png"
+    },
+    {
+      "id": "sbpt",
+      "name": "SBPT",
+      "type": "private",
+      "urls": [
+        "https://sbpt.link/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sbpt.png"
+    },
+    {
+      "id": "sdbits",
+      "name": "SDBits",
+      "type": "private",
+      "urls": [
+        "https://sdbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sdbits.png"
+    },
+    {
+      "id": "secretcinema",
+      "name": "Secret Cinema",
+      "aka": [
+        "SC"
+      ],
+      "type": "private",
+      "urls": [
+        "https://secret-cinema.pw/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/secretcinema.ico"
+    },
+    {
+      "id": "seedcore",
+      "name": "SeedCore",
+      "aka": [
+        "ROT",
+        "Rotorrent"
+      ],
+      "type": "private",
+      "urls": [
+        "https://seedcore.net/"
+      ],
+      "legacyUrls": [
+        "https://rotorrent.info/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/seedcore.png"
+    },
+    {
+      "id": "seedpool",
+      "name": "seedpool",
+      "aka": [
+        "SP"
+      ],
+      "type": "private",
+      "urls": [
+        "https://seedpool.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/seedpool.ico"
+    },
+    {
+      "id": "sewerpt",
+      "name": "下水道",
+      "aka": [
+        "SewerPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://sewerpt.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sewerpt.png"
+    },
+    {
+      "id": "shareisland",
+      "name": "ShareIsland",
+      "type": "private",
+      "urls": [
+        "https://shareisland.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/shareisland.png"
+    },
+    {
+      "id": "sharkpt",
+      "name": "鲨鱼PT",
+      "type": "private",
+      "urls": [
+        "https://sharkpt.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sharkpt.ico"
+    },
+    {
+      "id": "simurg",
+      "name": "Simurg",
+      "type": "private",
+      "urls": [
+        "https://simurg.world/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/simurg.png"
+    },
+    {
+      "id": "siqi",
+      "name": "思齐",
+      "aka": [
+        "SiQi"
+      ],
+      "type": "private",
+      "urls": [
+        "https://si-qi.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/siqi.png"
+    },
+    {
+      "id": "sjtu",
+      "name": "葡萄",
+      "aka": [
+        "PuTao",
+        "SJTU"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.sjtu.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sjtu.png"
+    },
+    {
+      "id": "skipthecommercials",
+      "name": "SkipTheCommercials",
+      "aka": [
+        "STC"
+      ],
+      "type": "private",
+      "urls": [
+        "https://skipthecommercials.xyz/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/skipthecommercials.ico"
+    },
+    {
+      "id": "skyeysnow",
+      "name": "SkyeySnow",
+      "aka": [
+        "天雪"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.skyey2.com/",
+        "https://skyeysnow.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/skyeysnow.ico"
+    },
+    {
+      "id": "snakepop",
+      "name": "Snakepop",
+      "type": "private",
+      "urls": [
+        "https://snakepop.art/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": []
+    },
+    {
+      "id": "soulvoice",
+      "name": "SoulVoice",
+      "aka": [
+        "聆音"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.soulvoice.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/soulvoice.ico"
+    },
+    {
+      "id": "speedapp",
+      "name": "SpeedApp",
+      "type": "private",
+      "urls": [
+        "https://speedapp.io/"
+      ],
+      "legacyUrls": [
+        "https://icetorrent.org/",
+        "https://scenefz.me/",
+        "https://u-torrents.ro/",
+        "https://myxz.eu/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/speedapp.ico"
+    },
+    {
+      "id": "sportscult",
+      "name": "SportsCult",
+      "aka": [
+        "SC"
+      ],
+      "type": "private",
+      "urls": [
+        "https://sportscult.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sportscult.ico"
+    },
+    {
+      "id": "springsunday",
+      "name": "SpringSunday",
+      "aka": [
+        "CMCT",
+        "SSD",
+        "春天"
+      ],
+      "type": "private",
+      "urls": [
+        "https://springsunday.net/"
+      ],
+      "legacyUrls": [
+        "https://hdcmct.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/springsunday.png"
+    },
+    {
+      "id": "starspace",
+      "name": "星空",
+      "aka": [
+        "StarSpace",
+        "影"
+      ],
+      "type": "private",
+      "urls": [
+        "https://star-space.net/"
+      ],
+      "legacyUrls": [
+        "https://shadowflow.org/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/starspace.png"
+    },
+    {
+      "id": "stspt",
+      "name": "STSPT",
+      "type": "private",
+      "urls": [
+        "https://www.sts.tw/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/stspt.png"
+    },
+    {
+      "id": "sugoimusic",
+      "name": "SugoiMusic",
+      "aka": [
+        "SM"
+      ],
+      "type": "private",
+      "urls": [
+        "https://sugoimusic.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sugoimusic.png"
+    },
+    {
+      "id": "sunnypt",
+      "name": "Sunny",
+      "aka": [
+        "SunnyPT",
+        "阳光"
+      ],
+      "type": "private",
+      "urls": [
+        "https://sunnypt.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/sunnypt.ico"
+    },
+    {
+      "id": "superbits",
+      "name": "Superbits",
+      "type": "private",
+      "urls": [
+        "https://superbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/superbits.ico"
+    },
+    {
+      "id": "tangpt",
+      "name": "躺平",
+      "type": "private",
+      "urls": [
+        "https://www.tangpt.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tangpt.png"
+    },
+    {
+      "id": "tccf",
+      "name": "TorrentCCF",
+      "aka": [
+        "TCCF",
+        "ET8"
+      ],
+      "type": "private",
+      "urls": [
+        "https://et8.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tccf.png"
+    },
+    {
+      "id": "teamhd",
+      "name": "TeamHD",
+      "type": "private",
+      "urls": [
+        "https://teamhd.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/teamhd.ico"
+    },
+    {
+      "id": "telly",
+      "name": "Telly",
+      "type": "private",
+      "urls": [
+        "https://telly.wtf/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/telly.ico"
+    },
+    {
+      "id": "tey",
+      "name": "tey",
+      "aka": [
+        "太乙"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.tey.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tey.ico"
+    },
+    {
+      "id": "thegeeks",
+      "name": "TheGeeks",
+      "aka": [
+        "TG"
+      ],
+      "type": "private",
+      "urls": [
+        "https://thegeeks.click/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/thegeeks.ico"
+    },
+    {
+      "id": "theshow",
+      "name": "TheShow",
+      "aka": [
+        "TSBZ"
+      ],
+      "type": "private",
+      "urls": [
+        "https://theshow.click/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/theshow.png"
+    },
+    {
+      "id": "thevault",
+      "name": "TheVault",
+      "aka": [
+        "TV"
+      ],
+      "type": "private",
+      "urls": [
+        "https://thevault.click/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/thevault.ico"
+    },
+    {
+      "id": "tjupt",
+      "name": "北洋园PT",
+      "aka": [
+        "北洋园"
+      ],
+      "type": "private",
+      "urls": [
+        "https://tjupt.org/",
+        "https://www.tjupt.org/"
+      ],
+      "trackerUrls": [
+        "https://tracker-public.tjupt.org/"
+      ],
+      "legacyUrls": [],
+      "icon": "/static/site-icons/tjupt.png"
+    },
+    {
+      "id": "tlfbits",
+      "name": "TLFBits",
+      "aka": [
+        "TLF Bits",
+        "The Last Fantasy",
+        "TLF",
+        "吐鲁番"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.eastgame.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tlfbits.ico"
+    },
+    {
+      "id": "tlzdigital",
+      "name": "TLZ Digital",
+      "aka": [
+        "TLZ"
+      ],
+      "type": "private",
+      "urls": [
+        "https://tlzdigital.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tlzdigital.png"
+    },
+    {
+      "id": "tmpt",
+      "name": "唐门",
+      "type": "private",
+      "urls": [
+        "https://tmpt.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tmpt.png"
+    },
+    {
+      "id": "tokyopt",
+      "name": "Tokyo",
+      "type": "private",
+      "urls": [
+        "https://www.tokyo-manga.top/"
+      ],
+      "legacyUrls": [
+        "https://www.tokyopt.xyz/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tokyopt.ico"
+    },
+    {
+      "id": "torrentday",
+      "name": "TorrentsTD",
+      "aka": [
+        "TorrentDay",
+        "TD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://tday.love/",
+        "https://torrentday.cool/",
+        "https://secure.torrentday.com/",
+        "https://classic.torrentday.com/",
+        "https://www.torrentday.com/",
+        "https://www.torrentday.me/",
+        "https://torrentday.it/",
+        "https://td.findnemo.net/",
+        "https://td.getcrazy.me/",
+        "https://td.workisboring.net/",
+        "https://tday.findnemo.net/",
+        "https://tday.getcrazy.me/",
+        "https://tday.workisboring.net/"
+      ],
+      "legacyUrls": [
+        "https://torrentday.com/",
+        "https://tdonline.org/",
+        "https://torrentday.eu/",
+        "https://td-update.com/",
+        "https://www.torrentday.ru/",
+        "https://www.td.af/",
+        "https://td.venom.global/",
+        "https://tday.venom.global/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/torrentday.ico"
+    },
+    {
+      "id": "torrenthub",
+      "name": "TorrentHub",
+      "type": "private",
+      "urls": [
+        "https://torrenthub.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/torrenthub.ico"
+    },
+    {
+      "id": "torrenting",
+      "name": "Torrenting",
+      "aka": [
+        "TT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://torrenting.com/",
+        "https://torrenting.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/torrenting.ico"
+    },
+    {
+      "id": "torrentleech",
+      "name": "TorrentLeech",
+      "aka": [
+        "TL"
+      ],
+      "type": "private",
+      "urls": [
+        "https://www.torrentleech.org/",
+        "https://www.torrentleech.cc/",
+        "https://www.torrentleech.me/",
+        "https://www.tleechreload.org/",
+        "https://www.tlgetin.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/torrentleech.ico"
+    },
+    {
+      "id": "torrentseeds",
+      "name": "TorrentSeeds",
+      "type": "private",
+      "urls": [
+        "https://www.torrentseeds.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/torrentseeds.ico"
+    },
+    {
+      "id": "tosky",
+      "name": "ToSky",
+      "type": "private",
+      "urls": [
+        "https://t.tosky.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tosky.png"
+    },
+    {
+      "id": "totheglory",
+      "name": "ToTheGlory",
+      "aka": [
+        "TTG",
+        "套套哥",
+        "听听歌"
+      ],
+      "type": "private",
+      "urls": [
+        "https://totheglory.im/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/totheglory.ico"
+    },
+    {
+      "id": "trancetraffic",
+      "name": "TranceTraffic",
+      "type": "private",
+      "urls": [
+        "https://www.trancetraffic.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/trancetraffic.ico"
+    },
+    {
+      "id": "traxary",
+      "name": "Traxary",
+      "aka": [
+        "TRX"
+      ],
+      "type": "private",
+      "urls": [
+        "https://beta.traxary.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/traxary.svg"
+    },
+    {
+      "id": "tu88",
+      "name": "TU88",
+      "type": "private",
+      "urls": [
+        "https://pt.tu88.men/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tu88.png"
+    },
+    {
+      "id": "turkseed",
+      "name": "TURKSEED",
+      "type": "private",
+      "urls": [
+        "https://turkseed.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/turkseed.ico"
+    },
+    {
+      "id": "tvvault",
+      "name": "TV-Vault",
+      "type": "private",
+      "urls": [
+        "https://tv-vault.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/tvvault.ico"
+    },
+    {
+      "id": "u2",
+      "name": "U2",
+      "aka": [
+        "幼儿园"
+      ],
+      "type": "private",
+      "urls": [
+        "https://u2.dmhy.org/"
+      ],
+      "trackerUrls": [
+        "https://daydream.dmhy.best/"
+      ],
+      "legacyUrls": [],
+      "icon": "/static/site-icons/u2.ico"
+    },
+    {
+      "id": "ubits",
+      "name": "UBits",
+      "aka": [
+        "UB",
+        "U堡"
+      ],
+      "type": "private",
+      "urls": [
+        "https://ubits.club/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ubits.ico"
+    },
+    {
+      "id": "uhdbits",
+      "name": "UHDBits",
+      "aka": [
+        "UHD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://uhdbits.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": []
+    },
+    {
+      "id": "ultrahd",
+      "name": "UltraHD",
+      "type": "private",
+      "urls": [
+        "https://ultrahd.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ultrahd.png"
+    },
+    {
+      "id": "unwalled",
+      "name": "Unwalled",
+      "aka": [
+        "UNW"
+      ],
+      "type": "private",
+      "urls": [
+        "https://unwalled.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/unwalled.ico"
+    },
+    {
+      "id": "uploadcx",
+      "name": "ULCX",
+      "type": "private",
+      "urls": [
+        "https://upload.cx/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/uploadcx.ico"
+    },
+    {
+      "id": "vclib",
+      "name": "VC-Lib",
+      "type": "private",
+      "urls": [
+        "https://pt.vclib.online/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/vclib.png"
+    },
+    {
+      "id": "whupt",
+      "name": "珞樱-WHUPT",
+      "type": "private",
+      "urls": [
+        "https://whu.pt/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/whupt.ico"
+    },
+    {
+      "id": "wihd",
+      "name": "WiHD",
+      "aka": [
+        "World-In-HD"
+      ],
+      "type": "private",
+      "urls": [
+        "https://world-in-hd.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/wihd.png"
+    },
+    {
+      "id": "wintersakura",
+      "name": "WinterSakura",
+      "aka": [
+        "冬樱"
+      ],
+      "type": "private",
+      "urls": [
+        "https://wintersakura.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/wintersakura.ico"
+    },
+    {
+      "id": "wukongwendao",
+      "name": "悟空问道",
+      "type": "private",
+      "urls": [
+        "https://wukongwendao.top/",
+        "https://wukongwendao.top/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/wukongwendao.png"
+    },
+    {
+      "id": "xauat6",
+      "name": "溪涧草堂PT",
+      "type": "private",
+      "urls": [
+        "http://pt.xauat6.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/xauat6.png"
+    },
+    {
+      "id": "xdypt",
+      "name": "修道院",
+      "type": "private",
+      "urls": [
+        "https://xdypt.vip/",
+        "https://pt.1ctrl.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/xdypt.png"
+    },
+    {
+      "id": "xingtan",
+      "name": "杏坛",
+      "aka": [
+        "杏林",
+        "XingTan"
+      ],
+      "type": "private",
+      "urls": [
+        "https://xingtan.one/"
+      ],
+      "legacyUrls": [
+        "https://xinglin.one/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/xingtan.ico"
+    },
+    {
+      "id": "xingwan",
+      "name": "星湾",
+      "type": "private",
+      "urls": [
+        "https://xingwan.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/xingwan.png"
+    },
+    {
+      "id": "xingyunge",
+      "name": "星陨阁",
+      "type": "private",
+      "urls": [
+        "https://pt.xingyungept.org/",
+        "https://pt.xingyungept.cn/"
+      ],
+      "legacyUrls": [
+        "https://xingyunge.top/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/xingyunge.png"
+    },
+    {
+      "id": "xite",
+      "name": "x·ite.me",
+      "type": "private",
+      "urls": [
+        "https://x-ite.me/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": []
+    },
+    {
+      "id": "xtr",
+      "name": "XTR",
+      "aka": [
+        "ExtremlyMTorrents"
+      ],
+      "type": "private",
+      "urls": [
+        "https://extremlymtorrents.ws/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/xtr.ico"
+    },
+    {
+      "id": "ydypt",
+      "name": "伊甸园",
+      "type": "private",
+      "urls": [
+        "https://pt.hdbd.us/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/ydypt.jpg"
+    },
+    {
+      "id": "yemapt",
+      "name": "YemaPT",
+      "type": "private",
+      "urls": [
+        "https://www.yemapt.org/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/yemapt.png"
+    },
+    {
+      "id": "yingk",
+      "name": "影客",
+      "aka": [
+        "影客PT",
+        "YingkPT",
+        "美盒子",
+        "MeiHeZi"
+      ],
+      "type": "private",
+      "urls": [
+        "https://yingk.com/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/yingk.ico"
+    },
+    {
+      "id": "yinguskg",
+      "name": "樱花",
+      "aka": [
+        "YingUSKG",
+        "ying.us.kg",
+        "Ying"
+      ],
+      "type": "private",
+      "urls": [
+        "https://pt.ying.us.kg/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/yinguskg.png"
+    },
+    {
+      "id": "yuscene",
+      "name": "YUSCENE",
+      "aka": [
+        "YS"
+      ],
+      "type": "private",
+      "urls": [
+        "https://yu-scene.net/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/yuscene.png"
+    },
+    {
+      "id": "yzyy",
+      "name": "YzYY",
+      "aka": [],
+      "type": "private",
+      "urls": [
+        "https://www.yzyy.org/",
+        "https://bbs.yzyy.asia/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/yzyy.ico"
+    },
+    {
+      "id": "zenith",
+      "name": "Zenith",
+      "aka": [
+        "ZNTH"
+      ],
+      "type": "private",
+      "urls": [
+        "https://znth.cx/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/zenith.svg"
+    },
+    {
+      "id": "zhixing",
+      "name": "知行PT",
+      "type": "private",
+      "urls": [
+        "http://pt.zhixing.bjtu.edu.cn/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/zhixing.ico"
+    },
+    {
+      "id": "zhuque",
+      "name": "朱雀",
+      "aka": [
+        "Zhuque"
+      ],
+      "type": "private",
+      "urls": [
+        "https://zhuque.in/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/zhuque.png"
+    },
+    {
+      "id": "zmpt",
+      "name": "织梦",
+      "aka": [
+        "织梦PT",
+        "ZMPT"
+      ],
+      "type": "private",
+      "urls": [
+        "https://zmpt.cc/"
+      ],
+      "legacyUrls": [],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/zmpt.png"
+    },
+    {
+      "id": "zrpt",
+      "name": "ZRPT",
+      "aka": [
+        "探索自然美",
+        "专注纪录片"
+      ],
+      "type": "private",
+      "urls": [
+        "https://naturept.top/"
+      ],
+      "legacyUrls": [
+        "https://zrpt.cc/"
+      ],
+      "trackerUrls": [],
+      "icon": "/static/site-icons/zrpt.png"
+    }
+  ]
+}

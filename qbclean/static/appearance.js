@@ -1,0 +1,28 @@
+'use strict';
+const appearanceKey='seedharbor.appearance';
+function normalizeAppearance(value){return {theme:['dark','light'].includes(value?.theme)?value.theme:'dark',layout:['compact','comfortable','focus'].includes(value?.layout)?value.layout:'compact'};}
+function readAppearance(){try{return normalizeAppearance(JSON.parse(localStorage.getItem(appearanceKey)));}catch{return normalizeAppearance();}}
+let appearance=readAppearance();
+function applyAppearance(){
+ document.documentElement.dataset.theme=appearance.theme;document.documentElement.dataset.layout=appearance.layout;
+ const themeMeta=document.querySelector('meta[name="theme-color"]');if(themeMeta)themeMeta.content=appearance.theme==='light'?'#f3f4f6':'#0d0e10';
+ const schemeMeta=document.querySelector('meta[name="color-scheme"]');if(schemeMeta)schemeMeta.content=appearance.theme;
+}
+applyAppearance();
+function chooseAppearance(key,value){
+ appearance=normalizeAppearance({...appearance,[key]:value});applyAppearance();
+ try{localStorage.setItem(appearanceKey,JSON.stringify(appearance));}catch{toast('外观已切换；浏览器禁止本地存储，下次打开将恢复默认。');}
+ updateAppearanceChoices();
+ requestAnimationFrame(()=>{if(typeof crossTableReady!=='undefined'&&crossTableReady){crossTable.redraw(true);for(const row of crossTable.getRows('visible'))row.normalizeHeight();}});
+}
+function updateAppearanceChoices(){
+ for(const b of document.querySelectorAll('[data-appearance-key]'))b.setAttribute('aria-pressed',String(appearance[b.dataset.appearanceKey]===b.dataset.appearanceValue));
+}
+function openAppearance(){
+ modal('界面外观',`<p class="muted">即时切换，自动记住。只调整显示，不改变筛选与清理设置。</p><section class="appearance-section"><h3>配色</h3><div class="theme-choices"><button type="button" data-appearance-key="theme" data-appearance-value="dark"><i class="theme-swatch swatch-dark"></i><span>曜石黑<small>低亮度 · 深色工作区</small></span></button><button type="button" data-appearance-key="theme" data-appearance-value="light"><i class="theme-swatch swatch-light"></i><span>月光白<small>柔和浅灰 · 清晰文字</small></span></button></div></section><section class="appearance-section"><h3>版式</h3><div class="layout-choices">${[['compact','紧凑','窄侧栏、小卡片，适合批量整理'],['comfortable','舒展','标准侧栏、适度留白，便于浏览'],['focus','专注','图标侧栏、更宽工作区，适合筛选']].map(([key,label,description])=>`<button type="button" data-appearance-key="layout" data-appearance-value="${key}"><span class="layout-preview preview-${key}" aria-hidden="true"><i></i><span><b></b><b></b><b></b><b></b><b></b><b></b></span></span><strong>${label}</strong><small>${description}</small></button>`).join('')}</div></section><p class="appearance-footnote">手机端统一使用紧凑排版与底部导航；配色仍可自由切换。</p><a class="text-button" href="/static/help.html" target="_blank" rel="noopener">打开使用说明 ↗</a>${accessMode==='password'?'<button id="appearance-logout" class="button secondary">退出登录</button>':''}`,'appearance-dialog');
+ updateAppearanceChoices();if($('#appearance-logout'))on('#appearance-logout','click',logout);
+}
+function bindAppearance(){
+ on('#appearance-button','click',openAppearance);
+ on('#dialog-body','click',e=>{const b=e.target.closest('[data-appearance-key]');if(b)chooseAppearance(b.dataset.appearanceKey,b.dataset.appearanceValue);});
+}

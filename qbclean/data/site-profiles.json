@@ -1,0 +1,3604 @@
+{
+  "checked_at": "2026-12-04",
+  "description": "站点参考分级结合公开导航与 PT-depiler 的资源类型。头部／12大采用热门与老牌名单；潜力采用新兴名单；新站注明公告年份。常规站表示已核对为常规综合或影音站，并非规模评级。特色、教育、海外按定位区分。你的手动分级优先，分级只影响展示、筛选和排序。",
+  "groups": [
+    {
+      "id": "head",
+      "label": "头部 / 12大",
+      "color": "gold"
+    },
+    {
+      "id": "potential",
+      "label": "潜力 / 新兴",
+      "color": "green"
+    },
+    {
+      "id": "new",
+      "label": "新站观察",
+      "color": "blue"
+    },
+    {
+      "id": "general",
+      "label": "常规站",
+      "color": "slate"
+    },
+    {
+      "id": "specialty",
+      "label": "特色站",
+      "color": "purple"
+    },
+    {
+      "id": "education",
+      "label": "教育站",
+      "color": "rose"
+    },
+    {
+      "id": "overseas",
+      "label": "海外站",
+      "color": "cyan"
+    },
+    {
+      "id": "other",
+      "label": "待核实",
+      "color": "slate"
+    }
+  ],
+  "sources": {
+    "pthub": {
+      "name": "PThub 站点分类",
+      "url": "https://pthub.cc/",
+      "note": "2026-12-04 核对导航及站点详情：热门 5 站、老牌 8 站、新兴 3 站；导航的其他站点作为常规站参考，不推断实时规模。"
+    },
+    "pthub-guide": {
+      "name": "PThub 12 大与新兴站点说明",
+      "url": "https://pthub.cc/tutorial.html"
+    },
+    "new-2025": {
+      "name": "2025 国庆新站公告汇总（LINUX DO）",
+      "url": "https://linux.do/t/topic/1003770"
+    },
+    "specialty": {
+      "name": "国内外 PT 资源特色汇总（2023）",
+      "url": "https://tmioe.com/7686.html"
+    },
+    "ptd-0dayfiles": {
+      "name": "PT-depiler · 0DayFiles 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/0dayfiles.ts"
+    },
+    "ptd-13city": {
+      "name": "PT-depiler · 13city 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/13city.ts"
+    },
+    "ptd-1ptba": {
+      "name": "PT-depiler · 1PTBar 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/1ptba.ts"
+    },
+    "ptd-2xfree": {
+      "name": "PT-depiler · 2xFree 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/2xfree.ts"
+    },
+    "ptd-52movie": {
+      "name": "PT-depiler · 52movie 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/52movie.ts"
+    },
+    "ptd-52pt": {
+      "name": "PT-depiler · 52PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/52pt.ts"
+    },
+    "ptd-abtorrents": {
+      "name": "PT-depiler · ABTorrents 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/abtorrents.ts"
+    },
+    "ptd-afun": {
+      "name": "PT-depiler · Afun 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/afun.ts"
+    },
+    "ptd-agsvpt": {
+      "name": "PT-depiler · AGSVPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/agsvpt.ts"
+    },
+    "ptd-aidoruonline": {
+      "name": "PT-depiler · Aidoru!Online 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/aidoruonline.ts"
+    },
+    "ptd-alingpt": {
+      "name": "PT-depiler · alingPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/alingpt.ts"
+    },
+    "ptd-animelovers": {
+      "name": "PT-depiler · ANIMELOVERS 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/animelovers.ts"
+    },
+    "ptd-animez": {
+      "name": "PT-depiler · AnimeZ 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/animez.ts"
+    },
+    "ptd-asiancinema": {
+      "name": "PT-depiler · AsianCinema 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/asiancinema.ts"
+    },
+    "ptd-asmrpt": {
+      "name": "PT-depiler · ASMR PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/asmrpt.ts"
+    },
+    "ptd-audionews": {
+      "name": "PT-depiler · AudioNews 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/audionews.ts"
+    },
+    "ptd-aura4k": {
+      "name": "PT-depiler · Aura4k 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/aura4k.ts"
+    },
+    "ptd-avgv": {
+      "name": "PT-depiler · 爱薇网 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/avgv.ts"
+    },
+    "ptd-awesomehd": {
+      "name": "PT-depiler · Awesome-HD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/awesomehd.ts"
+    },
+    "ptd-azusa": {
+      "name": "PT-depiler · 梓喵 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/azusa.ts"
+    },
+    "ptd-baconbits": {
+      "name": "PT-depiler · baconBits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/baconbits.ts"
+    },
+    "ptd-bakabt": {
+      "name": "PT-depiler · BakaBT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bakabt.ts"
+    },
+    "ptd-baozi": {
+      "name": "PT-depiler · 包子 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/baozi.ts"
+    },
+    "ptd-beitai": {
+      "name": "PT-depiler · 备胎 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/beitai.ts"
+    },
+    "ptd-bemaniso": {
+      "name": "PT-depiler · Bemaniso 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bemaniso.ts"
+    },
+    "ptd-bibliotik": {
+      "name": "PT-depiler · Bibliotik 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bibliotik.ts"
+    },
+    "ptd-bitbr": {
+      "name": "PT-depiler · bitbr 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bitbr.ts"
+    },
+    "ptd-bitporn": {
+      "name": "PT-depiler · BitPorn 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bitporn.ts"
+    },
+    "ptd-bitpt": {
+      "name": "PT-depiler · 极速之星 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bitpt.ts"
+    },
+    "ptd-btschool": {
+      "name": "PT-depiler · BTSCHOOL 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/btschool.ts"
+    },
+    "ptd-bwtorrents": {
+      "name": "PT-depiler · BWT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/bwtorrents.ts"
+    },
+    "ptd-c411": {
+      "name": "PT-depiler · C411 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/c411.ts"
+    },
+    "ptd-carpt": {
+      "name": "PT-depiler · CarPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/carpt.ts"
+    },
+    "ptd-cathoderaytube": {
+      "name": "PT-depiler · Cathode-Ray.Tube 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cathoderaytube.ts"
+    },
+    "ptd-ccfbits": {
+      "name": "PT-depiler · CCFBits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ccfbits.ts"
+    },
+    "ptd-cdfile": {
+      "name": "PT-depiler · CD File 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cdfile.ts"
+    },
+    "ptd-cdy": {
+      "name": "PT-depiler · 传道院 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cdy.ts"
+    },
+    "ptd-ceskeforum": {
+      "name": "PT-depiler · CeskeForum 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ceskeforum.ts"
+    },
+    "ptd-cgpeers": {
+      "name": "PT-depiler · CGPeers 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cgpeers.ts"
+    },
+    "ptd-cinemageddon": {
+      "name": "PT-depiler · Cinemageddon 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cinemageddon.ts"
+    },
+    "ptd-cinemaz": {
+      "name": "PT-depiler · CinemaZ 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cinemaz.ts"
+    },
+    "ptd-clearjav": {
+      "name": "PT-depiler · ClearJAV 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/clearjav.ts"
+    },
+    "ptd-cnlang": {
+      "name": "PT-depiler · 国语视界 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cnlang.ts"
+    },
+    "ptd-cnscg": {
+      "name": "PT-depiler · 圣城家园PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cnscg.ts"
+    },
+    "ptd-colapt": {
+      "name": "PT-depiler · 可乐 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/colapt.ts"
+    },
+    "ptd-concertos": {
+      "name": "PT-depiler · Concertos 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/concertos.ts"
+    },
+    "ptd-crabpt": {
+      "name": "PT-depiler · CrabPt 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/crabpt.ts"
+    },
+    "ptd-cspt": {
+      "name": "PT-depiler · 财神 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cspt.ts"
+    },
+    "ptd-cyanbug": {
+      "name": "PT-depiler · CyanBug 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cyanbug.ts"
+    },
+    "ptd-dabaojian": {
+      "name": "PT-depiler · 大宝剑 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dabaojian.ts"
+    },
+    "ptd-dajiao": {
+      "name": "PT-depiler · DAJIAO 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dajiao.ts"
+    },
+    "ptd-danishbytes": {
+      "name": "PT-depiler · DanishBytes 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/danishbytes.ts"
+    },
+    "ptd-darkland": {
+      "name": "PT-depiler · Darkland 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/darkland.ts"
+    },
+    "ptd-darkpeers": {
+      "name": "PT-depiler · darkpeers 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/darkpeers.ts"
+    },
+    "ptd-datascene": {
+      "name": "PT-depiler · DataScene 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/datascene.ts"
+    },
+    "ptd-daxiangjiao": {
+      "name": "PT-depiler · DaXiangJiao 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/daxiangjiao.ts"
+    },
+    "ptd-desigaane": {
+      "name": "PT-depiler · DesiGaane 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/desigaane.ts"
+    },
+    "ptd-dhtclub": {
+      "name": "PT-depiler · DHTCLUB PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dhtclub.ts"
+    },
+    "ptd-digitalcore": {
+      "name": "PT-depiler · DigitalCore 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/digitalcore.ts"
+    },
+    "ptd-dirtybytes": {
+      "name": "PT-depiler · DirtyBytes 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dirtybytes.ts"
+    },
+    "ptd-discfan": {
+      "name": "PT-depiler · DiscFan 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/discfan.ts"
+    },
+    "ptd-dragonhd": {
+      "name": "PT-depiler · 龍之家 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dragonhd.ts"
+    },
+    "ptd-dreadvault": {
+      "name": "PT-depiler · DreadVault 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dreadvault.ts"
+    },
+    "ptd-dstudio": {
+      "name": "PT-depiler · Depth Studio 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dstudio.ts"
+    },
+    "ptd-dxdhd": {
+      "name": "PT-depiler · DXDHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dxdhd.ts"
+    },
+    "ptd-ecustpt": {
+      "name": "PT-depiler · ECUSTPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ecustpt.ts"
+    },
+    "ptd-emuwarez": {
+      "name": "PT-depiler · eMuwarez 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/emuwarez.ts"
+    },
+    "ptd-exoticaz": {
+      "name": "PT-depiler · ExoticaZ 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/exoticaz.ts"
+    },
+    "ptd-fappaizuri": {
+      "name": "PT-depiler · Fappaizuri 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/fappaizuri.ts"
+    },
+    "ptd-fearnopeer": {
+      "name": "PT-depiler · FearNoPeer 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/fearnopeer.ts"
+    },
+    "ptd-femdomcult": {
+      "name": "PT-depiler · Femdomcult 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/femdomcult.ts"
+    },
+    "ptd-fhpt": {
+      "name": "PT-depiler · 凤凰PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/fhpt.ts"
+    },
+    "ptd-filept": {
+      "name": "PT-depiler · Filept 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/filept.ts"
+    },
+    "ptd-freefarm": {
+      "name": "PT-depiler · 自由农场 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/freefarm.ts"
+    },
+    "ptd-fsm": {
+      "name": "PT-depiler · FSM 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/fsm.ts"
+    },
+    "ptd-gainbound": {
+      "name": "PT-depiler · 丐帮 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/gainbound.ts"
+    },
+    "ptd-geminitracker": {
+      "name": "PT-depiler · GeminiTracker 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/geminitracker.ts"
+    },
+    "ptd-generationfree": {
+      "name": "PT-depiler · Generation-Free 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/generationfree.ts"
+    },
+    "ptd-gfxpeers": {
+      "name": "PT-depiler · GFXPeers 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/gfxpeers.ts"
+    },
+    "ptd-ggpt": {
+      "name": "PT-depiler · GGPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ggpt.ts"
+    },
+    "ptd-greatposterwall": {
+      "name": "PT-depiler · GreatPosterWall 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/greatposterwall.ts"
+    },
+    "ptd-gtnet": {
+      "name": "PT-depiler · Gay-Torrents.net 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/gtnet.ts"
+    },
+    "ptd-gtorg": {
+      "name": "PT-depiler · Gay-Torrents.Org 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/gtorg.ts"
+    },
+    "ptd-gtru": {
+      "name": "PT-depiler · GayTorrent.ru 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/gtru.ts"
+    },
+    "ptd-haidan": {
+      "name": "PT-depiler · 海胆 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/haidan.ts"
+    },
+    "ptd-hares": {
+      "name": "PT-depiler · HaresClub 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hares.ts"
+    },
+    "ptd-hd4fans": {
+      "name": "PT-depiler · HD4FANS 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hd4fans.ts"
+    },
+    "ptd-hd4free": {
+      "name": "PT-depiler · HD4Free 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hd4free.ts"
+    },
+    "ptd-hdai": {
+      "name": "PT-depiler · HDAI 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdai.ts"
+    },
+    "ptd-hdarea": {
+      "name": "PT-depiler · HDArea 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdarea.ts"
+    },
+    "ptd-hdatmos": {
+      "name": "PT-depiler · HDATMOS 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdatmos.ts"
+    },
+    "ptd-hdbao": {
+      "name": "PT-depiler · HDBao 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdbao.ts"
+    },
+    "ptd-hdcity": {
+      "name": "PT-depiler · HDCity 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdcity.ts"
+    },
+    "ptd-hdclone": {
+      "name": "PT-depiler · HDClone 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdclone.ts"
+    },
+    "ptd-hddisk": {
+      "name": "PT-depiler · HDDisk 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hddisk.ts"
+    },
+    "ptd-hdf": {
+      "name": "PT-depiler · HD-Forever 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdf.ts"
+    },
+    "ptd-hdfans": {
+      "name": "PT-depiler · HDFans 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdfans.ts"
+    },
+    "ptd-hdkylin": {
+      "name": "PT-depiler · HDKylin 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdkylin.ts"
+    },
+    "ptd-hdmayi": {
+      "name": "PT-depiler · HDmayi 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdmayi.ts"
+    },
+    "ptd-hdpost": {
+      "name": "PT-depiler · HDPOST 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdpost.ts"
+    },
+    "ptd-hdpt": {
+      "name": "PT-depiler · 明教 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdpt.ts"
+    },
+    "ptd-hdroute": {
+      "name": "PT-depiler · HDRoute 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdroute.ts"
+    },
+    "ptd-hdspace": {
+      "name": "PT-depiler · HD-Space 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdspace.ts"
+    },
+    "ptd-hdstreet": {
+      "name": "PT-depiler · 高清街 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdstreet.ts"
+    },
+    "ptd-hdtime": {
+      "name": "PT-depiler · HDTime 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdtime.ts"
+    },
+    "ptd-hdtorrents": {
+      "name": "PT-depiler · HD-Torrents 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdtorrents.ts"
+    },
+    "ptd-hdunited": {
+      "name": "PT-depiler · HD-UNiT3D 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdunited.ts"
+    },
+    "ptd-hdupt": {
+      "name": "PT-depiler · HDU 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdupt.ts"
+    },
+    "ptd-hdvideo": {
+      "name": "PT-depiler · HDVideo 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdvideo.ts"
+    },
+    "ptd-hdzone": {
+      "name": "PT-depiler · HDZone 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdzone.ts"
+    },
+    "ptd-hellenichd": {
+      "name": "PT-depiler · HELLENIC-HD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hellenichd.ts"
+    },
+    "ptd-hitpt": {
+      "name": "PT-depiler · 百川PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hitpt.ts"
+    },
+    "ptd-homiehelpdesk": {
+      "name": "PT-depiler · HomieHelpdesk 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/homiehelpdesk.ts"
+    },
+    "ptd-hqmusic": {
+      "name": "PT-depiler · HQMusic 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hqmusic.ts"
+    },
+    "ptd-hspt": {
+      "name": "PT-depiler · 回声PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hspt.ts"
+    },
+    "ptd-htpt": {
+      "name": "PT-depiler · 海棠PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/htpt.ts"
+    },
+    "ptd-huno": {
+      "name": "PT-depiler · HUNO 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/huno.ts"
+    },
+    "ptd-hxpt": {
+      "name": "PT-depiler · 好学 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hxpt.ts"
+    },
+    "ptd-icc2022": {
+      "name": "PT-depiler · ICC 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/icc2022.ts"
+    },
+    "ptd-ihdbits": {
+      "name": "PT-depiler · iHDBits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ihdbits.ts"
+    },
+    "ptd-ilolicon": {
+      "name": "PT-depiler · ilolicon 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ilolicon.ts"
+    },
+    "ptd-infinityhd": {
+      "name": "PT-depiler · InfinityHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/infinityhd.ts"
+    },
+    "ptd-itzmx": {
+      "name": "PT-depiler · PT分享站 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/itzmx.ts"
+    },
+    "ptd-joyhd": {
+      "name": "PT-depiler · JoyHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/joyhd.ts"
+    },
+    "ptd-jpopsuki": {
+      "name": "PT-depiler · JPopSuki 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/jpopsuki.ts"
+    },
+    "ptd-jptv4us": {
+      "name": "PT-depiler · JPTV4us 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/jptv4us.ts"
+    },
+    "ptd-jptvclub": {
+      "name": "PT-depiler · JPTVClub 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/jptvclub.ts"
+    },
+    "ptd-kamept": {
+      "name": "PT-depiler · KamePT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/kamept.ts"
+    },
+    "ptd-kelu": {
+      "name": "PT-depiler · Kelu 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/kelu.ts"
+    },
+    "ptd-kimoji": {
+      "name": "PT-depiler · KIMOJI 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/kimoji.ts"
+    },
+    "ptd-kufei": {
+      "name": "PT-depiler · 库非 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/kufei.ts"
+    },
+    "ptd-kufirc": {
+      "name": "PT-depiler · kufirc 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/kufirc.ts"
+    },
+    "ptd-kunlun": {
+      "name": "PT-depiler · 昆仑 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/kunlun.ts"
+    },
+    "ptd-latteam": {
+      "name": "PT-depiler · LAT-Team 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/latteam.ts"
+    },
+    "ptd-learnflakes": {
+      "name": "PT-depiler · LearnFlakes 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/learnflakes.ts"
+    },
+    "ptd-lemonhdorg": {
+      "name": "PT-depiler · LemonHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/lemonhdorg.ts"
+    },
+    "ptd-longpt": {
+      "name": "PT-depiler · LongPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/longpt.ts"
+    },
+    "ptd-losslessclub": {
+      "name": "PT-depiler · LosslessClub 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/losslessclub.ts"
+    },
+    "ptd-lpbits": {
+      "name": "PT-depiler · LP-Bits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/lpbits.ts"
+    },
+    "ptd-lst": {
+      "name": "PT-depiler · LST 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/lst.ts"
+    },
+    "ptd-luckpt": {
+      "name": "PT-depiler · LuckPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/luckpt.ts"
+    },
+    "ptd-luminarr": {
+      "name": "PT-depiler · Luminarr 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/luminarr.ts"
+    },
+    "ptd-lztr": {
+      "name": "PT-depiler · LzTr 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/lztr.ts"
+    },
+    "ptd-march": {
+      "name": "PT-depiler · March-Media 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/march.ts"
+    },
+    "ptd-midnightscene": {
+      "name": "PT-depiler · MidnightScene 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/midnightscene.ts"
+    },
+    "ptd-milkie": {
+      "name": "PT-depiler · Milkie 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/milkie.ts"
+    },
+    "ptd-minept": {
+      "name": "PT-depiler · MINE.pt 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/minept.ts"
+    },
+    "ptd-moecat": {
+      "name": "PT-depiler · MoeCat 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/moecat.ts"
+    },
+    "ptd-momentpt": {
+      "name": "PT-depiler · MomentPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/momentpt.ts"
+    },
+    "ptd-monikadesign": {
+      "name": "PT-depiler · Monikadesign 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/monikadesign.ts"
+    },
+    "ptd-mooko": {
+      "name": "PT-depiler · MooKo 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/mooko.ts"
+    },
+    "ptd-morethantv": {
+      "name": "PT-depiler · MoreThanTV 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/morethantv.ts"
+    },
+    "ptd-musopia": {
+      "name": "PT-depiler · 音乐乌托邦 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/musopia.ts"
+    },
+    "ptd-muxuege": {
+      "name": "PT-depiler · 慕雪阁 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/muxuege.ts"
+    },
+    "ptd-myanonamouse": {
+      "name": "PT-depiler · MyAnonamouse 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/myanonamouse.ts"
+    },
+    "ptd-myspleen": {
+      "name": "PT-depiler · MySpleen 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/myspleen.ts"
+    },
+    "ptd-ncore": {
+      "name": "PT-depiler · nCore 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ncore.ts"
+    },
+    "ptd-nebulance": {
+      "name": "PT-depiler · Nebulance 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nebulance.ts"
+    },
+    "ptd-nexushd": {
+      "name": "PT-depiler · NexusHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nexushd.ts"
+    },
+    "ptd-njtupt": {
+      "name": "PT-depiler · 浦园 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/njtupt.ts"
+    },
+    "ptd-nordicbytes": {
+      "name": "PT-depiler · NordicBytes 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nordicbytes.ts"
+    },
+    "ptd-nordicquality": {
+      "name": "PT-depiler · NordicQuality 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nordicquality.ts"
+    },
+    "ptd-npupt": {
+      "name": "PT-depiler · NPUBits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/npupt.ts"
+    },
+    "ptd-nwsuaf6": {
+      "name": "PT-depiler · 麦田PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nwsuaf6.ts"
+    },
+    "ptd-okpt": {
+      "name": "PT-depiler · OKPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/okpt.ts"
+    },
+    "ptd-onlyencodes": {
+      "name": "PT-depiler · OnlyEncodes+ 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/onlyencodes.ts"
+    },
+    "ptd-oppaiti": {
+      "name": "PT-depiler · Oppaitime 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/oppaiti.ts"
+    },
+    "ptd-oshenpt": {
+      "name": "PT-depiler · OshenPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/oshenpt.ts"
+    },
+    "ptd-pandapt": {
+      "name": "PT-depiler · PandaPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pandapt.ts"
+    },
+    "ptd-piggo": {
+      "name": "PT-depiler · Piggo 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/piggo.ts"
+    },
+    "ptd-pixelcove": {
+      "name": "PT-depiler · PixelCove 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pixelcove.ts"
+    },
+    "ptd-playletpt": {
+      "name": "PT-depiler · PlayLet 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/playletpt.ts"
+    },
+    "ptd-polishtorrent": {
+      "name": "PT-depiler · PolishTorrent 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/polishtorrent.ts"
+    },
+    "ptd-pornbay": {
+      "name": "PT-depiler · Pornbay 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pornbay.ts"
+    },
+    "ptd-pornbits": {
+      "name": "PT-depiler · Pornbits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pornbits.ts"
+    },
+    "ptd-pornolab": {
+      "name": "PT-depiler · PornoLab 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pornolab.ts"
+    },
+    "ptd-portugas": {
+      "name": "PT-depiler · Portugas 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/portugas.ts"
+    },
+    "ptd-privatehd": {
+      "name": "PT-depiler · PrivateHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/privatehd.ts"
+    },
+    "ptd-pt99": {
+      "name": "PT-depiler · PT99 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pt99.ts"
+    },
+    "ptd-ptcafe": {
+      "name": "PT-depiler · 咖啡 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptcafe.ts"
+    },
+    "ptd-ptchina": {
+      "name": "PT-depiler · PTChina 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptchina.ts"
+    },
+    "ptd-ptdream": {
+      "name": "PT-depiler · PTDream 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptdream.ts"
+    },
+    "ptd-ptfans": {
+      "name": "PT-depiler · PTFans 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptfans.ts"
+    },
+    "ptd-ptgtk": {
+      "name": "PT-depiler · PT GTK 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptgtk.ts"
+    },
+    "ptd-pthome": {
+      "name": "PT-depiler · PTHome 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pthome.ts"
+    },
+    "ptd-ptlao": {
+      "name": "PT-depiler · PTLAO 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptlao.ts"
+    },
+    "ptd-ptlgs": {
+      "name": "PT-depiler · PTLGS 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptlgs.ts"
+    },
+    "ptd-ptlsp": {
+      "name": "PT-depiler · PTLSP 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptlsp.ts"
+    },
+    "ptd-ptmsg": {
+      "name": "PT-depiler · PTMSG 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptmsg.ts"
+    },
+    "ptd-ptsbao": {
+      "name": "PT-depiler · PTSBao 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptsbao.ts"
+    },
+    "ptd-ptskit": {
+      "name": "PT-depiler · PTSkit 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptskit.ts"
+    },
+    "ptd-pttime": {
+      "name": "PT-depiler · PTTime 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pttime.ts"
+    },
+    "ptd-ptvicomo": {
+      "name": "PT-depiler · 象岛 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptvicomo.ts"
+    },
+    "ptd-ptzone": {
+      "name": "PT-depiler · PTzone 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ptzone.ts"
+    },
+    "ptd-qingwa": {
+      "name": "PT-depiler · QingWa 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/qingwa.ts"
+    },
+    "ptd-qingyingpt": {
+      "name": "PT-depiler · 清影PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/qingyingpt.ts"
+    },
+    "ptd-racing4everyone": {
+      "name": "PT-depiler · Racing4Everyone 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/racing4everyone.ts"
+    },
+    "ptd-railgunpt": {
+      "name": "PT-depiler · RailgunPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/railgunpt.ts"
+    },
+    "ptd-raingfh": {
+      "name": "PT-depiler · 雨 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/raingfh.ts"
+    },
+    "ptd-rastastugan": {
+      "name": "PT-depiler · Rastastugan 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/rastastugan.ts"
+    },
+    "ptd-redleaves": {
+      "name": "PT-depiler · 红叶 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/redleaves.ts"
+    },
+    "ptd-reelflix": {
+      "name": "PT-depiler · ReelFliX 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/reelflix.ts"
+    },
+    "ptd-retroflix": {
+      "name": "PT-depiler · RetroFlix 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/retroflix.ts"
+    },
+    "ptd-retromoviesclub": {
+      "name": "PT-depiler · RetroMoviesClub 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/retromoviesclub.ts"
+    },
+    "ptd-retrotoon": {
+      "name": "PT-depiler · RetroToon World 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/retrotoon.ts"
+    },
+    "ptd-rockethd": {
+      "name": "PT-depiler · RocketHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/rockethd.ts"
+    },
+    "ptd-rousi": {
+      "name": "PT-depiler · Rousi 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/rousi.ts"
+    },
+    "ptd-rousipro": {
+      "name": "PT-depiler · Rousi Pro 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/rousipro.ts"
+    },
+    "ptd-rs": {
+      "name": "PT-depiler · 睿思 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/rs.ts"
+    },
+    "ptd-rutracker": {
+      "name": "PT-depiler · RuTracker.org 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/rutracker.ts"
+    },
+    "ptd-sanpro": {
+      "name": "PT-depiler · 伞 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sanpro.ts"
+    },
+    "ptd-sbpt": {
+      "name": "PT-depiler · SBPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sbpt.ts"
+    },
+    "ptd-sdbits": {
+      "name": "PT-depiler · SDBits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sdbits.ts"
+    },
+    "ptd-secretcinema": {
+      "name": "PT-depiler · Secret Cinema 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/secretcinema.ts"
+    },
+    "ptd-seedcore": {
+      "name": "PT-depiler · SeedCore 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/seedcore.ts"
+    },
+    "ptd-seedpool": {
+      "name": "PT-depiler · seedpool 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/seedpool.ts"
+    },
+    "ptd-sewerpt": {
+      "name": "PT-depiler · 下水道 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sewerpt.ts"
+    },
+    "ptd-shareisland": {
+      "name": "PT-depiler · ShareIsland 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/shareisland.ts"
+    },
+    "ptd-sharkpt": {
+      "name": "PT-depiler · 鲨鱼PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sharkpt.ts"
+    },
+    "ptd-simurg": {
+      "name": "PT-depiler · Simurg 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/simurg.ts"
+    },
+    "ptd-siqi": {
+      "name": "PT-depiler · 思齐 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/siqi.ts"
+    },
+    "ptd-skipthecommercials": {
+      "name": "PT-depiler · SkipTheCommercials 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/skipthecommercials.ts"
+    },
+    "ptd-skyeysnow": {
+      "name": "PT-depiler · SkyeySnow 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/skyeysnow.ts"
+    },
+    "ptd-snakepop": {
+      "name": "PT-depiler · Snakepop 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/snakepop.ts"
+    },
+    "ptd-starspace": {
+      "name": "PT-depiler · 星空 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/starspace.ts"
+    },
+    "ptd-stspt": {
+      "name": "PT-depiler · STSPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/stspt.ts"
+    },
+    "ptd-sugoimusic": {
+      "name": "PT-depiler · SugoiMusic 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sugoimusic.ts"
+    },
+    "ptd-sunnypt": {
+      "name": "PT-depiler · Sunny 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sunnypt.ts"
+    },
+    "ptd-superbits": {
+      "name": "PT-depiler · Superbits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/superbits.ts"
+    },
+    "ptd-tangpt": {
+      "name": "PT-depiler · 躺平 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tangpt.ts"
+    },
+    "ptd-tccf": {
+      "name": "PT-depiler · TorrentCCF 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tccf.ts"
+    },
+    "ptd-telly": {
+      "name": "PT-depiler · Telly 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/telly.ts"
+    },
+    "ptd-tey": {
+      "name": "PT-depiler · tey 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tey.ts"
+    },
+    "ptd-theshow": {
+      "name": "PT-depiler · TheShow 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/theshow.ts"
+    },
+    "ptd-thevault": {
+      "name": "PT-depiler · TheVault 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/thevault.ts"
+    },
+    "ptd-tlfbits": {
+      "name": "PT-depiler · TLFBits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tlfbits.ts"
+    },
+    "ptd-tlzdigital": {
+      "name": "PT-depiler · TLZ Digital 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tlzdigital.ts"
+    },
+    "ptd-tmpt": {
+      "name": "PT-depiler · 唐门 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tmpt.ts"
+    },
+    "ptd-tokyopt": {
+      "name": "PT-depiler · Tokyo 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tokyopt.ts"
+    },
+    "ptd-torrentday": {
+      "name": "PT-depiler · TorrentsTD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/torrentday.ts"
+    },
+    "ptd-torrenting": {
+      "name": "PT-depiler · Torrenting 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/torrenting.ts"
+    },
+    "ptd-torrentseeds": {
+      "name": "PT-depiler · TorrentSeeds 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/torrentseeds.ts"
+    },
+    "ptd-tosky": {
+      "name": "PT-depiler · ToSky 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tosky.ts"
+    },
+    "ptd-trancetraffic": {
+      "name": "PT-depiler · TranceTraffic 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/trancetraffic.ts"
+    },
+    "ptd-tu88": {
+      "name": "PT-depiler · TU88 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tu88.ts"
+    },
+    "ptd-turkseed": {
+      "name": "PT-depiler · TURKSEED 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/turkseed.ts"
+    },
+    "ptd-tvvault": {
+      "name": "PT-depiler · TV-Vault 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tvvault.ts"
+    },
+    "ptd-ultrahd": {
+      "name": "PT-depiler · UltraHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ultrahd.ts"
+    },
+    "ptd-uploadcx": {
+      "name": "PT-depiler · ULCX 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/uploadcx.ts"
+    },
+    "ptd-vclib": {
+      "name": "PT-depiler · VC-Lib 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/vclib.ts"
+    },
+    "ptd-whupt": {
+      "name": "PT-depiler · 珞樱-WHUPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/whupt.ts"
+    },
+    "ptd-wihd": {
+      "name": "PT-depiler · WiHD 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/wihd.ts"
+    },
+    "ptd-wintersakura": {
+      "name": "PT-depiler · WinterSakura 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/wintersakura.ts"
+    },
+    "ptd-wukongwendao": {
+      "name": "PT-depiler · 悟空问道 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/wukongwendao.ts"
+    },
+    "ptd-xauat6": {
+      "name": "PT-depiler · 溪涧草堂PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xauat6.ts"
+    },
+    "ptd-xdypt": {
+      "name": "PT-depiler · 修道院 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xdypt.ts"
+    },
+    "ptd-xingtan": {
+      "name": "PT-depiler · 杏坛 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xingtan.ts"
+    },
+    "ptd-xingwan": {
+      "name": "PT-depiler · 星湾 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xingwan.ts"
+    },
+    "ptd-xingyunge": {
+      "name": "PT-depiler · 星陨阁 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xingyunge.ts"
+    },
+    "ptd-xite": {
+      "name": "PT-depiler · x·ite.me 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xite.ts"
+    },
+    "ptd-xtr": {
+      "name": "PT-depiler · XTR 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/xtr.ts"
+    },
+    "ptd-ydypt": {
+      "name": "PT-depiler · 伊甸园 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ydypt.ts"
+    },
+    "ptd-yemapt": {
+      "name": "PT-depiler · YemaPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/yemapt.ts"
+    },
+    "ptd-yingk": {
+      "name": "PT-depiler · 影客 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/yingk.ts"
+    },
+    "ptd-yinguskg": {
+      "name": "PT-depiler · 樱花 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/yinguskg.ts"
+    },
+    "ptd-yuscene": {
+      "name": "PT-depiler · YUSCENE 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/yuscene.ts"
+    },
+    "ptd-yzyy": {
+      "name": "PT-depiler · YzYY 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/yzyy.ts"
+    },
+    "ptd-zenith": {
+      "name": "PT-depiler · Zenith 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/zenith.ts"
+    },
+    "ptd-zhixing": {
+      "name": "PT-depiler · 知行PT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/zhixing.ts"
+    },
+    "ptd-zhuque": {
+      "name": "PT-depiler · 朱雀 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/zhuque.ts"
+    },
+    "ptd-zmpt": {
+      "name": "PT-depiler · 织梦 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/zmpt.ts"
+    },
+    "ptd-zrpt": {
+      "name": "PT-depiler · ZRPT 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/zrpt.ts"
+    }
+  },
+  "sites": {
+    "ptd:mteam": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:chdbits": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:hdchina": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:audiences": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:hhanclub": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:hdsky": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:pter": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:springsunday": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:totheglory": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:hdhome": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:ourbits": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:keepfrds": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:u2": {
+      "group": "head",
+      "note": "PThub 热门／老牌参考；12大不是统一固定名单。",
+      "sources": [
+        "pthub",
+        "pthub-guide"
+      ]
+    },
+    "ptd:ubits": {
+      "group": "potential",
+      "note": "公开导航列为新兴站；“潜力”为观察分组，不代表已认证的大站。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:hddolby": {
+      "group": "potential",
+      "note": "公开导航列为新兴站；“潜力”为观察分组，不代表已认证的大站。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:novahd": {
+      "group": "new",
+      "note": "2025 年公告曾明确标为新站；当前站龄及发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:cbg": {
+      "group": "new",
+      "note": "2025 年公告曾明确标为新站；当前站龄及发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:dubhe": {
+      "group": "new",
+      "note": "2025 年公告曾明确标为新站；当前站龄及发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:lemonhdnet": {
+      "group": "new",
+      "note": "2025 年公告曾明确标为新站；当前站龄及发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:opencd": {
+      "group": "specialty",
+      "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
+      "sources": [
+        "specialty"
+      ]
+    },
+    "ptd:dicmusic": {
+      "group": "specialty",
+      "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
+      "sources": [
+        "specialty"
+      ]
+    },
+    "ptd:soulvoice": {
+      "group": "specialty",
+      "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
+      "sources": [
+        "specialty"
+      ]
+    },
+    "ptd:nicept": {
+      "group": "specialty",
+      "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
+      "sources": [
+        "specialty"
+      ]
+    },
+    "ptd:tjupt": {
+      "group": "education",
+      "note": "公开导航的教育站分类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:sjtu": {
+      "group": "education",
+      "note": "公开导航的教育站分类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:nanyangpt": {
+      "group": "education",
+      "note": "公开导航的教育站分类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:neu6": {
+      "group": "education",
+      "note": "公开导航的教育站分类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:mypt": {
+      "group": "new",
+      "note": "2025-10-02 公告曾标为新站；当前站龄与发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:lajidui": {
+      "group": "new",
+      "note": "2025-10-02 公告曾标为新站；当前站龄与发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:torrenthub": {
+      "group": "new",
+      "note": "2025-10-02 公告曾标为新站；当前站龄与发展情况待人工确认。",
+      "sources": [
+        "new-2025"
+      ]
+    },
+    "ptd:lemonhd": {
+      "group": "potential",
+      "note": "PThub 新兴站点明确指向 lemonhd.club；不与其他柠檬站域名混同。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:pttime": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-pttime"
+      ]
+    },
+    "ptd:hdtime": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdtime"
+      ]
+    },
+    "ptd:hdarea": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdarea"
+      ]
+    },
+    "ptd:piggo": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、少儿。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-piggo"
+      ]
+    },
+    "ptd:cyanbug": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-cyanbug"
+      ]
+    },
+    "ptd:carpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-carpt"
+      ]
+    },
+    "ptd:hdkylin": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、电影、电视剧、纪录片。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdkylin"
+      ]
+    },
+    "ptd:zmpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、音乐、游戏。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-zmpt"
+      ]
+    },
+    "ptd:ptsbao": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptsbao"
+      ]
+    },
+    "ptd:pthome": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-pthome"
+      ]
+    },
+    "ptd:ptcafe": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、体育。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptcafe"
+      ]
+    },
+    "ptd:hdcity": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdcity"
+      ]
+    },
+    "ptd:hdatmos": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdatmos"
+      ]
+    },
+    "ptd:fsm": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-fsm"
+      ]
+    },
+    "ptd:52pt": {
+      "group": "general",
+      "note": "PT-depiler 标注：高清、电影、电视剧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-52pt"
+      ]
+    },
+    "ptd:1ptba": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-1ptba"
+      ]
+    },
+    "ptd:htpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：曲艺、小品、有声小说。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-htpt"
+      ]
+    },
+    "ptd:haidan": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影、电视剧、影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-haidan"
+      ]
+    },
+    "ptd:btschool": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、学习。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-btschool"
+      ]
+    },
+    "ptd:hdfans": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdfans"
+      ]
+    },
+    "ptd:kufei": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-kufei"
+      ]
+    },
+    "ptd:agsvpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、短剧、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-agsvpt"
+      ]
+    },
+    "ptd:qingwa": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、动漫、儿童区、纪录片。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-qingwa"
+      ]
+    },
+    "ptd:ptvicomo": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptvicomo"
+      ]
+    },
+    "ptd:zhuque": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-zhuque"
+      ]
+    },
+    "ptd:ptchina": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、原盘。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptchina"
+      ]
+    },
+    "ptd:sunnypt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-sunnypt"
+      ]
+    },
+    "ptd:yemapt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-yemapt"
+      ]
+    },
+    "ptd:ultrahd": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影、电视剧、综艺、纪录片、动漫。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ultrahd"
+      ]
+    },
+    "ptd:ptlgs": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptlgs"
+      ]
+    },
+    "ptd:hdvideo": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdvideo"
+      ]
+    },
+    "ptd:crabpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-crabpt"
+      ]
+    },
+    "ptd:discfan": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-discfan"
+      ]
+    },
+    "ptd:hdroute": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdroute"
+      ]
+    },
+    "ptd:monikadesign": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动漫。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-monikadesign"
+      ]
+    },
+    "ptd:pandapt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、音乐、游戏、有声书。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-pandapt"
+      ]
+    },
+    "ptd:freefarm": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电视剧、韩剧、日剧。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-freefarm"
+      ]
+    },
+    "ptd:hdupt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdupt"
+      ]
+    },
+    "ptd:raingfh": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-raingfh"
+      ]
+    },
+    "ptd:rousi": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-rousi"
+      ]
+    },
+    "ptd:ilolicon": {
+      "group": "general",
+      "note": "PT-depiler 标注：萝莉、动漫、成人、综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ilolicon"
+      ]
+    },
+    "ptd:wintersakura": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影、电视剧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-wintersakura"
+      ]
+    },
+    "ptd:okpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、音乐、电子书、游戏。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-okpt"
+      ]
+    },
+    "ptd:ptzone": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptzone"
+      ]
+    },
+    "ptd:ptgtk": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptgtk"
+      ]
+    },
+    "ptd:hdpost": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影、电视剧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdpost"
+      ]
+    },
+    "ptd:xingyunge": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、国漫。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-xingyunge"
+      ]
+    },
+    "ptd:cspt": {
+      "group": "general",
+      "note": "PT-depiler 标注：中文、综合、影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-cspt"
+      ]
+    },
+    "ptd:tmpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-tmpt"
+      ]
+    },
+    "ptd:hspt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hspt"
+      ]
+    },
+    "ptd:sewerpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：冷门、低分、粤语、影视。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-sewerpt"
+      ]
+    },
+    "ptd:siqi": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：图书。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-siqi"
+      ]
+    },
+    "ptd:13city": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-13city"
+      ]
+    },
+    "ptd:kelu": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-kelu"
+      ]
+    },
+    "ptd:afun": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、电影、电视剧、纪录片、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-afun"
+      ]
+    },
+    "ptd:ptskit": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：短剧、成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-ptskit"
+      ]
+    },
+    "ptd:greatposterwall": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-greatposterwall"
+      ]
+    },
+    "ptd:luckpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、音乐。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-luckpt"
+      ]
+    },
+    "ptd:longpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、动漫、有声书。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-longpt"
+      ]
+    },
+    "ptd:zrpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：纪录片、自然、教育。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-zrpt"
+      ]
+    },
+    "ptd:colapt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-colapt"
+      ]
+    },
+    "ptd:momentpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：摄影、图片、艺术。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-momentpt"
+      ]
+    },
+    "ptd:ptmsg": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptmsg"
+      ]
+    },
+    "ptd:ccfbits": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、剧集、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ccfbits"
+      ]
+    },
+    "ptd:tlfbits": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-tlfbits"
+      ]
+    },
+    "ptd:pixelcove": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：游戏。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-pixelcove"
+      ]
+    },
+    "ptd:hdclone": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、体育。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdclone"
+      ]
+    },
+    "ptd:muxuege": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-muxuege"
+      ]
+    },
+    "ptd:dragonhd": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-dragonhd"
+      ]
+    },
+    "ptd:baozi": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-baozi"
+      ]
+    },
+    "ptd:hitpt": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-hitpt"
+      ]
+    },
+    "ptd:hdbao": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、体育。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-hdbao"
+      ]
+    },
+    "ptd:joyhd": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-joyhd"
+      ]
+    },
+    "ptd:ptfans": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-ptfans"
+      ]
+    },
+    "ptd:tangpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-tangpt"
+      ]
+    },
+    "ptd:hxpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：学习。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "pthub",
+        "ptd-hxpt"
+      ]
+    },
+    "ptd:tokyopt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "pthub",
+        "ptd-tokyopt"
+      ]
+    },
+    "ptd:byrbt": {
+      "group": "education",
+      "note": "公开导航收录于“教育站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:hudbt": {
+      "group": "education",
+      "note": "公开导航收录于“教育站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:hdbits": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:passthepopcorn": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:broadcasthenet": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:beyondhd": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:redacted": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:empornium": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:blutopia": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:cinematik": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:gazellegames": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:karagarga": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:animebytes": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:filelist": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:iptorrents": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:torrentleech": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:anthelion": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:aither": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:ianon": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:uhdbits": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:pussytorrents": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:speedapp": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:sportscult": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:teamhd": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:happyfappy": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:capybarabr": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:oldtoonsworld": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:brokenstones": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:phoenixproject": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:orpheus": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:thegeeks": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:alpharatio": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:desitorrents": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:avistaz": {
+      "group": "overseas",
+      "note": "公开导航收录于“海外站点”。按公开定位归类。",
+      "sources": [
+        "pthub"
+      ]
+    },
+    "ptd:0dayfiles": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、游戏、软件、综合、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-0dayfiles"
+      ]
+    },
+    "ptd:2xfree": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、VR、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-2xfree"
+      ]
+    },
+    "ptd:52movie": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-52movie"
+      ]
+    },
+    "ptd:abtorrents": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电子书、有声书。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-abtorrents"
+      ]
+    },
+    "ptd:aidoruonline": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：偶像。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-aidoruonline"
+      ]
+    },
+    "ptd:alingpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-alingpt"
+      ]
+    },
+    "ptd:animelovers": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动漫。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-animelovers"
+      ]
+    },
+    "ptd:animez": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动漫、漫画。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-animez"
+      ]
+    },
+    "ptd:asiancinema": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-asiancinema"
+      ]
+    },
+    "ptd:asmrpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：视频、ASMR。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-asmrpt"
+      ]
+    },
+    "ptd:audionews": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：软件、0day、素材、学习、音乐制作。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-audionews"
+      ]
+    },
+    "ptd:aura4k": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-aura4k"
+      ]
+    },
+    "ptd:avgv": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、AV、GAY、LES。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-avgv"
+      ]
+    },
+    "ptd:awesomehd": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-awesomehd"
+      ]
+    },
+    "ptd:azusa": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：漫画、轻小说、Galgame、画集。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-azusa"
+      ]
+    },
+    "ptd:baconbits": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-baconbits"
+      ]
+    },
+    "ptd:bakabt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动漫。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-bakabt"
+      ]
+    },
+    "ptd:beitai": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-beitai"
+      ]
+    },
+    "ptd:bemaniso": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：游戏、音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-bemaniso"
+      ]
+    },
+    "ptd:bibliotik": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电子书、有声书。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-bibliotik"
+      ]
+    },
+    "ptd:bitbr": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-bitbr"
+      ]
+    },
+    "ptd:bitporn": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-bitporn"
+      ]
+    },
+    "ptd:bitpt": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、综合、影视。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-bitpt"
+      ]
+    },
+    "ptd:bwtorrents": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、印度。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-bwtorrents"
+      ]
+    },
+    "ptd:c411": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、游戏、音乐、电子书。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-c411"
+      ]
+    },
+    "ptd:cathoderaytube": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-cathoderaytube"
+      ]
+    },
+    "ptd:cdfile": {
+      "group": "general",
+      "note": "PT-depiler 标注：原盘、影视、音乐。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "ptd-cdfile"
+      ]
+    },
+    "ptd:cdy": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-cdy"
+      ]
+    },
+    "ptd:ceskeforum": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ceskeforum"
+      ]
+    },
+    "ptd:cgpeers": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：设计、教育、软件、学习、素材。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-cgpeers"
+      ]
+    },
+    "ptd:cinemageddon": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-cinemageddon"
+      ]
+    },
+    "ptd:cinemaz": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电影、电视剧、外语。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-cinemaz"
+      ]
+    },
+    "ptd:clearjav": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、xxx。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-clearjav"
+      ]
+    },
+    "ptd:cnlang": {
+      "group": "general",
+      "note": "PT-depiler 标注：特效字幕、国语音轨。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-cnlang"
+      ]
+    },
+    "ptd:cnscg": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-cnscg"
+      ]
+    },
+    "ptd:concertos": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐、MV。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-concertos"
+      ]
+    },
+    "ptd:dabaojian": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-dabaojian"
+      ]
+    },
+    "ptd:dajiao": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、纪录片。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-dajiao"
+      ]
+    },
+    "ptd:danishbytes": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-danishbytes"
+      ]
+    },
+    "ptd:darkland": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-darkland"
+      ]
+    },
+    "ptd:darkpeers": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-darkpeers"
+      ]
+    },
+    "ptd:datascene": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-datascene"
+      ]
+    },
+    "ptd:daxiangjiao": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、成人。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-daxiangjiao"
+      ]
+    },
+    "ptd:desigaane": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音楽、印度音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-desigaane"
+      ]
+    },
+    "ptd:dhtclub": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-dhtclub"
+      ]
+    },
+    "ptd:digitalcore": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-digitalcore"
+      ]
+    },
+    "ptd:dirtybytes": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-dirtybytes"
+      ]
+    },
+    "ptd:dreadvault": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：恐怖、影视、电子书、音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-dreadvault"
+      ]
+    },
+    "ptd:dstudio": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-dstudio"
+      ]
+    },
+    "ptd:dxdhd": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-dxdhd"
+      ]
+    },
+    "ptd:ecustpt": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-ecustpt"
+      ]
+    },
+    "ptd:emuwarez": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、游戏、软件、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-emuwarez"
+      ]
+    },
+    "ptd:exoticaz": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-exoticaz"
+      ]
+    },
+    "ptd:fappaizuri": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、xxx。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-fappaizuri"
+      ]
+    },
+    "ptd:fearnopeer": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-fearnopeer"
+      ]
+    },
+    "ptd:femdomcult": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、XXX。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-femdomcult"
+      ]
+    },
+    "ptd:fhpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、电影、压制。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-fhpt"
+      ]
+    },
+    "ptd:filept": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-filept"
+      ]
+    },
+    "ptd:gainbound": {
+      "group": "general",
+      "note": "PT-depiler 标注：高清、电影、纪录片。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-gainbound"
+      ]
+    },
+    "ptd:geminitracker": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-geminitracker"
+      ]
+    },
+    "ptd:generationfree": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-generationfree"
+      ]
+    },
+    "ptd:gfxpeers": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：设计、素材。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-gfxpeers"
+      ]
+    },
+    "ptd:ggpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：游戏。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-ggpt"
+      ]
+    },
+    "ptd:gtnet": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-gtnet"
+      ]
+    },
+    "ptd:gtorg": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-gtorg"
+      ]
+    },
+    "ptd:gtru": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-gtru"
+      ]
+    },
+    "ptd:hares": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、纪录片、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hares"
+      ]
+    },
+    "ptd:hd4fans": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、兽组。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hd4fans"
+      ]
+    },
+    "ptd:hd4free": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hd4free"
+      ]
+    },
+    "ptd:hdai": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdai"
+      ]
+    },
+    "ptd:hddisk": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hddisk"
+      ]
+    },
+    "ptd:hdf": {
+      "group": "general",
+      "note": "PT-depiler 标注：法国。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdf"
+      ]
+    },
+    "ptd:hdmayi": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdmayi"
+      ]
+    },
+    "ptd:hdpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdpt"
+      ]
+    },
+    "ptd:hdspace": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdspace"
+      ]
+    },
+    "ptd:hdstreet": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdstreet"
+      ]
+    },
+    "ptd:hdtorrents": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdtorrents"
+      ]
+    },
+    "ptd:hdunited": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdunited"
+      ]
+    },
+    "ptd:hdzone": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hdzone"
+      ]
+    },
+    "ptd:hellenichd": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-hellenichd"
+      ]
+    },
+    "ptd:homiehelpdesk": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-homiehelpdesk"
+      ]
+    },
+    "ptd:hqmusic": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-hqmusic"
+      ]
+    },
+    "ptd:huno": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-huno"
+      ]
+    },
+    "ptd:icc2022": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-icc2022"
+      ]
+    },
+    "ptd:ihdbits": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ihdbits"
+      ]
+    },
+    "ptd:infinityhd": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、动漫、音乐。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "ptd-infinityhd"
+      ]
+    },
+    "ptd:itzmx": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-itzmx"
+      ]
+    },
+    "ptd:jpopsuki": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐、日韩。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-jpopsuki"
+      ]
+    },
+    "ptd:jptv4us": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-jptv4us"
+      ]
+    },
+    "ptd:jptvclub": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、剧集、动漫。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "ptd-jptvclub"
+      ]
+    },
+    "ptd:kamept": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、COS、动漫、音乐、影视。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-kamept"
+      ]
+    },
+    "ptd:kimoji": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-kimoji"
+      ]
+    },
+    "ptd:kufirc": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、XXX。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-kufirc"
+      ]
+    },
+    "ptd:kunlun": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-kunlun"
+      ]
+    },
+    "ptd:latteam": {
+      "group": "general",
+      "note": "PT-depiler 标注：西班牙语。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-latteam"
+      ]
+    },
+    "ptd:learnflakes": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：学习。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-learnflakes"
+      ]
+    },
+    "ptd:lemonhdorg": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-lemonhdorg"
+      ]
+    },
+    "ptd:losslessclub": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-losslessclub"
+      ]
+    },
+    "ptd:lpbits": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-lpbits"
+      ]
+    },
+    "ptd:lst": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-lst"
+      ]
+    },
+    "ptd:luminarr": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-luminarr"
+      ]
+    },
+    "ptd:lztr": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-lztr"
+      ]
+    },
+    "ptd:march": {
+      "group": "general",
+      "note": "PT-depiler 标注：WEB、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-march"
+      ]
+    },
+    "ptd:midnightscene": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-midnightscene"
+      ]
+    },
+    "ptd:milkie": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-milkie"
+      ]
+    },
+    "ptd:minept": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-minept"
+      ]
+    },
+    "ptd:moecat": {
+      "group": "general",
+      "note": "PT-depiler 标注：动漫、电影、电视剧。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "ptd-moecat"
+      ]
+    },
+    "ptd:mooko": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-mooko"
+      ]
+    },
+    "ptd:morethantv": {
+      "group": "general",
+      "note": "PT-depiler 标注：电视剧、剧集、电影。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-morethantv"
+      ]
+    },
+    "ptd:musopia": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-musopia"
+      ]
+    },
+    "ptd:myanonamouse": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电子书、有声书。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-myanonamouse"
+      ]
+    },
+    "ptd:myspleen": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、动漫。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "ptd-myspleen"
+      ]
+    },
+    "ptd:ncore": {
+      "group": "general",
+      "note": "PT-depiler 标注：匈牙利。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ncore"
+      ]
+    },
+    "ptd:nebulance": {
+      "group": "general",
+      "note": "PT-depiler 标注：电视剧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-nebulance"
+      ]
+    },
+    "ptd:nexushd": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-nexushd"
+      ]
+    },
+    "ptd:njtupt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、音乐、游戏。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-njtupt"
+      ]
+    },
+    "ptd:nordicbytes": {
+      "group": "general",
+      "note": "PT-depiler 标注：北欧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-nordicbytes"
+      ]
+    },
+    "ptd:nordicquality": {
+      "group": "general",
+      "note": "PT-depiler 标注：北欧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-nordicquality"
+      ]
+    },
+    "ptd:npupt": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-npupt"
+      ]
+    },
+    "ptd:nwsuaf6": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-nwsuaf6"
+      ]
+    },
+    "ptd:onlyencodes": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-onlyencodes"
+      ]
+    },
+    "ptd:oppaiti": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动画、漫画、游戏、影视。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-oppaiti"
+      ]
+    },
+    "ptd:oshenpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、音乐。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-oshenpt"
+      ]
+    },
+    "ptd:playletpt": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：短剧。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-playletpt"
+      ]
+    },
+    "ptd:polishtorrent": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-polishtorrent"
+      ]
+    },
+    "ptd:pornbay": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、XXX。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-pornbay"
+      ]
+    },
+    "ptd:pornbits": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：Adult。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-pornbits"
+      ]
+    },
+    "ptd:pornolab": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：成人、XXX。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-pornolab"
+      ]
+    },
+    "ptd:portugas": {
+      "group": "general",
+      "note": "PT-depiler 标注：葡萄牙。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-portugas"
+      ]
+    },
+    "ptd:privatehd": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影、高清。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-privatehd"
+      ]
+    },
+    "ptd:pt99": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、记录片、影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-pt99"
+      ]
+    },
+    "ptd:ptdream": {
+      "group": "general",
+      "note": "PT-depiler 标注：剧集、电影、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ptdream"
+      ]
+    },
+    "ptd:ptlao": {
+      "group": "general",
+      "note": "PT-depiler 标注：成人、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ptlao"
+      ]
+    },
+    "ptd:ptlsp": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、音乐。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ptlsp"
+      ]
+    },
+    "ptd:qingyingpt": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-qingyingpt"
+      ]
+    },
+    "ptd:racing4everyone": {
+      "group": "general",
+      "note": "PT-depiler 标注：体育、影视。多类型影音内容，归为常规站，不推断规模或活跃度。",
+      "sources": [
+        "ptd-racing4everyone"
+      ]
+    },
+    "ptd:railgunpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-railgunpt"
+      ]
+    },
+    "ptd:rastastugan": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-rastastugan"
+      ]
+    },
+    "ptd:redleaves": {
+      "group": "general",
+      "note": "PT-depiler 标注：有声书、综合、影视、游戏。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-redleaves"
+      ]
+    },
+    "ptd:reelflix": {
+      "group": "general",
+      "note": "PT-depiler 标注：电影。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-reelflix"
+      ]
+    },
+    "ptd:retroflix": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-retroflix"
+      ]
+    },
+    "ptd:retromoviesclub": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、电影。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-retromoviesclub"
+      ]
+    },
+    "ptd:retrotoon": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动画、电视剧。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-retrotoon"
+      ]
+    },
+    "ptd:rockethd": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-rockethd"
+      ]
+    },
+    "ptd:rousipro": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、音乐、电子书。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-rousipro"
+      ]
+    },
+    "ptd:rs": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-rs"
+      ]
+    },
+    "ptd:rutracker": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-rutracker"
+      ]
+    },
+    "ptd:sanpro": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-sanpro"
+      ]
+    },
+    "ptd:sbpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-sbpt"
+      ]
+    },
+    "ptd:sdbits": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-sdbits"
+      ]
+    },
+    "ptd:secretcinema": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电影、电子书、音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-secretcinema"
+      ]
+    },
+    "ptd:seedcore": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-seedcore"
+      ]
+    },
+    "ptd:seedpool": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-seedpool"
+      ]
+    },
+    "ptd:shareisland": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-shareisland"
+      ]
+    },
+    "ptd:sharkpt": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-sharkpt"
+      ]
+    },
+    "ptd:simurg": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电子书、有声书。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-simurg"
+      ]
+    },
+    "ptd:skipthecommercials": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-skipthecommercials"
+      ]
+    },
+    "ptd:skyeysnow": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：动漫。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-skyeysnow"
+      ]
+    },
+    "ptd:snakepop": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-snakepop"
+      ]
+    },
+    "ptd:starspace": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、音乐、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-starspace"
+      ]
+    },
+    "ptd:stspt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-stspt"
+      ]
+    },
+    "ptd:sugoimusic": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐、亚洲音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-sugoimusic"
+      ]
+    },
+    "ptd:superbits": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、瑞典。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-superbits"
+      ]
+    },
+    "ptd:tccf": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、学习。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-tccf"
+      ]
+    },
+    "ptd:telly": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合、印度。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-telly"
+      ]
+    },
+    "ptd:tey": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：电视剧、韩剧。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-tey"
+      ]
+    },
+    "ptd:theshow": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：学习。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-theshow"
+      ]
+    },
+    "ptd:thevault": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：学习。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-thevault"
+      ]
+    },
+    "ptd:tlzdigital": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-tlzdigital"
+      ]
+    },
+    "ptd:torrentday": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-torrentday"
+      ]
+    },
+    "ptd:torrenting": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-torrenting"
+      ]
+    },
+    "ptd:torrentseeds": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-torrentseeds"
+      ]
+    },
+    "ptd:tosky": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-tosky"
+      ]
+    },
+    "ptd:trancetraffic": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：音乐。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-trancetraffic"
+      ]
+    },
+    "ptd:tu88": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：漫画、图集、绘本、成人。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-tu88"
+      ]
+    },
+    "ptd:turkseed": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-turkseed"
+      ]
+    },
+    "ptd:tvvault": {
+      "group": "general",
+      "note": "PT-depiler 标注：电视剧。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-tvvault"
+      ]
+    },
+    "ptd:uploadcx": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-uploadcx"
+      ]
+    },
+    "ptd:vclib": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：虚拟歌姬、音乐、影视。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-vclib"
+      ]
+    },
+    "ptd:whupt": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-whupt"
+      ]
+    },
+    "ptd:wihd": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-wihd"
+      ]
+    },
+    "ptd:wukongwendao": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：人工智能。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-wukongwendao"
+      ]
+    },
+    "ptd:xauat6": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-xauat6"
+      ]
+    },
+    "ptd:xdypt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-xdypt"
+      ]
+    },
+    "ptd:xingtan": {
+      "group": "specialty",
+      "note": "PT-depiler 标注：医学、电子书、学术。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-xingtan"
+      ]
+    },
+    "ptd:xingwan": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-xingwan"
+      ]
+    },
+    "ptd:xite": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-xite"
+      ]
+    },
+    "ptd:xtr": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-xtr"
+      ]
+    },
+    "ptd:ydypt": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、XXX。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-ydypt"
+      ]
+    },
+    "ptd:yingk": {
+      "group": "general",
+      "note": "PT-depiler 标注：影视、综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-yingk"
+      ]
+    },
+    "ptd:yinguskg": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-yinguskg"
+      ]
+    },
+    "ptd:yuscene": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-yuscene"
+      ]
+    },
+    "ptd:yzyy": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合、影视、音乐。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-yzyy"
+      ]
+    },
+    "ptd:zenith": {
+      "group": "general",
+      "note": "PT-depiler 标注：综合。按资源类型归为常规站，不代表规模或活跃度。",
+      "sources": [
+        "ptd-zenith"
+      ]
+    },
+    "ptd:zhixing": {
+      "group": "education",
+      "note": "PT-depiler 标注：教育网、综合、影视。按资源定位归类，不代表站点规模。",
+      "sources": [
+        "ptd-zhixing"
+      ]
+    }
+  }
+}

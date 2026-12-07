@@ -1,0 +1,1483 @@
+import collections
+import gzip
+import hashlib
+import json
+import os
+import secrets
+import threading
+import time
+import uuid
+from pathlib import Path
+import httpx
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from .engine import analyze, file_refs, make_plan, root_paths, discovered_roots, prepare_structure, preflight_tasks, mapped, norm
+from .models import Connection, Execute, Policy, Selection, MediaSearch, MediaConfirm, MediaBatch, ResourceSites, FilterPreset, SiteProfileUpdate
+from .connection_status import ConnectionStatus
+from .site_profiles import profile_for, profile_groups, GROUPS as PROFILE_GROUPS, CATALOG as PROFILE_CATALOG
+from .qbit import QBClient, task_fingerprint
+from .transmission import TransmissionClient
+from .downloaders import DownloaderFleet, source_manifest
+from .ssh import NASClient, inspect_host
+from .sites import migrate_policy, BY_ID
+from .models import ReleaseGroupMapping, ProfileGroupsUpdate
+from .media import annotate, TitleLookup, safe_query
+from .cache import merge_snapshot, merge_disk, after_cleanup
+from .remote import stat_signature
+from . import history as execution_history
+from . import directory_ledger
+from . import operations
+from . import disk_scope
+from . import results as cleanup_results
+from .access import Access
+from .runtime import data_directory
+from . import diagnostics, settings_transfer
+from .treemap import DiskTree
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = data_directory()
+DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
+os.chmod(DATA, 0o700)
+STATIC = Path(__file__).parent / "static"
+
+
+def save(name, value, *, durable=False):
+    target = DATA / name
+    temp = target.with_suffix(".tmp")
+    with temp.open("w", encoding="utf-8") as f:
+        os.chmod(temp, 0o600)
+        # Snapshot files contain hundreds of thousands of entries. The C encoder
+        # plus one buffered write avoids millions of Python-level dump/write calls.
+        f.write(json.dumps(value, ensure_ascii=False, separators=(',', ':')))
+        if durable:
+            f.flush()
+            os.fsync(f.fileno())
+    temp.replace(target)
+    if durable and os.name != 'nt':
+        fd = os.open(DATA, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def read(name, default):
+    try:
+        return json.loads((DATA / name).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return default
+
+
+def connection_scope(connection):
+    c = connection
+    identity = [source_manifest(c), c.ssh_host, c.ssh_port, c.ssh_username, c.ssh_fingerprint]
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
+def scan_excludes(snapshot, policy):
+    roots = root_paths({**snapshot, 'torrents': snapshot.get('torrents', [])}, policy)
+    protected = {mapped(p, policy) for p in snapshot.get('protected_paths', [])}
+    relevant = {p for p in protected if not roots or any(disk_scope.within(p, r) or disk_scope.within(r, p) for r in roots)}
+    return sorted(set(policy.exclude_paths) | relevant)
+
+
+def scoped_snapshot(snapshot, policy, disk):
+    roots, excludes = root_paths(snapshot, policy), scan_excludes(snapshot, policy)
+    pending = disk_scope.additions(disk, roots, excludes)
+    return {**snapshot, 'disk': disk_scope.project(disk, roots, excludes),
+            'disk_scope_pending': sorted({r for request in pending for r in request['roots']})}
+
+
+def cleaned_snapshots(snapshot, disk_cache, report):
+    retained = after_cleanup(snapshot, report)
+    disk = (retained or {}).get('disk')
+    if not disk and disk_cache:
+        # A narrowed scope may hide the entire disk snapshot. Confirmed deletes
+        # must also update that hidden cache before the old scope is restored.
+        disk = after_cleanup({'torrents': [], 'disk': disk_cache}, report)['disk']
+    return retained, disk
+
+
+class State:
+    def __init__(self):
+        # Finish a previously confirmed settings import after an interrupted write.
+        pending = read('settings-import.pending.json', None)
+        if pending and set(pending) == settings_transfer.FILES:
+            for name, value in pending.items():
+                save(name, value, durable=True)
+            (DATA / 'settings-import.pending.json').unlink(missing_ok=True)
+        self.token = secrets.token_urlsafe(32)
+        self.connection = Connection(**read("connection.json", {}))
+        self.policy = Policy(**read("policy.json", {}))
+        self.snapshot = read("snapshot.json", None)
+        self.disk_cache = read("disk-cache.json", None) or (self.snapshot or {}).get('disk')
+        self.policy = migrate_policy(self.policy, self.snapshot)
+        if self.snapshot and self.disk_cache:
+            self.disk_cache = {**self.disk_cache, 'roots': self.disk_cache.get('roots', root_paths(self.snapshot, self.policy)),
+                               'excludes': self.disk_cache.get('excludes', scan_excludes(self.snapshot, self.policy))}
+        if self.snapshot and self.disk_cache:
+            self.snapshot = scoped_snapshot(self.snapshot, self.policy, self.snapshot.get('disk') or self.disk_cache)
+        self.observations = read("observations.json", {})
+        self.plans = {}
+        self.job = None
+        self.lock = threading.RLock()
+        self.shutting_down = False
+        self.report = read("last_report.json", None)
+        # A crash can occur between the durable journal and the cache write.
+        for path in DATA.glob('execution-*.json'):
+            candidate = execution_history.load(path)
+            if candidate and candidate.get('checkpoint_at', 0) > (self.report or {}).get('checkpoint_at', 0):
+                self.report = candidate
+        if (self.report and self.report.get('operations') and self.snapshot
+                and self.report.get('scope') == connection_scope(self.connection)
+                and self.snapshot.get('cleanup_checkpoint', 0) < self.report.get('checkpoint_at', 0)):
+            self.snapshot, self.disk_cache = cleaned_snapshots(self.snapshot, self.disk_cache, self.report)
+            save('snapshot.json', self.snapshot)
+            if self.disk_cache:
+                save('disk-cache.json', self.disk_cache)
+        self.view_cache = None
+        self.response_cache = None
+        self.structure_cache = None
+        self.media_view_cache = None
+        self.view_revision = ""
+        self.media_cache = read("media_cache.json", {})
+        self.media_overrides = read("media_overrides.json", {})
+        self.filter_presets = read('filter-presets.json', {})
+        self.site_profiles = read('site-profiles.json', {})
+        self.profile_group_settings = read('profile-groups.json', {})
+        self.release_mappings = read('release-groups.json', {})
+        self.directory_ledger = read('directory-ledger.json', {})
+        updated = directory_ledger.record(self.directory_ledger, self.snapshot, self.connection)
+        if updated != self.directory_ledger:
+            save('directory-ledger.json', updated)
+            self.directory_ledger = updated
+        self.connection_status = ConnectionStatus()
+        self.capacity = read('storage.json', {})
+        self.capacity_lock = threading.Lock()
+        self.disk_tree_cache = None
+        self.disk_tree_lock = threading.Lock()
+        self.diagnostic_report = None
+        self.transfer_previews = {}
+
+
+state = State()
+app = FastAPI(title="SeedHarbor · 泊种", docs_url=None, redoc_url=None, openapi_url=None)
+access = Access()
+access.install(app, STATIC, lambda: state.token)
+
+
+@app.exception_handler(ValueError)
+async def value_error(request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=400)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # Pydantic's input/context may contain the ENTIRE connection request.
+    # Avoid reflecting even custom validator messages which can quote input.
+    messages = {'missing': '此项必填', 'greater_than_equal': '数值低于允许范围',
+                'less_than_equal': '数值超过允许范围', 'url_parsing': '地址格式不正确',
+                'int_parsing': '请输入整数', 'float_parsing': '请输入数字',
+                'bool_parsing': '请选择启用或停用', 'string_type': '请输入文本'}
+    errors = []
+    for error in exc.errors():
+        # Dict keys are also user input. Only expose schema field names/indices.
+        loc = [part for part in error.get('loc', ()) if isinstance(part, int) or part in Connection.model_fields]
+        message = messages.get(error['type'], '参数格式或组合不正确，请检查设置')
+        if error['type'] == 'value_error' and error.get('loc') == ('body',) and request.url.path == '/api/connection':
+            message = '请至少启用一个下载器'
+        errors.append({'loc': loc, 'msg': message})
+    return JSONResponse({'detail': errors}, status_code=422)
+
+
+def settings_writable_required():
+    if (DATA / 'settings-import.pending.json').exists():
+        raise HTTPException(409, '配置导入写入尚未完成，请重启服务恢复后继续操作。')
+
+
+def idle_required():
+    if state.shutting_down:
+        raise HTTPException(409, '应用正在退出，请重新打开后操作')
+    settings_writable_required()
+    if state.job and state.job["status"] == "running":
+        raise HTTPException(409, "当前扫描或执行尚未结束")
+
+
+def start_job(title, work, *, kind=None):
+    with state.lock:
+        idle_required()
+        job = {"id": uuid.uuid4().hex, "status": "running", "title": title,
+               "done": 0, "total": 0, "message": title, "started": time.time()}
+        if kind:
+            job['kind'] = kind
+        state.job = job
+    def progress(done, total, message):
+        with state.lock:
+            job.update(done=done, total=total, message=message)
+    def run():
+        try:
+            result_id = work(progress)
+            with state.lock:
+                if kind != 'verify':
+                    state.view_cache = None
+                job.update(status="done", message="完成", finished=time.time())
+                if isinstance(result_id, str):
+                    job['result_id'] = result_id
+        except Exception as exc:
+            with state.lock:
+                # Network exceptions may include request URLs. Never return raw credentials/URLs.
+                message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"{type(exc).__name__}：操作未完成，请检查连接、权限或稍后重试"
+                job.update(status="error", message=message, finished=time.time())
+    threading.Thread(target=run, daemon=True).start()
+    return job
+
+
+def store_snapshot(snapshot):
+    if snapshot.get('disk'):
+        disk = snapshot['disk']
+        disk.setdefault('roots', root_paths(snapshot, state.policy))
+        disk.setdefault('excludes', scan_excludes(snapshot, state.policy))
+    if unresolved_reports():
+        snapshot = {**snapshot, 'needs_refresh': True,
+                    'refresh_reason': '上次清理有结果待核实，请打开历史记录并核对结果；同步下载器不能替代文件结果核对。'}
+    save("snapshot.json", snapshot)
+    with state.lock:
+        ledger = directory_ledger.record(state.directory_ledger, snapshot, state.connection)
+        if ledger != state.directory_ledger:
+            save('directory-ledger.json', ledger)
+            state.directory_ledger = ledger
+        if snapshot.get('disk') and snapshot['disk'] is not state.disk_cache:
+            save('disk-cache.json', snapshot['disk'])
+            state.disk_cache = snapshot['disk']
+        state.snapshot = snapshot
+        state.view_cache = None
+        state.plans.clear()
+
+
+def store_cleanup(report):
+    retained, disk = cleaned_snapshots(state.snapshot, state.disk_cache, report)
+    if disk and not (retained or {}).get('disk'):
+        save('disk-cache.json', disk)
+        state.disk_cache = disk
+    if retained is not None:
+        store_snapshot(retained)
+
+
+def record_observations(snapshot):
+    existing = state.observations
+    live_hashes = {t["hash"] for t in snapshot["torrents"]}
+    existing = {k: v for k, v in existing.items() if k.split("|", 1)[0] in live_hashes}
+    for h, trackers in snapshot.get("details", {}).items():
+        now = snapshot.get('tracker_checked_at', {}).get(h, snapshot.get('captured_at', time.time()))
+        # Aggregate repeated addresses from the same host into one observation.
+        hosts = {}
+        for t in trackers:
+            hosts.setdefault(t["host"], []).append(t)
+        for host, rows in hosts.items():
+            key = h + "|" + host
+            if rows and all(t["status"] == 4 for t in rows):
+                prev = existing.get(key, {"first": now, "last": 0, "count": 0})
+                if now - prev["last"] >= 60:
+                    prev.update(last=now, count=prev["count"] + 1)
+                existing[key] = prev
+            else:
+                existing.pop(key, None)
+    state.observations = existing
+    save("observations.json", existing)
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/api/bootstrap")
+def bootstrap():
+    return {"token": state.token, "connection": state.connection.public(), "policy": state.policy.model_dump(),
+            "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}}
+
+
+def capacity_scope():
+    return [connection_scope(state.connection), root_paths(state.snapshot or {'torrents': []}, state.policy)]
+
+
+@app.get('/api/storage')
+def storage():
+    with state.lock:
+        scope = capacity_scope()
+        cached = state.capacity
+        if cached.get('scope', [None])[0] != scope[0]:
+            return {'volumes': [], 'errors': [], 'stale': True, 'current_scope': scope}
+        return {**cached, 'stale': cached.get('scope') != scope, 'current_scope': scope}
+
+
+@app.get('/api/disk/tree')
+def disk_tree(path: str = '', query: str = Query('', max_length=200), offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200)):
+    with state.lock:
+        view = data()
+        rows = (view or {}).get('disk_files')
+        key = (id(rows), bool((view or {}).get('files_complete')), tuple((view or {}).get('roots', [])))
+    # Build once from the immutable cached view, without blocking status or settings.
+    with state.disk_tree_lock:
+        cached = state.disk_tree_cache
+        if cached is None or cached[0] != key:
+            cached = (key, rows, DiskTree(view))
+            with state.lock:
+                if state.view_cache is view:
+                    state.disk_tree_cache = cached
+    return cached[2].browse(path, query, offset, limit)
+
+
+@app.get('/api/diagnostics')
+def diagnostic_result():
+    return state.diagnostic_report
+
+
+@app.post('/api/diagnostics')
+def run_diagnostics():
+    with state.lock:
+        idle_required()
+        config = state.connection.model_copy(deep=True)
+        roots = root_paths(state.snapshot or {'torrents': []}, state.policy)
+        identity = connection_scope(config)
+        def work(progress):
+            report = diagnostics.collect(config, roots, state.connection_status, QBClient, TransmissionClient, NASClient, progress)
+            with state.lock:
+                if connection_scope(state.connection) == identity:
+                    state.diagnostic_report = report
+        return start_job('连接与目录诊断', work, kind='diagnostics')
+
+
+@app.get('/api/diagnostics/export')
+def export_diagnostics():
+    with state.lock:
+        return diagnostics.support_export(state.diagnostic_report, state.snapshot, state.policy)
+
+
+@app.get('/api/settings/export')
+def export_preferences(include_directories: bool = False):
+    with state.lock:
+        result = settings_transfer.export_settings(state)
+        if not include_directories:
+            result['sections'].pop('directories')
+        return result
+
+
+async def transfer_body(request):
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 2 * 1024 * 1024:
+            raise HTTPException(413, '配置文件不能超过 2 MiB。')
+    try:
+        value = json.loads(body)
+    except ValueError:
+        raise ValueError('请选择有效的 JSON 配置文件。') from None
+    if not isinstance(value, dict):
+        raise ValueError('配置内容必须是对象。')
+    return value
+
+
+@app.post('/api/settings/import/preview')
+async def preview_preferences(request: Request):
+    value = await transfer_body(request)
+    with state.lock:
+        idle_required()
+        require_reconciled()
+        files, changes = settings_transfer.prepare(state, value.get('bundle'), value.get('sections', []))
+        candidate = Policy(**files['policy.json'])
+        if candidate.aliases != state.policy.aliases:
+            candidate = migrate_policy(candidate, state.snapshot, state.policy)
+            files['policy.json'] = candidate.model_dump()
+            for change in changes:
+                if change['section'] == 'stations':
+                    change['after'] = {k: files['policy.json'][k] for k in change['after']}
+        root_paths(state.snapshot or {'torrents': []}, candidate)
+        current = settings_transfer.export_settings(state)
+        ident = uuid.uuid4().hex
+        state.transfer_previews = {k:v for k,v in state.transfer_previews.items() if v['expires'] > time.time()}
+        if len(state.transfer_previews) >= 5:
+            state.transfer_previews.pop(next(iter(state.transfer_previews)))
+        state.transfer_previews[ident] = {'files': files, 'expires': time.time()+900,
+                                        'baseline': settings_transfer.digest(current)}
+        return {'id': ident, 'changes': changes, 'expires_in': 900,
+                'directories_included': 'directories' in value.get('sections', [])}
+
+
+@app.post('/api/settings/import/apply')
+async def apply_preferences(request: Request):
+    value = await transfer_body(request)
+    with state.lock:
+        idle_required()
+        require_reconciled()
+        ident = value.get('id')
+        preview = state.transfer_previews.get(ident) if isinstance(ident, str) else None
+        if value.get('confirmation') != '确认导入' or not preview or preview['expires'] <= time.time():
+            raise ValueError('请重新预览配置差异，再确认导入。')
+        if preview['baseline'] != settings_transfer.digest(settings_transfer.export_settings(state)):
+            raise HTTPException(409, '设置在预览后发生变化，请重新预览。')
+        files = preview['files']
+        old = state.policy
+        candidate = Policy(**files['policy.json'])
+        paths_changed = any(getattr(old, k) != getattr(candidate, k) for k in ('scan_roots', 'extra_roots', 'exclude_paths', 'path_maps'))
+        # Journal ensures a process interruption cannot leave a permanent partial import.
+        save('settings-import.pending.json', files, durable=True)
+        for name, content in files.items():
+            save(name, content, durable=True)
+        state.policy = candidate
+        state.site_profiles = files['site-profiles.json']
+        state.profile_group_settings = files['profile-groups.json']
+        state.release_mappings = files['release-groups.json']
+        state.filter_presets = files['filter-presets.json']
+        if paths_changed and state.snapshot:
+            state.snapshot = scoped_snapshot(state.snapshot, candidate, state.disk_cache)
+            save('snapshot.json', state.snapshot)
+        (DATA / 'settings-import.pending.json').unlink(missing_ok=True)
+        state.plans.clear()
+        state.transfer_previews.clear()
+        state.view_cache = state.structure_cache = state.media_view_cache = state.disk_tree_cache = None
+        return {'ok': True, 'paths_changed': paths_changed,
+                'message': '配置已导入；目录变化将在你点击“补充统计”后读取。' if paths_changed else '配置已导入。'}
+
+
+@app.post('/api/storage')
+def refresh_storage():
+    with state.lock:
+        idle_required()
+        scope = capacity_scope()
+        connection = state.connection.model_copy(deep=True)
+    if not scope[1]:
+        return {'volumes': [], 'errors': [], 'stale': False, 'current_scope': scope,
+                'message': '同步下载器或添加扫描目录后可读取容量'}
+    if not state.capacity_lock.acquire(blocking=False):
+        raise HTTPException(409, '磁盘容量正在读取')
+    try:
+        with NASClient(connection) as nas:
+            value = nas.run({'op': 'capacity', 'paths': scope[1]}, timeout=30)
+        with state.lock:
+            if capacity_scope() != scope:
+                raise ValueError('读取期间连接或目录已变化，请重试')
+            state.capacity = {**value, 'scope': scope}
+            save('storage.json', state.capacity)
+            return {**state.capacity, 'stale': False, 'current_scope': scope}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else type(exc).__name__
+        raise HTTPException(400, '磁盘容量读取失败，请检查 SSH 连接及目录：' + message) from None
+    finally:
+        state.capacity_lock.release()
+
+
+@app.post("/api/connection")
+def connection(value: Connection):
+    with state.lock:
+        idle_required()
+        for key in ('qb', 'transmission'):
+            if getattr(value, key + '_enabled') and not getattr(value, key + '_url'):
+                raise ValueError('请填写已启用下载器的管理地址')
+        if value.qb_url == state.connection.qb_url and value.qb_username == state.connection.qb_username and not value.qb_password:
+            value.qb_password = state.connection.qb_password
+        if value.transmission_url == state.connection.transmission_url and value.transmission_username == state.connection.transmission_username and not value.transmission_password:
+            value.transmission_password = state.connection.transmission_password
+        if (value.ssh_host, value.ssh_port, value.ssh_username) == (state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username) and not value.ssh_password:
+            value.ssh_password = state.connection.ssh_password
+        old_sources, new_sources = source_manifest(state.connection), source_manifest(value)
+        nas_changed = (value.ssh_host, value.ssh_port, value.ssh_username) != (state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username)
+        changed_sources = {key for key in old_sources.keys() | new_sources.keys() if old_sources.get(key) != new_sources.get(key)}
+        state.connection = value
+        state.connection_status.reset()
+        state.diagnostic_report = None
+        save("connection.json", value.public())
+        state.plans.clear()
+        if nas_changed:
+            state.disk_cache = None
+            save("disk-cache.json", None)
+        if changed_sources or nas_changed:
+            snap = state.snapshot
+            if snap:
+                kept = [t for t in snap['torrents'] if t.get('client_id', 'transmission' if t['hash'].startswith('tr:') else 'qb') not in changed_sources]
+                ids = {t['hash'] for t in kept}
+                snap = {**snap, 'torrents': kept, 'needs_refresh': True, 'files_complete': False,
+                        'refresh_reason': '连接范围已变化，请同步下载器变化后继续审核。'}
+                for key in ('files', 'details', 'detail_errors', 'file_checked_at', 'tracker_checked_at'):
+                    snap[key] = {h: v for h, v in snap.get(key, {}).items() if h in ids}
+                snap['trackers'] = [{**t, 'hashes': [h for h in t['hashes'] if h in ids]} for t in snap.get('trackers', []) if ids.intersection(t['hashes'])]
+                snap['downloaders'] = [d for d in snap.get('downloaders', []) if d['id'] not in changed_sources]
+                if nas_changed:
+                    snap['disk'] = None
+                if not kept:
+                    snap = None
+            state.snapshot = snap
+            state.view_cache = state.structure_cache = state.media_view_cache = None
+            save('snapshot.json', snap)
+            if snap is None:
+                state.disk_cache = None
+                save('disk-cache.json', None)
+    return {"ok": True}
+
+
+@app.get('/api/connection/status')
+def connection_status():
+    return state.connection_status.view()
+
+
+@app.post('/api/connection/check')
+def connection_check(force: bool = False):
+    with state.lock:
+        if state.job and state.job.get('status') == 'running':
+            return {**state.connection_status.view(), 'deferred': True}
+        config = state.connection.model_copy(deep=True)
+        generation = state.connection_status.generation
+    return state.connection_status.check(config, QBClient, NASClient, force=force, expected_generation=generation, transmission_factory=TransmissionClient)
+
+
+@app.get('/api/site-profiles')
+def site_profiles():
+    view = data()
+    return {'groups': profile_groups(state.profile_group_settings), 'description': PROFILE_CATALOG['description'],
+            'checked_at': PROFILE_CATALOG['checked_at'], 'sources': PROFILE_CATALOG['sources'],
+            'profiles': {s['id']: profile_for(s, state.site_profiles, state.profile_group_settings) for s in (view or {}).get('sites', [])},
+            'references': {s['id']: profile_for(s, {}) for s in (view or {}).get('sites', [])},
+            'used_groups': sorted({v['group'] for v in state.site_profiles.values()})}
+
+
+@app.post('/api/site-profiles')
+def site_profile_update(value: SiteProfileUpdate):
+    with state.lock:
+        settings_writable_required()
+        if value.group != 'auto' and value.group not in {g['id'] for g in profile_groups(state.profile_group_settings)}:
+            raise HTTPException(400, '分级不存在，请刷新分级列表')
+        view = data()
+        site = next((s for s in (view or {}).get('sites', []) if s['id'] == value.site_id), None)
+        if not site:
+            raise HTTPException(404, '站点不存在，请刷新后重试')
+        updated = dict(state.site_profiles)
+        keys = [site['id'], *['host:'+h for h in site.get('hosts', [])]]
+        for key in keys:
+            if value.group == 'auto':
+                updated.pop(key, None)
+            else:
+                updated[key] = {'group': value.group, 'note': value.note, 'updated_at': time.time()}
+        save('site-profiles.json', updated)
+        state.site_profiles = updated
+    return site_profiles()
+
+
+@app.post('/api/profile-groups')
+def profile_groups_update(value: ProfileGroupsUpdate):
+    with state.lock:
+        settings_writable_required()
+        groups = [g.model_dump() for g in value.groups]
+        ids = [g['id'] for g in groups]
+        if len(set(ids)) != len(ids) or not set(PROFILE_GROUPS).issubset(ids):
+            raise HTTPException(400, '内置分级必须保留，分级 ID 不可重复')
+        if len({g['label'].casefold() for g in groups}) != len(groups):
+            raise HTTPException(400, '分级名称不能重复')
+        for group in groups:
+            if group['id'] in PROFILE_GROUPS:
+                if group != PROFILE_GROUPS[group['id']]:
+                    raise HTTPException(400, '内置分级仅支持调整顺序')
+            elif not group['id'].startswith('custom:'):
+                raise HTTPException(400, '自定义分级 ID 必须以 custom: 开头')
+        used = {p['group'] for p in state.site_profiles.values()}
+        if used.difference(ids):
+            raise HTTPException(409, '该分级仍被站点使用，请先修改这些站点的分级')
+        settings = {'custom': [g for g in groups if g['id'] not in PROFILE_GROUPS], 'order': ids}
+        save('profile-groups.json', settings)
+        state.profile_group_settings = settings
+    return site_profiles()
+
+
+@app.post("/api/ssh/host")
+def ssh_host():
+    idle_required()
+    try:
+        return inspect_host(state.connection)
+    except Exception as exc:
+        raise HTTPException(400, f"无法读取 SSH 主机密钥：{type(exc).__name__}") from None
+
+
+@app.post("/api/ssh/test")
+def ssh_test():
+    idle_required()
+    try:
+        with NASClient(state.connection) as nas:
+            return nas.run({"op": "probe"})
+    except Exception as exc:
+        raise HTTPException(400, str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"SSH 连接失败：{type(exc).__name__}。请检查用户名、认证信息和主机指纹。") from None
+
+
+@app.post("/api/policy")
+def policy(value: Policy, scan_scope: bool = False):
+    with state.lock:
+        idle_required()
+        for key in ('scan_roots', 'extra_roots', 'exclude_paths'):
+            paths = getattr(value, key)
+            if paths is not None:
+                setattr(value, key, sorted({norm(p.strip()) for p in paths if p.strip()}))
+        value.path_maps = [{'from': norm(m.get('from', '').strip()), 'to': norm(m.get('to', '').strip())} for m in value.path_maps]
+        root_paths(state.snapshot or {'torrents': []}, value)
+        value = migrate_policy(value, state.snapshot, state.policy)
+        paths_changed = (state.policy.scan_roots, state.policy.extra_roots, state.policy.exclude_paths, state.policy.path_maps) != (value.scan_roots, value.extra_roots, value.exclude_paths, value.path_maps)
+        cached_disk = state.disk_cache or (state.snapshot or {}).get('disk')
+        if cached_disk and 'roots' not in cached_disk:
+            cached_disk = {**cached_disk, 'roots': root_paths(state.snapshot, state.policy),
+                           'excludes': scan_excludes(state.snapshot, state.policy)}
+            state.disk_cache = cached_disk
+        state.policy = value
+        state.view_cache = None
+        state.plans.clear()
+        if state.snapshot and paths_changed:
+            state.snapshot = scoped_snapshot(state.snapshot, value, cached_disk)
+            state.structure_cache = None
+            save("snapshot.json", state.snapshot)
+        save("policy.json", value.model_dump())
+        job, warning = None, ''
+        if state.snapshot and state.snapshot.get('disk_scope_pending') and (paths_changed or scan_scope):
+            if state.connection.ssh_host:
+                job = start_job('统计新增扫描范围', sync_scope, kind='scope')
+            else:
+                warning = '扫描范围已保存；请连接 NAS 后补充统计新增目录。'
+    return {"ok": True, "policy": value.model_dump(), "paths_changed": paths_changed,
+            "scope_job": job, "scope_warning": warning}
+
+
+@app.get('/api/scope')
+def scope():
+    with state.lock:
+        snapshot = state.snapshot or {'torrents': []}
+        return {'roots': root_paths(snapshot, state.policy), 'discovered': discovered_roots(snapshot, state.policy),
+                'history': directory_ledger.view(state.directory_ledger, state.snapshot, state.connection, state.policy)}
+
+
+@app.delete('/api/scope/history/{ident}')
+def forget_directory(ident: str):
+    with state.lock:
+        idle_required()
+        updated = directory_ledger.forget(state.directory_ledger, ident, state.snapshot, state.connection, state.policy)
+        save('directory-ledger.json', updated)
+        state.directory_ledger = updated
+    return {'ok': True}
+
+
+@app.get("/api/job")
+def job():
+    return state.job
+
+
+@app.post('/api/resource-sites')
+def resource_sites(value: ResourceSites):
+    with state.lock:
+        idle_required()
+        state.policy.resource_keep_sites = sorted(set(value.sites))
+        save('policy.json', state.policy.model_dump())
+        state.plans.clear()
+    return {'sites': state.policy.resource_keep_sites}
+
+
+@app.get('/api/filter-presets')
+def filter_presets():
+    with state.lock:
+        return {'presets': sorted(state.filter_presets.values(), key=lambda p: p['updated_at'], reverse=True)}
+
+
+@app.post('/api/filter-presets')
+def save_filter_preset(value: FilterPreset):
+    with state.lock:
+        settings_writable_required()
+        if value.id and value.id not in state.filter_presets:
+            raise HTTPException(404, '方案已不存在，请另存为新方案')
+        if not value.id and len(state.filter_presets) >= 100:
+            raise ValueError('最多保存 100 个筛选方案，请先删除不再使用的方案')
+        ident = value.id or uuid.uuid4().hex
+        item = {**value.model_dump(), 'id': ident, 'updated_at': time.time()}
+        updated = {**state.filter_presets, ident: item}
+        save('filter-presets.json', updated)
+        state.filter_presets = updated
+        return item
+
+
+@app.delete('/api/filter-presets/{ident}')
+def delete_filter_preset(ident: str):
+    with state.lock:
+        settings_writable_required()
+        if ident not in state.filter_presets:
+            raise HTTPException(404, '方案已不存在')
+        updated = {key: value for key, value in state.filter_presets.items() if key != ident}
+        save('filter-presets.json', updated)
+        state.filter_presets = updated
+    return {'ok': True}
+
+
+@app.post('/api/release-groups')
+def update_release_group(value: ReleaseGroupMapping):
+    with state.lock:
+        settings_writable_required()
+        view = data()
+        key = value.group.casefold()
+        if not any(g['group'].casefold() == key for t in (view or {}).get('tasks', []) for g in t['release']['groups']):
+            raise HTTPException(404, '当前文件名未识别到这个发布组，请刷新后重试')
+        if value.site_id and value.site_id not in BY_ID:
+            raise HTTPException(400, '请选择站点目录中的站点')
+        updated = dict(state.release_mappings)
+        if value.reset:
+            updated.pop(key, None)
+        else:
+            updated[key] = value.site_id
+        save('release-groups.json', updated)
+        state.release_mappings = updated
+        state.view_cache = None
+        state.view_revision = uuid.uuid4().hex
+    return {'ok': True}
+
+
+def data():
+    with state.lock:
+        if not state.snapshot:
+            return None
+        if state.view_cache is None:
+            scope = (None if state.policy.scan_roots is None else tuple(state.policy.scan_roots), tuple(state.policy.extra_roots), tuple(state.policy.exclude_paths),
+                     tuple((m.get("from"), m.get("to")) for m in state.policy.path_maps))
+            cached = state.structure_cache
+            if cached is None or cached[0] is not state.snapshot or cached[1] != scope:
+                cached = (state.snapshot, scope, prepare_structure(state.snapshot, state.policy))
+                state.structure_cache = cached
+                state.media_view_cache = None
+                state.view_revision = uuid.uuid4().hex
+            view = analyze(state.snapshot, state.policy, state.observations, structure=cached[2], release_mappings=state.release_mappings)
+            if state.media_view_cache is None:
+                annotate(view, state.media_cache, state.media_overrides)
+                state.view_revision = uuid.uuid4().hex
+                state.media_view_cache = ({t["hash"]: t.get("media") for t in view["tasks"]},
+                                          {f["path"]: f.get("media") for f in view["disk_files"]}, view["media_summary"])
+            else:
+                tasks, files, summary = state.media_view_cache
+                for row in view["tasks"]:
+                    row["media"] = tasks.get(row["hash"])
+                for row in view["disk_files"]:
+                    row["media"] = files.get(row["path"])
+                view["media_summary"] = summary
+            state.view_cache = view
+        return state.view_cache
+
+
+@app.get("/api/data")
+def data_response(scope: str = "full", revision: str = "", request: Request = None):
+    with state.lock:
+        view = data()
+        current = state.view_revision
+        cached = state.response_cache
+        if cached is None or cached[0] is not view or cached[1] != current:
+            cached = (view, current, uuid.uuid4().hex, {})
+            state.response_cache = cached
+        partial = bool(view and scope == 'policy' and revision == current)
+        variant = 'policy' if partial else 'full'
+        compressed = bool(request and accepts_gzip(request.headers.get('accept-encoding', '')))
+        representation = variant + ('-gzip' if compressed else '')
+        headers = {'ETag': '"' + cached[2] + '-' + representation + '"', 'Vary': 'Accept-Encoding'}
+        etag = headers['ETag']
+        if request and any(t.strip().removeprefix('W/') in (etag, '*')
+                           for t in request.headers.get('if-none-match', '').split(',')):
+            return Response(status_code=304, headers=headers)
+        if variant not in cached[3]:
+            if partial:
+                fields = ("hash", "sites", "shared", "protected", "eligible", "resource_eligible", "selectable", "protection", "groups", "reasons", "anomalies", "age_days", "cross_group")
+                payload = {"partial": True, "revision": current, "sites": view["sites"],
+                           "site_catalog": view["site_catalog"], "summary": view["summary"],
+                           "cross_seed": view["cross_seed"], "cache": view['cache'],
+                           "task_updates": [{k: t[k] for k in fields} for t in view["tasks"]]}
+            else:
+                payload = {**view, "revision": current} if view else None
+            cached[3][variant] = JSONResponse(payload).body
+        if compressed:
+            if representation not in cached[3]:
+                cached[3][representation] = gzip.compress(cached[3][variant], compresslevel=1, mtime=0)
+            headers['Content-Encoding'] = 'gzip'
+        return Response(content=cached[3][representation], media_type='application/json', headers=headers)
+
+
+def accepts_gzip(value):
+    encodings = {}
+    for part in value.lower().split(','):
+        name, *params = part.strip().split(';')
+        quality = 1.0
+        for param in params:
+            key, sep, val = param.strip().partition('=')
+            if key == 'q' and sep:
+                try:
+                    quality = float(val)
+                except ValueError:
+                    quality = 0
+        encodings[name] = quality
+    return 0 < encodings.get('gzip', encodings.get('*', 0)) <= 1
+
+
+def media_index():
+    view = data()
+    if not view:
+        raise ValueError("请先读取任务或扫描磁盘")
+    return {row["media"]["key"]: row["media"] for row in [*view["tasks"], *view["disk_files"]] if row.get("media")}
+
+
+@app.post("/api/media/search")
+def media_search(value: MediaSearch):
+    idle_required()
+    if value.key not in media_index():
+        raise ValueError("资源已变化，请重新读取列表")
+    query = safe_query(value.query)
+    lookup = TitleLookup()
+    try:
+        candidates = lookup.search(query, value.year)
+    except httpx.HTTPError:
+        raise ValueError("在线资料查询失败，请稍后重试；也可手动填写中文名") from None
+    finally:
+        lookup.close()
+    with state.lock:
+        state.media_cache[value.key] = {"query": query, "year": value.year, "candidates": candidates, "checked_at": time.time()}
+        save("media_cache.json", state.media_cache)
+        state.view_cache = None
+        state.media_view_cache = None
+    return {"candidates": candidates}
+
+
+@app.post("/api/media/confirm")
+def media_confirm(value: MediaConfirm):
+    with state.lock:
+        idle_required()
+        if value.key not in media_index():
+            raise ValueError("资源已变化，请重新读取列表")
+        if value.title.strip():
+            state.media_overrides[value.key] = {"title": value.title.strip()}
+        else:
+            state.media_overrides.pop(value.key, None)
+        save("media_overrides.json", state.media_overrides)
+        state.view_cache = None
+        state.media_view_cache = None
+    return {"ok": True}
+
+
+@app.post("/api/media/batch")
+def media_batch(value: MediaBatch):
+    index = media_index()
+    keys = list(dict.fromkeys(value.keys))
+    if any(k not in index for k in keys):
+        raise ValueError("资源已变化，请重新读取列表")
+    pending = [index[k] for k in keys if not index[k]["title"] and k not in state.media_cache][:25]
+    if not pending:
+        return {"status": "nothing", "message": "这些资源已有中文线索或已查询；可逐项重新搜索"}
+    def work(progress):
+        lookup = TitleLookup()
+        try:
+            for i, item in enumerate(pending):
+                progress(i, len(pending), f"匹配影视中文名 {i + 1} / {len(pending)}")
+                candidates = lookup.search(item["query"], item["year"])
+                with state.lock:
+                    state.media_cache[item["key"]] = {"query": item["query"], "year": item["year"], "candidates": candidates, "checked_at": time.time()}
+                    save("media_cache.json", state.media_cache)
+                    state.view_cache = None
+                    state.media_view_cache = None
+                if i < len(pending) - 1:
+                    time.sleep(.3)
+            progress(len(pending), len(pending), "中文名候选已更新")
+        finally:
+            lookup.close()
+    return start_job("匹配影视中文名", work)
+
+
+def downloader_client():
+    if state.connection.qb_enabled and not state.connection.transmission_enabled:
+        return QBClient(state.connection)
+    return DownloaderFleet(state.connection, qb_factory=QBClient, transmission_factory=TransmissionClient)
+
+
+def sync_scope(progress):
+    snap = state.snapshot
+    if not snap:
+        raise ValueError('请先读取下载器任务，再统计扫描范围')
+    roots, excludes = root_paths(snap, state.policy), scan_excludes(snap, state.policy)
+    cached = state.disk_cache or snap.get('disk')
+    requests = disk_scope.additions(cached, roots, excludes)
+    results = []
+    if requests:
+        with NASClient(state.connection) as nas:
+            for i, request in enumerate(requests):
+                progress(i, len(requests), '保留原有统计，正在读取新增范围：' + '、'.join(request['roots']))
+                results.append((request, nas.run({'op': 'scan', **request})))
+    snap = {**snap, 'disk': disk_scope.extend(cached, roots, excludes, results), 'disk_scope_pending': []}
+    store_snapshot(snap)
+    errors = [e for _, result in results for e in result.get('errors', [])]
+    if errors:
+        raise ValueError('新增范围部分未读完，原有统计已保留。请在“磁盘残留”查看无法读取的目录，再核对 NAS 变化。')
+    progress(len(requests), len(requests), '扫描范围统计已更新')
+
+
+@app.post('/api/disk/scope')
+def fill_disk_scope():
+    if not state.snapshot:
+        raise ValueError('请先读取下载器任务')
+    return start_job('补充扫描范围统计', sync_scope, kind='scope')
+
+
+def sync_qb(progress, include_details=False, force=False):
+    previous = state.snapshot
+    progress(0, 0, "读取任务概况，与本地缓存比较变化")
+    qb = downloader_client()
+    try:
+        snap = merge_snapshot(qb.overview(), previous)
+        snap['sources'] = source_manifest(state.connection)
+        cached_disk = snap.get('disk') or state.disk_cache
+        snap = scoped_snapshot(snap, state.policy, cached_disk)
+        if snap.get('disk') and 'scanned_at' not in snap['disk']:
+            snap['disk'] = {**snap['disk'], 'scanned_at': (previous or {}).get('captured_at', 0)}
+        if include_details or snap['details_initialized']:
+            qb.details(snap, progress, force=force, checkpoint=store_snapshot)
+            if (snap['sync_stats']['files_fetched'] or snap['sync_stats']['trackers_fetched'] or snap['detail_errors']) and task_fingerprint(qb.infos()) != task_fingerprint(snap['torrents']):
+                snap['files_complete'] = False
+                snap['needs_refresh'] = True
+                snap['refresh_reason'] = '同步期间任务增减、文件信息或完成状态发生变化，请再次同步后继续审核。'
+                snap['detail_errors']['changed'] = snap['refresh_reason']
+            record_observations(snap)
+        with state.lock:
+            migrated = migrate_policy(state.policy, snap)
+            if migrated != state.policy:
+                state.policy = migrated
+                save('policy.json', migrated.model_dump())
+            store_snapshot(snap)
+        if cached_disk and snap.get('disk_scope_pending') and state.connection.ssh_host:
+            sync_scope(progress)
+    finally:
+        qb.close()
+
+
+@app.post("/api/refresh")
+def refresh():
+    return start_job('同步下载器变化', lambda progress: sync_qb(progress))
+
+
+@app.post("/api/sync-labels")
+def sync_labels():
+    return start_job('同步下载器名称与标签', lambda progress: sync_qb(progress))
+
+
+@app.get("/api/task/{torrent_hash}")
+def task_detail(torrent_hash: str, offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=2000)):
+    with state.lock:
+        snapshot = state.snapshot
+        task = next((t for t in (snapshot or {}).get('torrents', []) if t['hash'] == torrent_hash), None)
+        if task is None:
+            raise HTTPException(404, "任务已不在当前快照中，请更新列表")
+        result = data()
+        refs = state.structure_cache[2]['safety_refs']
+        inventory = collections.defaultdict(set)
+        # Expand only this task's declared files. The read-only detail view reuses
+        # the same snapshot's reference index; deletion always builds fresh refs.
+        file_refs({**snapshot, 'torrents': [task]}, state.policy, inventory)
+        entries = sorted(inventory[torrent_hash])
+        related = {h for path, _ in entries for h in refs.get(path, ())} - {torrent_hash}
+        return {"files": [{"path": p, "size": size, "refs": sorted(refs.get(p, ()))}
+                          for p, size in entries[offset:offset + limit]],
+                "total": len(entries), "offset": offset,
+                "related": [{"hash": t["hash"], "name": t["name"], "sites": t["sites"]}
+                            for t in result["tasks"] if t["hash"] in related]}
+
+
+@app.post("/api/details")
+def details(force: bool = False):
+    return start_job('完整重读下载器明细' if force else '增量更新任务明细',
+                     lambda progress: sync_qb(progress, include_details=True, force=force))
+
+
+@app.post("/api/disk")
+def disk(force: bool = False):
+    if not state.snapshot or not state.snapshot.get("files_complete"):
+        raise HTTPException(400, "请先完成任务明细扫描")
+    if not root_paths(state.snapshot, state.policy):
+        raise ValueError('扫描范围为空，请在“目录与连接 → 扫描目录”添加目录')
+    def work(progress):
+        snap = dict(state.snapshot)
+        previous = state.disk_cache
+        known = {f['path']: stat_signature(f) for f in previous['files']} if previous and not force else None
+        known_dirs = {d['path']: stat_signature(d) for d in previous.get('directories', [])} if previous and not force else None
+        progress(0, 0, f"核对 NAS 文件元数据；复用 {len(known or {})} 条本地记录，仅传回变化项")
+        with NASClient(state.connection) as nas:
+            result = nas.run({"op": "scan", "roots": root_paths(snap, state.policy),
+                              "excludes": scan_excludes(snap, state.policy), 'known': known, 'known_dirs': known_dirs})
+        snap['disk'] = merge_disk(previous, result)
+        snap['disk_scope_pending'] = []
+        store_snapshot(snap)
+    return start_job("完整重读 NAS 文件" if force else "增量核对 NAS 文件", work)
+
+
+@app.post("/api/plan")
+def plan(selection: Selection):
+    idle_required()
+    if not state.snapshot:
+        raise HTTPException(400, "请先读取任务")
+    snapshot, policy, connection = state.snapshot, state.policy.model_copy(deep=True), state.connection
+    return build_plan(snapshot, policy, connection, selection)
+
+
+def build_plan(snapshot, policy, connection, selection, progress=None, background=False):
+    require_reconciled()
+    result = checked_plan(snapshot, policy, selection, connection, progress=progress)
+    with state.lock:
+        if not background:
+            idle_required()
+        if state.snapshot is not snapshot or state.policy != policy or state.connection is not connection:
+            raise ValueError('核对期间任务、规则或连接发生变化，请重新生成审核清单')
+        result["id"] = uuid.uuid4().hex
+        result["task_fingerprint"] = task_fingerprint(snapshot["torrents"])
+        result["reference_digest"] = refs_digest(snapshot, policy)
+        state.plans[result["id"]] = result
+        save("plan-" + result["id"] + ".json", result)
+    return result
+
+
+@app.post('/api/preview')
+def preview(selection: Selection):
+    with state.lock:
+        idle_required()
+        if not state.snapshot:
+            raise HTTPException(400, '请先读取任务')
+        snapshot, policy, connection = state.snapshot, state.policy.model_copy(deep=True), state.connection
+        def work(progress):
+            return build_plan(snapshot, policy, connection, selection, progress, background=True)['id']
+        return start_job('生成清理预览', work, kind='preview')
+
+
+@app.get('/api/plan/{ident}')
+def prepared_plan(ident: str):
+    with state.lock:
+        result = state.plans.get(ident)
+        if not result:
+            raise HTTPException(404, '清理预览已失效，请重新生成')
+        return result
+
+
+def checked_plan(snapshot, policy, selection, connection, progress=None):
+    def resolve(paths):
+        try:
+            with NASClient(connection) as nas:
+                return nas.run({'op': 'resolve_refs', 'paths': paths})['results']
+        except (ValueError, RuntimeError):
+            raise
+        except Exception as exc:
+            raise ValueError('无法通过 SSH 核对保留任务文件：' + type(exc).__name__
+                             + '。请在“连接与目录”检查 SSH 认证及权限；尚未生成删除清单') from None
+    def inspect(paths, roots, hard_excludes):
+        with NASClient(connection) as nas:
+            return nas.run({'op': 'inspect_files', 'paths': paths, 'roots': roots, 'hard_excludes': hard_excludes})
+    return make_plan(snapshot, policy, selection, state.observations, reference_resolver=resolve, file_inspector=inspect,
+                     progress=progress)
+
+
+def refs_digest(snapshot, policy):
+    refs, errors = file_refs(snapshot, policy)
+    if errors:
+        raise ValueError("文件引用清单不完整")
+    return hashlib.sha256(json.dumps({p: sorted(h) for p, h in refs.items()}, sort_keys=True).encode()).hexdigest()
+
+
+def cleanup_scope():
+    return connection_scope(state.connection)
+
+
+def unresolved_reports():
+    reports = {}
+    for path in DATA.glob('execution-*.json'):
+        value = execution_history.load(path)
+        if value and execution_history.valid_id(value.get('plan_id')):
+            reports[value['plan_id']] = value
+    if state.report and state.report.get('checkpoint_at', 0) >= reports.get(state.report['plan_id'], {}).get('checkpoint_at', 0):
+        reports[state.report['plan_id']] = state.report
+    return [r for r in reports.values() if operations.pending(r) or r.get('pending_metadata')]
+
+
+def require_reconciled():
+    if unresolved_reports():
+        raise ValueError('上次清理有结果待核实，请先到历史记录核对结果；不会重复执行删除')
+
+
+def checkpoint_report(report):
+    report['checkpoint_at'] = time.time_ns()
+    # Write the per-execution journal first so a crash cannot erase a pending batch.
+    save('execution-' + report['plan_id'] + '.json', report, durable=True)
+    state.report = report
+    save('last_report.json', report, durable=True)
+
+
+def reconcile_report(report):
+    if report.get('scope') != cleanup_scope():
+        raise ValueError('连接与原清理记录不一致，请恢复原下载器和 NAS 连接后核对结果')
+    checkpoint = lambda: checkpoint_report(report)
+    def tasks():
+        client = downloader_client()
+        try:
+            return client.infos()
+        finally:
+            client.close()
+    def paths(items):
+        with NASClient(state.connection) as nas:
+            return nas.run({'op': 'inspect_outcomes', 'paths': items})
+    operations.reconcile(report, tasks, paths, checkpoint)
+    # Unlink changes every surviving hardlink's ctime/nlink. Only stat peers of
+    # the attempted inodes when the write response could not supply that metadata.
+    pending = report.get('pending_metadata', [])
+    if pending:
+        try:
+            rows = paths(pending)['results']
+            updates = report.setdefault('disk_updates', {})
+            for row in rows:
+                if row['path'] in pending and row.get('status') in ('present', 'missing'):
+                    updates[row['path']] = row.get('file')
+                    pending.remove(row['path'])
+        except Exception:
+            pass  # The persisted pending paths remain available for a read-only retry.
+    report['reconciliation'] = {'status': 'pending' if operations.pending(report) or pending else 'done', 'checked_at': time.time()}
+    checkpoint()
+
+
+def refresh_report_space(report):
+    before = report.get('space', {}).get('before', {})
+    if not before.get('volumes'):
+        return
+    try:
+        with NASClient(state.connection) as nas:
+            report['space']['after'] = nas.run({'op': 'space', 'volumes': before['volumes']}, timeout=45)
+        report['space'].pop('error', None)
+    except Exception:
+        report['space']['error'] = '无法读取清理后可用空间。文件删除结果已保留，可稍后只读核实。'
+
+
+def verify_report(report, task_reader=None):
+    def tasks():
+        client = downloader_client()
+        try:
+            return client.infos()
+        finally:
+            client.close()
+    def paths(items):
+        with NASClient(state.connection) as nas:
+            return nas.run({'op': 'inspect_outcomes', 'paths': items}, timeout=45)
+    if any(report.get(k) for k in ('removed_tasks', 'deleted_files', 'removed_directories')):
+        report['verification'] = cleanup_results.verification(report, task_reader or tasks, paths)
+    refresh_report_space(report)
+
+
+def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=False):
+    require_reconciled()
+    if plan.get('overridden_tasks') and not confirm_protected:
+        raise ValueError('本清单包含受保护任务，请额外确认本次解除保护后再执行')
+    if plan.get('unmeasured_files') and not confirm_unmeasured:
+        raise ValueError('本清单包含原未统计目录的文件，请二次确认后再执行')
+    if plan.get("demo"):
+        raise ValueError("示例数据禁止执行真实清理")
+    if time.time() - plan["created_at"] > 3600:
+        raise ValueError("清理预览已超过一小时，请重新生成")
+    if hashlib.sha256(json.dumps(state.policy.model_dump(), sort_keys=True).encode()).hexdigest() != plan["policy_digest"]:
+        raise ValueError("规则已变化，请重新生成预览")
+    qb = downloader_client()
+    report = {"started": time.time(), "plan_id": plan["id"], "removed_tasks": [], "deleted_files": [],
+              "removed_directories": [], "kept_directories": [], "skipped": [], "status": "running",
+              'scope': cleanup_scope(), 'operations': []}
+    report['overridden_tasks'] = plan.get('overridden_tasks', [])
+    report['unmeasured_files'] = plan.get('unmeasured_files', [])
+    scope_options = {'approved_paths': plan.get('unmeasured_files', []),
+                     'approved_directories': plan.get('unmeasured_directories', []),
+                     'hard_excludes': plan.get('hard_excludes', [])}
+    def checkpoint():
+        checkpoint_report(report)
+    checkpoint()
+    try:
+        progress(0, 0, "对比所有已启用下载器的当前任务与已审核清单")
+        fresh = qb.overview()
+        if task_fingerprint(fresh["torrents"]) != plan["task_fingerprint"]:
+            raise ValueError("任务增减、文件信息或完成状态自预览后发生变化，请同步下载器变化并重新审核；无需重新扫描整个 NAS")
+        fresh['files'] = dict(state.snapshot.get('files', {}))
+        fresh['disk'] = state.snapshot.get('disk')
+        related = preflight_tasks(fresh, state.policy, plan)
+        report['reference_check'] = {'current_tasks': len(fresh['torrents']), 'reread_tasks': len(related),
+                                     'reused_tasks': len(fresh['torrents']) - len(related)}
+        if related:
+            progress(0, len(related), f'核对 {len(related)} 个可能引用待删文件的任务；复用其他任务清单')
+            checked = qb.read_files(related, progress)
+            if any(not checked.get(t['hash']) for t in related):
+                raise ValueError('相关任务文件清单未完整读取，已停止执行')
+            fresh['files'].update({t['hash']: checked[t['hash']] for t in related})
+        fresh["files_complete"] = True
+        if refs_digest(fresh, state.policy) != plan["reference_digest"]:
+            raise ValueError("任务文件名或引用关系发生变化，请重新扫描并审核")
+        fresh["disk"] = state.snapshot.get("disk")
+        replan = checked_plan(fresh, state.policy, Selection(**plan["selection"]), state.connection)
+        if set(replan["hashes"]) != set(plan["hashes"]) or {f["path"] for f in replan["files"]} != {f["path"] for f in plan["files"]}:
+            raise ValueError("重新核对后的清单发生变化，请重新审核")
+        if replan.get('directories', []) != plan.get('directories', []):
+            raise ValueError('关联目录清单发生变化，请重新审核')
+        if set(replan.get('unmeasured_files', [])) != set(plan.get('unmeasured_files', [])):
+            raise ValueError('未统计目录的文件清单发生变化，请重新审核')
+        if {t['hash'] for t in replan.get('overridden_tasks', [])} - {t['hash'] for t in plan.get('overridden_tasks', [])}:
+            raise ValueError('新增受保护任务，请重新生成清单并确认解除保护')
+        files = plan["files"]
+        if files:
+            with NASClient(state.connection) as nas:
+                result = nas.run({"op": "check", "capture_space": True, "files": files, "roots": plan["roots"], "excludes": scan_excludes(fresh, state.policy),
+                                  'retained_paths': replan['reference_paths'], **scope_options})
+            if result.get("space"):
+                report["space"] = {"before": result["space"]}
+                checkpoint()
+            if any(not r["ok"] for r in result["results"]):
+                raise ValueError("文件自预览后发生变化，或已无法访问；尚未移除任务，请重新扫描")
+        # Recheck after the potentially long preflight, immediately before the first write.
+        if task_fingerprint(qb.infos()) != plan["task_fingerprint"]:
+            raise ValueError("核对期间任务发生变化，已停止")
+        if plan["hashes"]:
+            progress(0, 0, "移除已审核任务，保留全部文件")
+            task_op = operations.begin(report, 'tasks', plan['hashes'], checkpoint)
+            qb.delete_tasks(plan["hashes"])
+        selected = set(plan["hashes"])
+        remaining = [t for t in fresh["torrents"] if t["hash"] not in selected]
+        expected = task_fingerprint(remaining)
+        for _ in range(20):
+            current = qb.infos()
+            for ident in sorted(selected - {t['hash'] for t in current}):
+                operations.confirm(report, task_op, ident)
+            checkpoint()
+            if not selected & {t["hash"] for t in current}:
+                break
+            time.sleep(0.25)
+        if task_fingerprint(current) != expected:
+            raise ValueError("移除后的任务状态与预期不符，已停止文件删除")
+        if files:
+            with NASClient(state.connection) as nas:
+                # Keep links to one inode in the same remote call, so own unlink changes
+                # can be distinguished from external file changes.
+                inode_groups = collections.defaultdict(list)
+                for f in files:
+                    inode_groups[(f["dev"], f["ino"])].append(f)
+                batches, batch = [], []
+                for inode_files in inode_groups.values():
+                    if batch and len(batch) + len(inode_files) > 16:
+                        batches.append(batch)
+                        batch = []
+                    batch.extend(inode_files)
+                if batch:
+                    batches.append(batch)
+                done = 0
+                for batch in batches:
+                    if task_fingerprint(qb.infos()) != expected:
+                        raise ValueError("检测到新增、移动或变化的任务，已停止后续文件删除")
+                    affected = {(f['dev'], f['ino']) for f in batch if f.get('nlink', 1) > 1}
+                    peers = [f['path'] for f in (fresh.get('disk') or {}).get('files', [])
+                             if (f.get('dev'), f.get('ino')) in affected and f['path'] not in report['deleted_files']]
+                    report['pending_metadata'] = peers
+                    op = operations.begin(report, 'files', [f['path'] for f in batch], checkpoint)
+                    results = nas.run({"op": "delete", "files": batch, "roots": plan["roots"], "excludes": scan_excludes(fresh, state.policy),
+                                       'retained_paths': replan['reference_paths'], **scope_options})
+                    returned = [r['path'] for r in results['results']]
+                    if len(set(returned)) != len(returned) or not set(returned) <= set(op['items']) or (not any(not r['ok'] for r in results['results']) and set(returned) != set(op['items'])):
+                        raise RuntimeError('NAS 删除回执不完整，需核对本批结果')
+                    for r in results["results"]:
+                        if r["ok"]:
+                            operations.confirm(report, op, r['path'], stat=r.get('stat'))
+                        else:
+                            report["skipped"].append({"path": r["path"], "reason": r["error"]})
+                    # A valid response terminates the batch on its first failure.
+                    op['pending'] = []
+                    report['pending_metadata'] = []
+                    checkpoint()
+                    done += len(results["results"])
+                    progress(done, len(files), "删除审核过且未发生变化的文件")
+                    if report["skipped"]:
+                        raise ValueError("部分文件发生变化，已停止后续删除；请查看执行记录")
+                if plan.get('directories'):
+                    if task_fingerprint(qb.infos()) != expected:
+                        raise ValueError('检测到任务变化，已停止空目录清理')
+                    progress(0, len(plan['directories']), '清理已审核且因本次删除变空的目录')
+                    op = operations.begin(report, 'directories', [d['path'] for d in plan['directories']], checkpoint)
+                    results = nas.run({'op': 'rmdir', 'directories': plan['directories'], 'roots': plan['roots'], 'excludes': scan_excludes(fresh, state.policy), **scope_options})
+                    returned = [r['path'] for r in results['results']]
+                    if len(set(returned)) != len(returned) or set(returned) != set(op['items']):
+                        raise RuntimeError('NAS 空目录回执不完整，需核对本批结果')
+                    for item in results['results']:
+                        if item['ok']:
+                            operations.confirm(report, op, item['path'])
+                        else:
+                            report['kept_directories'].append({'path': item['path'], 'reason': item['error']})
+                            if item['path'] in op['pending']:
+                                op['pending'].remove(item['path'])
+                    if op['pending']:
+                        raise RuntimeError('NAS 空目录回执不完整，需核对本批结果')
+                    checkpoint()
+        report["status"] = "done"
+    except Exception as exc:
+        report['removed_tasks'] = sorted(set(report['removed_tasks']) | getattr(qb, 'confirmed_removed', set()))
+        for op in operations.pending(report):
+            if op['kind'] == 'tasks':
+                for ident in set(op['pending']) & set(report['removed_tasks']):
+                    operations.confirm(report, op, ident)
+        report["status"] = "error"
+        report["error"] = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else type(exc).__name__
+        if operations.pending(report) or report.get('pending_metadata'):
+            progress(0, 0, '操作回执未完整收到，正在只读核对本批任务和路径；不会重复删除')
+            reconcile_report(report)
+        raise
+    finally:
+        progress(0, 0, '正在核实已删任务、路径与磁盘可用空间，不重新扫描目录')
+        verify_report(report, qb.infos)
+        report["finished"] = time.time()
+        checkpoint()
+        save("execution-" + plan["id"] + ".json", report)
+        store_cleanup(report)
+        qb.close()
+
+
+def execute_and_sync(plan, progress, confirm_protected=False, confirm_unmeasured=False):
+    """Finish the reviewed cleanup, then refresh downloader metadata in the same job."""
+    try:
+        execute_plan(plan, progress, confirm_protected, confirm_unmeasured)
+    finally:
+        report = state.report
+        if report and report.get('plan_id') == plan['id']:
+            progress(0, 0, '清理已结束，正在自动同步下载器变化')
+            try:
+                sync_qb(lambda done, total, message: progress(done, total, '自动同步 · ' + message))
+                pending = bool(state.snapshot.get('needs_refresh'))
+                report['auto_sync'] = {'status': 'pending' if pending else 'done', 'finished': time.time(),
+                                       'message': state.snapshot.get('refresh_reason', '') if pending else '任务列表已自动更新，NAS 磁盘缓存已保留'}
+            except Exception as exc:
+                # An offline downloader must not turn a successful deletion into a failed deletion.
+                message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else type(exc).__name__
+                report['auto_sync'] = {'status': 'error', 'finished': time.time(), 'message': message}
+                if state.snapshot:
+                    store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                    'refresh_reason': '清理结果已保存，但自动同步未完成。请检查下载器连接后重试同步。'})
+            save('last_report.json', report)
+            save('execution-' + plan['id'] + '.json', report)
+
+
+@app.post("/api/execute")
+def execute(req: Execute):
+    with state.lock:
+        idle_required()
+        if req.confirmation != "确认清理":
+            raise HTTPException(400, "请输入“确认清理”后执行")
+        selected_plan = state.plans.get(req.plan_id)
+        if not selected_plan:
+            raise HTTPException(400, "清理预览已失效，请重新生成")
+        if selected_plan.get('overridden_tasks') and not req.confirm_protected:
+            raise HTTPException(400, '请额外确认本次清理受保护任务；原保护规则会继续保留')
+        if selected_plan.get('unmeasured_files') and not req.confirm_unmeasured:
+            raise HTTPException(400, '请二次确认清理原未统计目录的文件')
+        # Allocation and consumption share one lock. Even a fast completed job
+        # cannot allow a concurrent request to reuse this one-time plan.
+        response = start_job("执行审核清单", lambda progress: execute_and_sync(selected_plan, progress, req.confirm_protected, req.confirm_unmeasured), kind="execute")
+        response["plan_id"] = selected_plan["id"]
+        state.plans.pop(req.plan_id, None)
+        return response
+
+
+@app.get("/api/report")
+def report():
+    return state.report
+
+
+@app.get('/api/history')
+def history():
+    with state.lock:
+        return execution_history.records(DATA, state.report, bool(state.job and state.job['status'] == 'running' and state.job['title'] == '执行审核清单'))
+
+
+@app.get('/api/history/stats')
+def history_stats():
+    with state.lock:
+        return execution_history.totals(DATA, state.report)
+
+
+@app.get('/api/history/{ident}')
+def history_detail(ident: str):
+    with state.lock:
+        result = execution_history.detail(DATA, ident, state.report, bool(state.job and state.job['status'] == 'running' and state.job['title'] == '执行审核清单'))
+        if result is None:
+            raise HTTPException(404, '未找到这条清理记录')
+        return result
+
+
+@app.post('/api/history/{ident}/reconcile')
+def retry_reconciliation(ident: str):
+    idle_required()
+    value = execution_history.detail(DATA, ident, state.report)
+    if value is None:
+        raise HTTPException(404, '未找到这条清理记录')
+    record = value['raw']
+    if not operations.pending(record) and not record.get('pending_metadata'):
+        raise ValueError('这条记录没有待核实的结果')
+    if record.get('scope') != cleanup_scope():
+        raise ValueError('请恢复原下载器和 NAS 连接后核对结果')
+    def work(progress):
+        progress(0, 0, '仅核对上次操作涉及的任务和路径，不执行删除')
+        reconcile_report(record)
+        record['status'] = 'error'
+        record.setdefault('error', '上次清理中断，已核对可确认的结果；没有继续执行删除')
+        checkpoint_report(record)
+        store_cleanup(record)
+        sync_qb(progress)
+        if operations.pending(record) or record.get('pending_metadata'):
+            raise ValueError('部分结果仍无法核实，请检查连接或路径权限后重试核对')
+    return start_job('核对清理结果', work)
+
+
+@app.post('/api/history/{ident}/verify')
+def verify_history(ident: str):
+    with state.lock:
+        idle_required()
+        value = execution_history.detail(DATA, ident, state.report)
+        if value is None:
+            raise HTTPException(404, '未找到这条清理记录')
+        record = value['raw']
+        if record.get('scope') != cleanup_scope():
+            raise ValueError('请恢复原下载器和 NAS 连接后核实结果')
+        if operations.pending(record) or record.get('pending_metadata'):
+            raise ValueError('请先使用“核对结果”处理回执未确认的项目')
+        if not any(record.get(key) for key in ('removed_tasks', 'deleted_files', 'removed_directories')):
+            raise ValueError('这条记录没有已完成的删除项目，无需重新核实')
+        def work(progress):
+            progress(0, 0, '核实记录中的任务和文件当前是否仍不存在，不执行删除')
+            verify_report(record)
+            with state.lock:
+                save('execution-' + ident + '.json', record, durable=True)
+                if state.report and state.report.get('plan_id') == ident:
+                    state.report = record
+                    save('last_report.json', record, durable=True)
+            # No downloader refresh or rescan: this job reads explicit outcomes only.
+        response = start_job('核实清理结果', work, kind='verify')
+        response['plan_id'] = ident
+        return response
+
+
+@app.delete('/api/history/{ident}')
+def delete_history(ident: str):
+    with state.lock:
+        idle_required()
+        value = execution_history.detail(DATA, ident, state.report)
+        if value is None:
+            raise HTTPException(404, '未找到这条清理记录')
+        if operations.pending(value['raw']) or value['raw'].get('pending_metadata'):
+            raise ValueError('这条记录仍有结果待核实，请先核对结果再删除历史')
+        totals = read('history-archived-totals.json', {})
+        totals[ident] = execution_history.totals_entry(value)
+        save('history-archived-totals.json', totals)
+        for prefix in ('execution-', 'plan-'):
+            (DATA / (prefix + ident + '.json')).unlink(missing_ok=True)
+        state.plans.pop(ident, None)
+        if state.report and state.report.get('plan_id') == ident:
+            state.report = None
+            (DATA / 'last_report.json').unlink(missing_ok=True)
+    return {'ok': True}

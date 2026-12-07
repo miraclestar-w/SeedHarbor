@@ -1,0 +1,31 @@
+[project]
+name = "seedharbor"
+version = "0.1.0rc1"
+description = "SeedHarbor: review-first qBittorrent, Transmission and NAS cleanup"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<1", "paramiko>=5,<6", "bcrypt>=4.2,<5", "cryptography>=50,<51"]
+
+[project.scripts]
+seedharbor = "qbclean.runtime:main"
+seedharbor-desktop = "qbclean.desktop:main"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+desktop = ["pywebview==6.2.1; sys_platform == 'darwin' or sys_platform == 'win32'"]
+desktop-build = ["pyinstaller==6.22.3; sys_platform == 'darwin' or sys_platform == 'win32'", "pillow>=13,<14"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+qbclean = ["static/*", "static/site-icons/*", "static/brand/*", "static/vendor/*", "remote.py", "data/*"]
+
+[tool.setuptools.packages.find]
+include = ["qbclean*"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"

@@ -1,0 +1,181 @@
+from typing import Literal
+from urllib.parse import urlsplit
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+class Connection(BaseModel):
+    qb_enabled: bool = True
+    qb_url: str = ""
+    qb_username: str = ""
+    qb_password: str = Field(default="", repr=False)
+    transmission_enabled: bool = False
+    transmission_url: str = ""
+    transmission_username: str = ""
+    transmission_password: str = Field(default="", repr=False)
+    ssh_host: str = ""
+    ssh_port: int = Field(default=22, ge=1, le=65535)
+    ssh_username: str = ""
+    ssh_password: str = Field(default="", repr=False)
+    ssh_key: str = ""
+    ssh_fingerprint: str = ""
+    ssh_python: Literal['auto', 'python3', 'python', 'py -3'] = 'auto'
+
+    @field_validator("qb_url", "transmission_url")
+    @classmethod
+    def url_valid(cls, value):
+        value = value.strip()
+        if not value:
+            return value
+        p = urlsplit(value)
+        if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password or p.query or p.fragment:
+            raise ValueError("请输入不含密码、查询参数的 HTTP(S) 管理地址")
+        return value.rstrip("/")
+
+    @model_validator(mode='after')
+    def at_least_one_downloader(self):
+        if not self.qb_enabled and not self.transmission_enabled:
+            raise ValueError('请至少启用一个下载器')
+        return self
+
+    def public(self):
+        return self.model_dump(exclude={"qb_password", "transmission_password", "ssh_password"})
+
+
+class Thresholds(BaseModel):
+    protect_days: float = Field(default=30, ge=0, le=36500)
+    idle_days: float = Field(default=60, ge=1, le=36500)
+    seed_days: float = Field(default=30, ge=0, le=36500)
+    uploaded_gib: float = Field(default=5, ge=0, le=1e9)
+    ratio: float = Field(default=0.2, ge=0, le=10000)
+    large_gib: float = Field(default=50, ge=0, le=1e9)
+    large_ratio: float = Field(default=0.1, ge=0, le=10000)
+    idle_enabled: bool = True
+    cumulative_enabled: bool = True
+    large_enabled: bool = True
+
+
+class SiteRule(BaseModel):
+    mode: Literal["keep", "rules", "exit"] = "rules"
+    thresholds: Thresholds = Field(default_factory=Thresholds)
+
+
+class Policy(BaseModel):
+    include_cross_seed: bool = False
+    sites: dict[str, SiteRule] = Field(default_factory=dict)
+    aliases: dict[str, str] = Field(default_factory=dict)
+    defaults: Thresholds = Field(default_factory=Thresholds)
+    extra_roots: list[str] = Field(default_factory=list)
+    scan_roots: list[str] | None = None
+    exclude_paths: list[str] = Field(default_factory=list)
+    path_maps: list[dict[str, str]] = Field(default_factory=list)
+    resource_keep_sites: list[str] = Field(default_factory=list)
+
+
+class Selection(BaseModel):
+    hashes: list[str] = Field(default_factory=list)
+    orphan_paths: list[str] = Field(default_factory=list)
+    delete_task_files: bool = False
+    resource_ids: list[str] = Field(default_factory=list)
+    keep_sites: list[str] = Field(default_factory=list)
+    allow_protected: bool = False
+    allow_unmeasured: bool = False
+
+
+class ResourceSites(BaseModel):
+    sites: list[str] = Field(default_factory=list, max_length=1000)
+
+
+class Execute(BaseModel):
+    plan_id: str
+    confirmation: str
+    confirm_protected: bool = False
+    confirm_unmeasured: bool = False
+
+
+class ReleaseGroupMapping(BaseModel):
+    group: str = Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9-]{1,31}$')
+    site_id: str = Field(default='', max_length=100)
+    reset: bool = False
+
+
+class ColumnFilter(BaseModel):
+    query: str = Field(default='', max_length=500)
+    min: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    max: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    values: list[str] = Field(default_factory=list, max_length=1000)
+
+
+class TableSort(BaseModel):
+    field: str = Field(max_length=40)
+    dir: Literal['asc', 'desc']
+
+
+class ResourceFilterState(BaseModel):
+    keep_sites: list[str] = Field(default_factory=list, max_length=1000)
+    site_hosts: dict[str, list[str]] = Field(default_factory=dict)
+    resource_query: str = Field(default='', max_length=500)
+    site_query: str = Field(default='', max_length=500)
+    kind: Literal['all', 'multi', 'single', 'reuse'] = 'all'
+    resource_filters: dict[str, ColumnFilter] = Field(default_factory=dict)
+    site_filters: dict[str, ColumnFilter] = Field(default_factory=dict)
+    resource_sort: list[TableSort] = Field(default_factory=list, max_length=10)
+    site_sort: list[TableSort] = Field(default_factory=list, max_length=10)
+    site_group: str = Field(default='all', max_length=30)
+
+    @field_validator('kind', mode='before')
+    @classmethod
+    def normalize_legacy_kind(cls, value):
+        # Older file-layout filters now share the reuse view. An old uncertainty
+        # filter opens all resources so its formerly unknown single tasks remain visible.
+        return 'reuse' if value in ('full', 'partial') else 'all' if value == 'unknown' else value
+
+
+class SiteProfileUpdate(BaseModel):
+    site_id: str = Field(min_length=1, max_length=250)
+    group: str = Field(min_length=1, max_length=30, pattern=r'^[a-z0-9:_-]+$')
+    note: str = Field(default='', max_length=500)
+
+
+class ProfileGroupDefinition(BaseModel):
+    id: str = Field(min_length=1, max_length=30, pattern=r'^[a-z0-9:_-]+$')
+    label: str = Field(min_length=1, max_length=20)
+    color: Literal['gold', 'green', 'blue', 'purple', 'rose', 'cyan', 'slate'] = 'slate'
+
+    @field_validator('label')
+    @classmethod
+    def trim_label(cls, value):
+        if not value.strip():
+            raise ValueError('分级名称不能为空')
+        return value.strip()
+
+
+class ProfileGroupsUpdate(BaseModel):
+    groups: list[ProfileGroupDefinition] = Field(min_length=1, max_length=28)
+
+
+class FilterPreset(BaseModel):
+    id: str | None = Field(default=None, pattern=r'^[a-f0-9]{32}$')
+    name: str = Field(min_length=1, max_length=60)
+    filters: ResourceFilterState
+
+    @field_validator('name')
+    @classmethod
+    def nonempty_name(cls, value):
+        if not value.strip():
+            raise ValueError('请填写方案名称')
+        return value.strip()
+
+
+class MediaSearch(BaseModel):
+    key: str = Field(min_length=24, max_length=24)
+    query: str = Field(min_length=2, max_length=120)
+    year: int | None = Field(default=None, ge=1800, le=2200)
+
+
+class MediaConfirm(BaseModel):
+    key: str = Field(min_length=24, max_length=24)
+    title: str = Field(default="", max_length=160)
+
+
+class MediaBatch(BaseModel):
+    keys: list[str] = Field(default_factory=list, max_length=75)
