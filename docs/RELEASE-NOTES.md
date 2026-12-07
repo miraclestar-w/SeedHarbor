@@ -13,19 +13,28 @@
 
 ## 下载与启动
 
-普通电脑使用者优先选择桌面 ZIP，内置 Python，无需搭建服务。仅下载本次 Release 实际提供并附验收报告的包：
+普通电脑使用者只需下载下表中适合自己系统的一个 ZIP。包内已有可运行的桌面程序和 Python，无需搭建服务：
 
 | 设备 | 包名 |
 | --- | --- |
-| Apple 芯片 Mac | `SeedHarbor-0.1.0rc1-macos-arm64.zip` |
-| Intel Mac | `SeedHarbor-0.1.0rc1-macos-x64.zip` |
-| Windows x64 | `SeedHarbor-0.1.0rc1-windows-x64.zip` |
+| Apple 芯片 Mac | [SeedHarbor-0.1.0rc1-macos-arm64.zip](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc1/SeedHarbor-0.1.0rc1-macos-arm64.zip) |
+| Intel Mac | [SeedHarbor-0.1.0rc1-macos-x64.zip](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc1/SeedHarbor-0.1.0rc1-macos-x64.zip) |
+| Windows x64 | [SeedHarbor-0.1.0rc1-windows-x64.zip](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc1/SeedHarbor-0.1.0rc1-windows-x64.zip) |
 
-Mac 解压打开 `.app`；Windows 完整解压后打开 `.exe`，需要 WebView2 Runtime。升级时先退出，再替换程序目录；个人数据保留在系统用户数据目录。具体版本限制、签名状态与数据位置见仓库或源码包的 `docs/DESKTOP.md`。当前候选未进行发布者签名或公证。
+Mac 解压后将 `SeedHarbor.app` 放入“应用程序”并打开；Windows 完整解压后打开 `SeedHarbor/SeedHarbor.exe`，需要 WebView2 Runtime。**当前为便携 ZIP，未提供 DMG 或 Windows 安装器。** Windows 的 `_internal` 目录必须与 `.exe` 一起保留。升级时先退出，再替换程序目录；个人数据保留在系统用户数据目录。具体版本限制、签名状态与数据位置见仓库或源码包的 `docs/DESKTOP.md`。当前候选未进行发布者签名或公证。
 
-源码／Docker 用户下载 `seedharbor-0.1.0rc1.tar.gz`。源码启动需要 Python 3.11+；macOS／Linux 运行 `./start.sh`，Windows 运行 `start.cmd`，打开 `http://127.0.0.1:8765/`。首次安装依赖需要联网。
+报告（`.json`）、SHA256、锁文件、源码包和 wheel 用于核验或开发，桌面用户无需全部下载。
 
-Docker 用户在解压目录中复制 `.env.example` 为 `.env`，设置访问密码，再运行 `docker compose up -d --build`。NAS 局域网访问请按包内 `docs/DEPLOYMENT.md` 设置监听地址和允许主机。
+源码用户下载 `seedharbor-0.1.0rc1.tar.gz`。源码启动需要 Python 3.11+；macOS／Linux 运行 `./start.sh`，Windows 运行 `start.cmd`，打开 `http://127.0.0.1:8765/`。首次安装依赖需要联网。
+
+Docker 镜像：`ghcr.io/miraclestar-w/seedharbor:0.1.0rc1`，支持 Linux amd64 / arm64。镜像和本 Release 当前均为私有，需要访问权限。参照 [镜像部署说明](https://github.com/miraclestar-w/SeedHarbor/blob/main/docs/DEPLOYMENT.md#使用预构建镜像)，下载仓库中的 `compose.image.yaml` 与 `.env.example`，设置访问密码并登录 GHCR 后运行：
+
+```sh
+docker compose -f compose.image.yaml pull
+docker compose -f compose.image.yaml up -d
+```
+
+也可从源码包运行 `docker compose up -d --build`。NAS 局域网访问需要按部署说明设置监听地址和允许主机。
 
 已有 Python 环境可在虚拟环境中安装附件：
 

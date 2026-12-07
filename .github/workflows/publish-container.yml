@@ -207,8 +207,17 @@ jobs:
           import json, os
           with open('package.json') as source:
               package = json.load(source)
-          assert package['repository'] == os.environ['GITHUB_REPOSITORY']
+          # GHCR may omit the repository in its REST response even when the
+          # source is linked in package settings. Every downloaded platform's
+          # OCI source/revision/version labels were verified above.
+          assert package['repository'] in (None, os.environ['GITHUB_REPOSITORY']), 'Unexpected repository attribution'
           assert package['visibility'] == 'private', 'Review unexpected package visibility'
+          package['verified_source'] = 'https://github.com/' + os.environ['GITHUB_REPOSITORY']
+          package['verified_revision'] = os.environ['SOURCE_COMMIT']
+          package['source_verification'] = 'Downloaded amd64 and arm64 image labels'
+          with open('package.json', 'w') as output:
+              json.dump(package, output, indent=2)
+              output.write('\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
               output.write(f"Private package: `{os.environ['IMAGE']}:{os.environ['VERSION']}`\n\nLinux amd64 and arm64 images passed native startup, authentication and restart checks.\n")
           PY

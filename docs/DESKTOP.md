@@ -13,6 +13,8 @@
 
 下载包内置 Python 和应用依赖，使用者不需要安装 Python、Node.js 或 Git。Windows 使用 Microsoft Edge WebView2 Runtime；若系统缺少它，需要先从微软安装对应运行时。Windows 不要只拷贝 `.exe`，同目录的 `_internal` 资源必须保留。
 
+当前提供的是便携 ZIP：Windows 启动文件在解压后的 `SeedHarbor/SeedHarbor.exe`，Mac 是 `SeedHarbor.app`。本版没有独立的 Windows 安装器或 macOS DMG；无需安装器也能运行。Release 中的 `.json` 报告、锁文件和源码附件供核验或开发使用，桌面用户只需下载自己系统对应的 ZIP。
+
 当前候选包没有 Apple Developer ID 签名／公证或 Windows 发布者证书，系统可能阻止打开。正式发布前应完成签名；不要关闭系统安全保护。只有通过对应平台验收的附件才应出现在 Release 中，CI 配置存在并不等于包已构建成功。
 
 Windows ARM、旧 macOS、32 位系统与 32 位 ARM NAS 不作为首批原生支持目标。Docker 的目标为 Linux amd64 / arm64。不要把 CPU 架构兼容理解为所有 NAS 文件系统都已实测。

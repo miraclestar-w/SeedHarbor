@@ -53,7 +53,9 @@ Mac 输出含 `.app` 的 ZIP，Windows 输出含 `.exe` 和依赖目录的 ZIP�
 
 发布流程会验证两者一致，分别在原生 amd64 / arm64 runner 构建该提交，测试实际待上传镜像的认证、空数据、普通用户和重启，再推送 GHCR 并组合版本标签。镜像带源码提交、版本与仓库归属；不覆盖已有的组合版本标签，也不把测试版标为 `latest`。
 
-工作流只使用短期 `GITHUB_TOKEN`，写包权限限定在发布作业；不会读取本机凭据或 NAS 配置。当前发布流程要求镜像保持私有，并在上传后核对可见性与仓库关联。改变仓库或镜像可见性需要单独决定，不由工作流自动执行。
+工作流只使用短期 `GITHUB_TOKEN`，写包权限限定在发布作业；不会读取本机凭据或 NAS 配置。当前发布流程要求镜像保持私有，上传后实际拉取两个架构，核对版本、源码提交和仓库来源，并通过 GitHub API 检查可见性。GHCR API 的仓库字段可能缺失，首次发布还需在包设置页确认 Repository source。改变仓库或镜像可见性需要单独决定，不由工作流自动执行。
+
+若上传已经成功但后续核验失败，选择 `verify_existing` 可只读检查现有版本；不会重建、覆盖或再次推送。核验识别 BuildKit 的证明附件，不将 `unknown/unknown` 证明条目当作额外 CPU 架构。
 
 Release 与 Packages 分开管理：前者放桌面包、源码包和校验文件；后者放容器镜像。Release 标签须指向附件报告的实际提交，不能直接使用新增发布配置后默认分支的最新提交。首次发布包来源为 `5e507662e0dc40ef4c4d03ad51b73f707ddd0085`。
 
@@ -90,16 +92,10 @@ gh release create v0.1.0rc1 dist/candidate/seedharbor-0.1.0rc1.tar.gz dist/candi
 
 在草稿中追加同一提交的三个桌面 ZIP 及各自 SHA256／报告。发布者签名、公证或 Windows 签名应在最终验收及校验值生成之前完成；签名会改变文件，不能沿用签名前的 SHA256。未完成实机验证或签名的平台在说明中明确标注，不用“全平台已测”描述。
 
-Docker 镜像若要发布到 GHCR，先由使用者确认仓库，再在已验证提交上登录并执行（示例地址需替换）：
-
-```sh
-docker buildx build --platform linux/amd64,linux/arm64 --tag ghcr.io/OWNER/seedharbor:0.1.0rc1 --push .
-```
-
-这条命令会上传镜像，只在明确授权发布时执行。当前阶段仅准备构建文件，Docker 用户可直接从源码包本地构建。
+Docker 镜像通过前述 `publish-container` 工作流发布，填写同一已验收源码提交和对应检查运行 ID。Release 正文应同时提供桌面下载入口和镜像部署说明，避免把 Actions 的临时构建附件当作正式下载入口。
 
 ## 5. 后续版本
 
 使用 `uv version --no-sync 0.1.0rc2` 更新版本和锁文件，更新发布说明与变更记录，提交后重新执行步骤 1–4。准备正式版时，完成目标平台实测并确认没有阻断清理／引用核对／结果核实的问题，再改为 `0.1.0` 并发布正式 Release。
 
-源码包和 wheel 不捆绑 Python，也不是 macOS `.app` 或 Windows `.exe`。本轮不上传 PyPI 或容器镜像仓库；Docker 用户可从源码包构建。
+源码包和 wheel 不捆绑 Python，也不是 macOS `.app` 或 Windows `.exe`。本项目尚未上传 PyPI；Docker 可使用 GHCR 预构建镜像或从源码构建。
