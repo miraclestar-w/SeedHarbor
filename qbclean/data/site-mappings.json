@@ -1,6 +1,21 @@
 {
   "version": 1,
   "updated_at": "2026-12-07",
-  "hosts": {},
+  "hosts": {
+    "chdbits.xyz": "ptd:chdbits",
+    "tracker.rainbowisland.co": "ptd:chdbits",
+    "tracker.agsvpt.cn": "ptd:agsvpt",
+    "www.hdkylin.top": "ptd:hdkylin",
+    "tracker.luckpt.de": "ptd:luckpt",
+    "ptl.gs": "ptd:ptlgs",
+    "relay01.ptl.gs": "ptd:ptlgs",
+    "t.myaltbox.com": "ptd:ptgtk",
+    "tracker.hdclone.top": "ptd:hdclone",
+    "tracker.t-baozi.cc": "ptd:baozi",
+    "tracker.cccseal.com": "ptd:ptskit",
+    "tracker.kame.gay": "ptd:kamept",
+    "tracker.yzyy.asia": "ptd:yzyy",
+    "www.pttime.fun": "ptd:pttime"
+  },
   "sites": []
 }
