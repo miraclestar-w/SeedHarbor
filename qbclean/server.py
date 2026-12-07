@@ -38,7 +38,7 @@ from .runtime import data_directory
 from . import diagnostics, settings_transfer
 from .treemap import DiskTree
 from .updates import UpdateManager
-from .api import diagnostics as diagnostic_routes, updates as update_routes
+from .api import diagnostics as diagnostic_routes, updates as update_routes, history as history_routes
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = data_directory()
@@ -1363,57 +1363,32 @@ def execute(req: Execute):
         return response
 
 
-@app.get("/api/report")
-def report():
-    return state.report
-
-
-@app.get('/api/history')
-def history():
-    with state.lock:
-        return execution_history.records(DATA, state.report, bool(state.job and state.job['status'] == 'running' and state.job['title'] == '执行审核清单'))
-
-
-@app.get('/api/history/stats')
-def history_stats():
-    with state.lock:
-        return execution_history.totals(DATA, state.report)
-
-
-@app.get('/api/history/{ident}')
-def history_detail(ident: str):
-    with state.lock:
-        result = execution_history.detail(DATA, ident, state.report, bool(state.job and state.job['status'] == 'running' and state.job['title'] == '执行审核清单'))
-        if result is None:
-            raise HTTPException(404, '未找到这条清理记录')
-        return result
-
-
-@app.post('/api/history/{ident}/reconcile')
 def retry_reconciliation(ident: str):
-    idle_required()
-    value = execution_history.detail(DATA, ident, state.report)
-    if value is None:
-        raise HTTPException(404, '未找到这条清理记录')
-    record = value['raw']
-    if not operations.pending(record) and not record.get('pending_metadata'):
-        raise ValueError('这条记录没有待核实的结果')
-    if record.get('scope') != cleanup_scope():
-        raise ValueError('请恢复原下载器和 NAS 连接后核对结果')
-    def work(progress):
-        progress(0, 0, '仅核对上次操作涉及的任务和路径，不执行删除')
-        reconcile_report(record)
-        record['status'] = 'error'
-        record.setdefault('error', '上次清理中断，已核对可确认的结果；没有继续执行删除')
-        checkpoint_report(record)
-        store_cleanup(record)
-        sync_qb(progress)
-        if operations.pending(record) or record.get('pending_metadata'):
-            raise ValueError('部分结果仍无法核实，请检查连接或路径权限后重试核对')
-    return start_job('核对清理结果', work)
+    with state.lock:
+        idle_required()
+        value = execution_history.detail(DATA, ident, state.report)
+        if value is None:
+            raise HTTPException(404, '未找到这条清理记录')
+        record = value['raw']
+        if not operations.pending(record) and not record.get('pending_metadata'):
+            raise ValueError('这条记录没有待核实的结果')
+        if record.get('scope') != cleanup_scope():
+            raise ValueError('请恢复原下载器和 NAS 连接后核对结果')
+        def work(progress):
+            progress(0, 0, '仅核对上次操作涉及的任务和路径，不执行删除')
+            reconcile_report(record)
+            record['status'] = 'error'
+            record.setdefault('error', '上次清理中断，已核对可确认的结果；没有继续执行删除')
+            checkpoint_report(record)
+            store_cleanup(record)
+            sync_qb(progress)
+            if operations.pending(record) or record.get('pending_metadata'):
+                raise ValueError('部分结果仍无法核实，请检查连接或路径权限后重试核对')
+        response = start_job('核对清理结果', work, kind='reconcile')
+        response['plan_id'] = ident
+        return response
 
 
-@app.post('/api/history/{ident}/verify')
 def verify_history(ident: str):
     with state.lock:
         idle_required()
@@ -1441,27 +1416,6 @@ def verify_history(ident: str):
         return response
 
 
-@app.delete('/api/history/{ident}')
-def delete_history(ident: str):
-    with state.lock:
-        idle_required()
-        value = execution_history.detail(DATA, ident, state.report)
-        if value is None:
-            raise HTTPException(404, '未找到这条清理记录')
-        if operations.pending(value['raw']) or value['raw'].get('pending_metadata'):
-            raise ValueError('这条记录仍有结果待核实，请先核对结果再删除历史')
-        totals = read('history-archived-totals.json', {})
-        totals[ident] = execution_history.totals_entry(value)
-        save('history-archived-totals.json', totals)
-        for prefix in ('execution-', 'plan-'):
-            (DATA / (prefix + ident + '.json')).unlink(missing_ok=True)
-        state.plans.pop(ident, None)
-        if state.report and state.report.get('plan_id') == ident:
-            state.report = None
-            (DATA / 'last_report.json').unlink(missing_ok=True)
-    return {'ok': True}
-
-
 # Routers share the same state and guards. Device factories are resolved at call
 # time so test adapters and desktop shutdown behavior keep their existing scope.
 app.include_router(update_routes.create_router(
@@ -1473,3 +1427,8 @@ app.include_router(diagnostic_routes.create_router(
     collect=lambda config, roots, progress: diagnostics.collect(
         config, roots, state.connection_status, QBClient, TransmissionClient, NASClient, progress),
     support_export=diagnostics.support_export))
+
+app.include_router(history_routes.create_router(
+    current_state=lambda: state, data_directory=DATA, idle_required=idle_required,
+    read=read, save=save, reconcile=lambda ident: retry_reconciliation(ident),
+    verify=lambda ident: verify_history(ident)))

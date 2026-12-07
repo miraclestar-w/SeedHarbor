@@ -140,7 +140,7 @@ def test_consecutive_hardlink_cleanups_refresh_remaining_metadata(execution, los
     server.execute_and_sync(p2, lambda *a: None)
     assert not (root / 'b.mkv').exists()
     assert calls.count('delete') == 2 and 'scan' not in calls
-    assert server.history_stats()['estimated_reclaim'] > 0
+    assert history_api(server, 'get', '/api/history/stats').json()['estimated_reclaim'] > 0
 
 
 @pytest.mark.parametrize('operation', ['tasks', 'delete', 'rmdir'])
@@ -171,14 +171,15 @@ def test_offline_reconciliation_survives_restart_and_blocks_new_cleanup(executio
     mode.update(operation='delete', offline=True)
     with pytest.raises(TimeoutError): server.execute_and_sync(p, lambda *a: None)
     assert not (root / 'a.mkv').exists()
-    assert server.history_detail(p['id'])['summary']['status'] == 'unknown'
+    assert history_api(server, 'get', '/api/history/'+p['id']).json()['summary']['status'] == 'unknown'
     assert server.state.snapshot['needs_refresh']
     with pytest.raises(ValueError, match='待核实'): server.plan(Selection(hashes=[B]))
-    with pytest.raises(ValueError, match='待核实'): server.delete_history(p['id'])
+    response = history_api(server, 'delete', '/api/history/'+p['id'])
+    assert response.status_code == 400 and '待核实' in response.json()['detail']
     server.state = server.State()
     assert server.unresolved_reports()
     mode['offline'] = False
-    monkeypatch.setattr(server, 'start_job', lambda title, work: work(lambda *a: None))
+    monkeypatch.setattr(server, 'start_job', lambda title, work, **kwargs: (work(lambda *a: None), {})[1])
     server.retry_reconciliation(p['id'])
     assert not server.unresolved_reports() and not server.state.snapshot['needs_refresh']
     assert server.state.report['deleted_files'] == [str(root / 'a.mkv')]
@@ -255,3 +256,10 @@ def test_reconciliation_rejects_changed_host_without_network_calls(execution):
     server.state.connection.ssh_host = 'different-host.test'
     with pytest.raises(ValueError, match='原下载器'): server.retry_reconciliation(p['id'])
     assert calls == before
+
+
+def history_api(server, method, path):
+    from fastapi.testclient import TestClient
+    with TestClient(server.app) as client:
+        token = client.get('/api/bootstrap').json()['token']
+        return getattr(client, method)(path, headers={'X-Local-Token': token})

@@ -7,7 +7,8 @@ function lifetimeCapacity(value){
  return `<span class="lifetime-integer">${esc(parts[1])}</span><span class="lifetime-fraction">${esc(parts[2]||'')}</span> <span class="lifetime-unit">${esc(parts[3])}</span>`;
 }
 async function loadHistoryStats(){
- try{const s=await api('history/stats');$('#lifetime-stats').innerHTML=`<span>累计清理</span><strong class="${capacityClass(s.estimated_reclaim)}">${s.unknown_space_records&&s.estimated_reclaim===0?'<span class="lifetime-unknown">未完整记录</span>':lifetimeCapacity(s.estimated_reclaim)}</strong><small title="按确认删除文件的占用块估算，实际可用空间受快照等影响；删除历史明细不会减少累计统计。">预计释放${s.unknown_space_records?' · '+s.unknown_space_records+' 次大小未记录':''}</small><div><span>种子任务 <b class="metric-tasks">${number(s.removed_tasks)}</b></span><span>文件 <b class="metric-files">${number(s.deleted_files)}</b></span></div>`;}catch(e){$('#lifetime-stats').innerHTML='<span>累计统计暂不可用</span>';}
+ const request=latestRequest('history-stats');
+ try{const s=await api('history/stats');if(!request.current())return;$('#lifetime-stats').innerHTML=`<span>累计清理</span><strong class="${capacityClass(s.estimated_reclaim)}">${s.unknown_space_records&&s.estimated_reclaim===0?'<span class="lifetime-unknown">未完整记录</span>':lifetimeCapacity(s.estimated_reclaim)}</strong><small title="按确认删除文件的占用块估算，实际可用空间受快照等影响；删除历史明细不会减少累计统计。">预计释放${s.unknown_space_records?' · '+s.unknown_space_records+' 次大小未记录':''}</small><div><span>种子任务 <b class="metric-tasks">${number(s.removed_tasks)}</b></span><span>文件 <b class="metric-files">${number(s.deleted_files)}</b></span></div>`;}catch(e){if(!request.current())return;$('#lifetime-stats').innerHTML='<span>累计统计暂不可用</span>';}
 }
 let historyItems=[],historyQuery='',historyState='all';
 async function openHistory(reset=true){
@@ -45,10 +46,11 @@ async function openHistoryDetail(id){
  ${r.reconciliation?`<p class="muted">操作结果核对：${r.reconciliation.status==='done'?'已核对当前状态；未继续执行删除':'尚有无法确认的项目'}</p>`:''}
  ${r.auto_sync?`<p class="muted">清理后自动同步：${r.auto_sync.status==='done'?'已完成，任务列表已更新':esc(r.auto_sync.message||'未完成，请检查下载器连接')}</p>`:''}
  ${r.reference_check?`<p class="muted">执行前核对 ${number(r.reference_check.current_tasks)} 个当前任务；补读 ${number(r.reference_check.reread_tasks)} 个相关任务，复用 ${number(r.reference_check.reused_tasks)} 个缓存清单。</p>`:''}<div class="actions"><button id="history-export" class="button secondary">导出记录 JSON</button><button id="history-delete" class="text-button">删除这条记录</button></div>`, 'history-dialog');
- if(s.pending||s.pending_metadata){$('#history-delete').disabled=true;on('#history-reconcile','click',async()=>{const job=await api('history/'+encodeURIComponent(id)+'/reconcile',{});$('#dialog').close();lastJobId=job.id;setBusy(true);poll();});}
- on('#history-verify','click',async()=>{if(busy)return;const button=$('#history-verify');button.disabled=true;button.textContent='正在提交核实…';try{const job=await api('history/'+encodeURIComponent(id)+'/verify',{});$('#dialog').close();lastJobId=job.id;setBusy(true);poll();}catch(e){if($('#history-verify')===button){button.disabled=false;button.textContent='重新核实当前结果';}throw e;}});
+ const session=dialogSession();
+ if(s.pending||s.pending_metadata){$('#history-delete').disabled=true;on('#history-reconcile','click',()=>launch('history/'+encodeURIComponent(id)+'/reconcile',session));}
+ on('#history-verify','click',()=>launch('history/'+encodeURIComponent(id)+'/verify',session,true));
  on('#history-back','click',()=>openHistory(false));on('#history-export','click',()=>download('清理记录-'+id+'.json',r.raw));
- on('#history-delete','click',()=>{modal('删除历史记录',`<p>删除 ${historyTime(s.started)} 的清理记录及本机审核清单？</p><p class="muted">累计清理统计保留。此操作不会恢复或再次删除 NAS 文件。</p><div class="actions"><button id="history-delete-confirm" class="button primary">确认删除记录</button><button id="history-delete-cancel" class="button secondary">取消</button></div>`);on('#history-delete-cancel','click',()=>openHistoryDetail(id));on('#history-delete-confirm','click',async()=>{await api('history/'+encodeURIComponent(id),undefined,'DELETE');await loadHistoryStats();await openHistory(false);toast('历史明细已删除，累计统计保留。');});});
+ on('#history-delete','click',()=>{modal('删除历史记录',`<p>删除 ${historyTime(s.started)} 的清理记录及本机审核清单？</p><p class="muted">累计清理统计保留。此操作不会恢复或再次删除 NAS 文件。</p><div class="actions"><button id="history-delete-confirm" class="button primary">确认删除记录</button><button id="history-delete-cancel" class="button secondary">取消</button></div>`);on('#history-delete-cancel','click',()=>openHistoryDetail(id));on('#history-delete-confirm','click',dialogAction('#history-delete-confirm',async session=>{await api('history/'+encodeURIComponent(id),undefined,'DELETE');await loadHistoryStats();if(session.current())await openHistory(false);toast('历史明细已删除，累计统计保留。');},'history-delete:'+id));});
 }
 
 function signedSpace(value){return value==null?'无法比较':`${value>0?'+':value<0?'−':''}${bytes(Math.abs(value))}`;}

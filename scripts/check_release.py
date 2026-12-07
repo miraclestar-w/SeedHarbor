@@ -12,7 +12,7 @@ RUNTIME = {
     'qbclean/treemap.py', 'qbclean/diagnostics.py', 'qbclean/settings_transfer.py',
     'qbclean/static/treemap.js', 'qbclean/static/settings-tools.js', 'qbclean/static/tools.css',
     'qbclean/server.py', 'qbclean/runtime.py', 'qbclean/desktop.py', 'qbclean/desktop_check.py', 'qbclean/remote.py', 'qbclean/remote_windows.py',
-    'qbclean/api/__init__.py', 'qbclean/api/updates.py', 'qbclean/api/diagnostics.py',
+    'qbclean/api/__init__.py', 'qbclean/api/updates.py', 'qbclean/api/diagnostics.py', 'qbclean/api/history.py',
     'qbclean/static/ui-state.js', 'qbclean/static/index.html', 'qbclean/static/app.js', 'qbclean/static/tokens.css',
     'qbclean/static/icons.svg', 'qbclean/static/help.html', 'qbclean/static/help.css',
     'qbclean/static/vendor/tabulator-6.7.1.min.js', 'qbclean/static/vendor/tabulator-6.7.1.min.css',

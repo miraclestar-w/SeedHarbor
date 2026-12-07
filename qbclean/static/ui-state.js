@@ -12,6 +12,12 @@ function dialogSession(){
  const current=()=>dialog.open&&dialogRevision===revision;
  return {current,close:()=>{if(current())dialog.close();}};
 }
+// A background result may open only while the user stays in its original view.
+// Closing the source dialog is allowed; opening any other dialog invalidates it.
+function backgroundView(){
+ const revision=dialogRevision,view=page,navigation=pageRevision;
+ return {current:()=>dialogRevision===revision&&page===view&&pageRevision===navigation&&!$('#dialog').open&&!$('#cross-coverage-panel')?.open};
+}
 const pendingDialogActions=new Set();
 function dialogAction(selector,action,key=selector){
  const session=dialogSession();let pending=false;

@@ -491,3 +491,77 @@ test('automatic preset never invalidates an existing orphan-file review',()=>{
 test('capturing filters before table construction does not call unavailable table methods',()=>{
  const h=harness();h.run(read('cross-tools.js'));h.run('crossTable={}');assert.deepEqual(Array.from(h.run('captureCrossFilters().resource_sort')),[]);
 });
+
+test('completed jobs leave newer dialogs and navigation alone but keep a result entry',async()=>{
+ for(const change of ["modal('正在编辑','保留');", "page='settings';", "pageRevision+=2;"]){
+  for(const kind of ['execute','verify','reconcile','diagnostics']){
+   const h=harness();h.run(`busy=true;lastJobId='job';jobResultView=backgroundView();${change}
+    setBusy=v=>busy=v;globalThis.opened=[];loadHistoryStats=async()=>{};refreshStorage=()=>{};
+    openHistoryDetail=async id=>opened.push(id);showDiagnostics=async()=>opened.push('diagnostics');
+    api=async path=>path==='job'?{id:'job',status:'done',kind:'${kind}',plan_id:'record'}:{policy:{sites:{}}};`);
+   await h.run('poll()');assert.equal(h.c.opened.length,0);assert.equal(h.run('readyResult.kind'),kind);
+   await h.run('openReadyResult()');assert.deepEqual(Array.from(h.c.opened),[kind==='diagnostics'?'diagnostics':'record']);assert.equal(h.run('readyResult'),null);
+  }
+ }
+});
+test('completion keeps the busy guard until refreshed state is available',async()=>{
+ const h=harness();h.run(`busy=true;lastJobId='job';setBusy=v=>busy=v;globalThis.finishReload=null;
+  api=async path=>path==='job'?{id:'job',status:'done'}:{policy:{sites:{}}};
+  loadHistoryStats=async()=>{};reload=()=>new Promise(r=>finishReload=r);`);
+ const pending=h.run('poll()');await new Promise(r=>setImmediate(r));assert.equal(h.run('busy'),true);
+ await h.run("launch('refresh')");assert.equal(h.c.calls.length,0);
+ h.c.finishReload();await pending;assert.equal(h.run('busy'),false);
+});
+test('concurrent polls share a single request and a late older poll cannot finish a new job',async()=>{
+ const h=harness();h.run(`globalThis.finishPoll=null;globalThis.retries=[];setTimeout=(fn,ms)=>retries.push(ms);
+  api=path=>{calls.push(path);return new Promise(r=>finishPoll=r)};`);
+ const first=h.run('poll()'),second=h.run('poll()');assert.equal(h.c.calls.length,1);
+ h.run("jobGeneration++;busy=true;lastJobId='new';");h.c.finishPoll({id:'old',status:'done'});
+ await Promise.all([first,second]);assert.equal(h.run('busy'),true);assert.equal(h.run('lastJobId'),'new');assert.deepEqual(Array.from(h.c.retries),[0]);
+});
+test('history job admission locks before HTTP response and only closes its source dialog',async()=>{
+ const h=harness();h.run(`modal('清理详情','');globalThis.source=dialogSession();globalThis.finishJob=null;
+  setBusy=v=>busy=v;poll=async()=>{};api=path=>{calls.push(path);return new Promise(r=>finishJob=r)};`);
+ const pending=h.run("launch('history/old/verify',source,true)");await h.run("launch('history/old/verify',source,true)");assert.equal(h.c.calls.length,1);
+ h.run("modal('新窗口','输入中')");h.c.finishJob({id:'verify'});await pending;
+ assert.equal(h.node('#dialog').open,true);assert.equal(h.node('#dialog-body').innerHTML,'输入中');assert.equal(h.run('lastJobId'),'verify');
+});
+test('explicit job rejection preserves the source dialog and does not reopen old results',async()=>{
+ const h=harness();h.run(`modal('清理详情','');globalThis.source=dialogSession();setBusy=v=>busy=v;
+  api=async()=>{const error=Error('待核对');error.status=409;throw error};`);
+ await assert.rejects(h.run("launch('history/old/verify',source,true)"),/待核对/);
+ assert.equal(h.run('busy'),false);assert.equal(h.node('#dialog').open,true);assert.equal(h.run('readyResult'),null);
+});
+test('an older lifetime statistics response cannot replace more recent totals',async()=>{
+ const h=harness();h.run(read('history.js'));h.run(`globalThis.finishStats=null;api=()=>new Promise(r=>finishStats=r);`);
+ const old=h.run('loadHistoryStats()');const finish=h.c.finishStats;
+ const current=h.run('loadHistoryStats()');h.c.finishStats({estimated_reclaim:20,removed_tasks:2,deleted_files:2});await current;
+ const html=h.node('#lifetime-stats').innerHTML;finish({estimated_reclaim:10,removed_tasks:1,deleted_files:1});await old;
+ assert.equal(h.node('#lifetime-stats').innerHTML,html);
+});
+function historyMutationHarness(){
+ const h=harness();h.run(read('history.js'));h.run(`globalThis.report={summary:{status:'done',started:1,removed_tasks:1,deleted_files:1},planned:{tasks:1,files:1},raw:{},removed_tasks:[],deleted_files:[],removed_directories:[],skipped:[],kept_directories:[]};api=async()=>report;`);return h;
+}
+test('history deletion is submitted once, updates totals, and preserves a newer editor',async()=>{
+ const h=historyMutationHarness();await h.run("openHistoryDetail('record')");h.handlers.get('#history-delete:click')({});
+ h.run(`globalThis.finishDelete=null;globalThis.stats=0;globalThis.historyOpened=0;
+  loadHistoryStats=async()=>stats++;openHistory=async()=>historyOpened++;
+  api=(path,body,method)=>{calls.push({path,method});return new Promise(r=>finishDelete=r)};`);
+ const click=h.handlers.get('#history-delete-confirm:click');click({});click({});assert.equal(h.c.calls.length,1);assert.equal(h.c.calls[0].method,'DELETE');
+ h.run("modal('编辑站点','未保存')");h.c.finishDelete({ok:true});await new Promise(r=>setImmediate(r));
+ assert.equal(h.c.stats,1);assert.equal(h.c.historyOpened,0);assert.equal(h.node('#dialog-body').innerHTML,'未保存');
+});
+test('failed refresh after recovering a lost execute receipt keeps reconciliation active',async()=>{
+ const h=harness();h.run(`pendingExecution='record';busy=true;setBusy=v=>busy=v;
+  api=async path=>path==='job'?{id:'old',kind:'preview',status:'done'}:{summary:{status:'done'}};
+  reload=async()=>{throw Error('offline')};`);
+ await h.run('poll()');assert.equal(h.run('pendingExecution'),'record');assert.equal(h.run('busy'),true);
+});
+
+test('polling cannot mistake a previous job for completion while a new request is still submitting',async()=>{
+ const h=harness();h.run(`globalThis.finishSubmit=null;globalThis.retries=[];setTimeout=(fn,ms)=>retries.push(ms);setBusy=v=>busy=v;
+  api=path=>{calls.push(path);if(path==='details')return new Promise(r=>finishSubmit=r);return Promise.resolve({id:'new',kind:'details',status:'running',message:'processing'})};`);
+ const submission=h.run("launch('details')");await h.run('poll()');await h.run('poll()');
+ assert.deepEqual(Array.from(h.c.calls),['details']);assert.equal(h.run('busy'),true);assert.deepEqual(Array.from(h.c.retries),[250,250]);
+ h.c.finishSubmit({id:'new'});await submission;assert.deepEqual(Array.from(h.c.calls),['details','job']);assert.equal(h.run('lastJobId'),'new');assert.equal(h.run('busy'),true);
+});

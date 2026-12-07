@@ -699,6 +699,8 @@ def test_validation_dict_keys_are_not_reflected(context):
 
 @pytest.mark.parametrize('path,payload', [
     ('/api/diagnostics', {}),
+    ('/api/history/record/reconcile', {}),
+    ('/api/history/record/verify', {}),
     ('/api/updates/settings', {'auto_check': False, 'prereleases': False}),
     ('/api/updates/install', {'confirmation': '下载并安装', 'version': '0.1.0rc2'}),
 ])
@@ -707,3 +709,48 @@ def test_extracted_routes_share_token_and_running_job_guards(context, path, payl
     assert client.post(path, json=payload).status_code == 403
     server.state.job = {'status': 'running'}
     assert client.post(path, headers=headers, json=payload).status_code == 409
+
+
+def test_history_deletion_checks_token_and_job_before_mutation(context):
+    server, client, headers = context
+    server.save('execution-record.json', {'plan_id': 'record', 'status': 'done', 'removed_tasks': ['a']})
+    assert client.delete('/api/history/record').status_code == 403
+    server.state.job = {'status': 'running'}
+    assert client.delete('/api/history/record', headers=headers).status_code == 409
+    assert (server.DATA / 'execution-record.json').exists()
+
+
+def test_extracted_history_uses_current_state_after_runtime_reload(context):
+    server, client, _ = context
+    server.state = server.State()
+    server.state.report = {'plan_id': 'current', 'status': 'running', 'removed_tasks': ['a']}
+    server.state.job = {'status': 'running', 'kind': 'execute'}
+    headers = {'X-Local-Token': server.state.token}
+    assert client.get('/api/report', headers=headers).json()['plan_id'] == 'current'
+    assert client.get('/api/history/current', headers=headers).json()['summary']['status'] == 'running'
+    assert client.get('/api/history/stats', headers=headers).json()['removed_tasks'] == 1
+
+
+def test_reconciliation_returns_record_identity_without_repeating_cleanup(context, monkeypatch):
+    import time
+    server, client, headers = context
+    record = {'plan_id': 'receipt', 'scope': server.cleanup_scope(), 'status': 'unknown',
+              'operations': [{'kind': 'tasks', 'pending': ['a']}]}
+    server.save('execution-receipt.json', record)
+    calls = []
+    def reconcile(value):
+        calls.append('reconcile')
+        value['operations'] = []
+    monkeypatch.setattr(server, 'reconcile_report', reconcile)
+    monkeypatch.setattr(server, 'checkpoint_report', lambda value: calls.append('checkpoint'))
+    monkeypatch.setattr(server, 'store_cleanup', lambda value: calls.append('store'))
+    monkeypatch.setattr(server, 'sync_qb', lambda progress: calls.append('sync'))
+    monkeypatch.setattr(server, 'execute_and_sync', lambda *args: pytest.fail('must not repeat cleanup'))
+    response = client.post('/api/history/receipt/reconcile', headers=headers)
+    assert response.status_code == 200
+    assert response.json()['kind'] == 'reconcile' and response.json()['plan_id'] == 'receipt'
+    for _ in range(400):
+        if server.state.job['status'] != 'running': break
+        time.sleep(.005)
+    assert server.state.job['status'] == 'done'
+    assert calls == ['reconcile', 'checkpoint', 'store', 'sync']

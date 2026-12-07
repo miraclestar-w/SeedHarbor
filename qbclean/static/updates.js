@@ -1,5 +1,5 @@
 'use strict';
-let updateInfo=null,updateTimer=null,updateCheckTimer=null,updateDialogRevision=0;
+let updateInfo=null,updateTimer=null,updateCheckTimer=null,updateDialogRevision=0,updateActionPending=false;
 function updateView(info){
  const release=info?.release;
  return {available:info?.status==='available'&&Boolean(release),
@@ -14,11 +14,11 @@ function showUpdateStatus(info){
  $('#update-message').textContent=info.message||'';
  $('#update-version-current').textContent='当前版本 '+info.version;
  $('#update-progress').classList.toggle('hidden',!view.working);
- $('#update-check').disabled=view.working;
+ $('#update-check').disabled=updateActionPending||view.working;
  $('#update-install').classList.toggle('hidden',!view.canInstall);
- $('#update-install').disabled=busy||siteRulesDirty();
- $('#update-automatic').disabled=view.working||!info.desktop;
- $('#update-prerelease').disabled=view.working;
+ $('#update-install').disabled=updateActionPending||busy||siteRulesDirty();
+ $('#update-automatic').disabled=updateActionPending||view.working||!info.desktop;
+ $('#update-prerelease').disabled=updateActionPending||view.working;
  $('#update-automatic').checked=info.auto_check;
  $('#update-prerelease').checked=info.prereleases;
  $('#update-release').href=info.release?.release_url||info.release_url;
@@ -29,30 +29,46 @@ function showUpdateStatus(info){
  const result=info.last_result;$('#update-last-result').textContent=result?.message||'';
 }
 async function refreshUpdates(){
- clearTimeout(updateTimer);
- try{const info=await api('updates');showUpdateStatus(info);if(updateView(info).working)updateTimer=setTimeout(refreshUpdates,1500);}
- catch(e){if(updateInfo?.status==='installing')return;toast('更新状态读取失败：'+e.message);}
+ clearTimeout(updateTimer);if(updateActionPending)return;
+ const request=latestRequest('updates');
+ try{const info=await api('updates');if(!request.current())return;showUpdateStatus(info);if(updateView(info).working)updateTimer=setTimeout(refreshUpdates,1500);}
+ catch(e){if(!request.current()||updateInfo?.status==='installing')return;toast('更新状态读取失败：'+e.message);}
+}
+async function updateAction(work){
+ if(updateActionPending)return;
+ updateActionPending=true;latestRequest('updates');clearTimeout(updateTimer);
+ if(updateInfo)showUpdateStatus(updateInfo);
+ try{return await work();}
+ finally{updateActionPending=false;if(updateInfo){showUpdateStatus(updateInfo);if(updateView(updateInfo).working)updateTimer=setTimeout(refreshUpdates,1500);}}
 }
 async function checkUpdates(){
- clearTimeout(updateCheckTimer);showUpdateStatus(await api('updates/check',{}));
- if(updateInfo.status==='checking')updateTimer=setTimeout(refreshUpdates,1000);
+ clearTimeout(updateCheckTimer);if(updateView(updateInfo).working)return;
+ return updateAction(async()=>showUpdateStatus(await api('updates/check',{})));
 }
 async function openUpdates(){
  clearTimeout(updateCheckTimer);
- const info=await api('updates');
- modal('软件更新',`<div class="update-heading"><img src="/static/brand/logo-128.png" width="48" height="48" alt=""><div><strong>SeedHarbor · 泊种</strong><p id="update-version-current" class="muted"></p></div></div><p id="update-message" role="status"></p><progress id="update-progress" class="hidden" aria-label="更新进度"></progress><div class="update-options"><label class="switch-label"><input id="update-automatic" type="checkbox">启动桌面应用时检查更新</label><label class="switch-label"><input id="update-prerelease" type="checkbox">接收测试版</label></div><p class="muted">仅向 GitHub 查询发布信息和下载程序，不发送连接、目录或做种数据。</p><div class="actions"><button id="update-check" class="button">检查更新</button><button id="update-install" class="button primary hidden">下载并安装</button><a id="update-release" class="text-button" target="_blank" rel="noopener noreferrer">发布页面 ↗</a></div><p id="update-install-note" class="muted"></p><p id="update-last-result" class="muted"></p><details id="update-notes-wrap" class="hidden"><summary>查看更新内容</summary><pre id="update-notes" class="update-notes"></pre></details>`,'update-dialog');
- updateDialogRevision=dialogRevision;showUpdateStatus(info);
+ modal('软件更新',`<div class="update-heading"><img src="/static/brand/logo-128.png" width="48" height="48" alt=""><div><strong>SeedHarbor · 泊种</strong><p id="update-version-current" class="muted"></p></div></div><p id="update-message" role="status">正在读取更新状态…</p><progress id="update-progress" class="hidden" aria-label="更新进度"></progress><div class="update-options"><label class="switch-label"><input id="update-automatic" type="checkbox">启动桌面应用时检查更新</label><label class="switch-label"><input id="update-prerelease" type="checkbox">接收测试版</label></div><p class="muted">仅向 GitHub 查询发布信息和下载程序，不发送连接、目录或做种数据。</p><div class="actions"><button id="update-check" class="button">检查更新</button><button id="update-install" class="button primary hidden">下载并安装</button><a id="update-release" class="text-button" target="_blank" rel="noopener noreferrer">发布页面 ↗</a></div><p id="update-install-note" class="muted"></p><p id="update-last-result" class="muted"></p><details id="update-notes-wrap" class="hidden"><summary>查看更新内容</summary><pre id="update-notes" class="update-notes"></pre></details>`,'update-dialog');
+ updateDialogRevision=dialogRevision;if(updateInfo)showUpdateStatus(updateInfo);
  on('#update-check','click',checkUpdates);
- const preferences=async()=>{const result=await api('updates/settings',{auto_check:$('#update-automatic').checked,prereleases:$('#update-prerelease').checked});showUpdateStatus(result);};
+ const preferences=()=>{const value={auto_check:$('#update-automatic').checked,prereleases:$('#update-prerelease').checked};return updateAction(async()=>showUpdateStatus(await api('updates/settings',value)));};
  on('#update-automatic','change',preferences);on('#update-prerelease','change',preferences);
+ const session=dialogSession();
  on('#update-install','click',async()=>{
+  if(!session.current()||updateActionPending)return;
   if(busy||siteRulesDirty())throw Error('请等待当前操作结束，并保存或撤销站点规则修改。');
-  const version=updateInfo?.release?.version;if(!version)return;
-  $('#update-install').disabled=true;
-  try{const job=await api('updates/install',{version,confirmation:'下载并安装'});lastJobId=job.id;setBusy(true);await refreshUpdates();await poll();}
-  catch(e){showUpdateStatus(updateInfo);throw e;}
+  if(!updateView(updateInfo).canInstall||updateActionPending)return;
+  const version=updateInfo.release.version;
+  jobResultView=backgroundView();setBusy(true);
+  try{
+   await updateAction(async()=>{const job=await submitJobRequest('updates/install',{version,confirmation:'下载并安装'});lastJobId=job.id;});
+  }catch(error){
+   if(error.status>=400&&error.status<500){setBusy(false);jobResultView=null;}
+   else{notice('安装请求回执未收到，正在检查更新状态；请勿重复安装。');await poll();}
+   throw error;
+  }
+  await refreshUpdates();await poll();
  });
- if(updateView(info).working)updateTimer=setTimeout(refreshUpdates,1000);
+ await refreshUpdates();
 }
 function initUpdates(info){
  showUpdateStatus(info);

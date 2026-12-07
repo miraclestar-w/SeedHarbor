@@ -9,7 +9,7 @@ const groupNames={idle:'长期无传输',cumulative:'累计表现低',large:'大
 let appReady=false,connectionConfig=null;
 let token='', data=null, policy=null, page='overview', diskPage=1;
 let policySaving=false,savedSitePolicy=null,previewPending=false,previewSession=null,dialogRevision=0,accessMode='local';
-let pendingExecution='';
+let pendingExecution='',pageRevision=0,jobResultView=null,readyResult=null,pollInFlight=null,jobGeneration=0,jobSubmissionPending=false;
 let selected=new Set(),orphans=new Set(),activePlan=null,busy=false,toastTimer,pollTimer,lastJobId='';
 const PAGE_SIZE=75;
 const siteName = id => data?.sites?.find(s=>s.id===id)?.name || data?.site_catalog?.definitions?.find(s=>s.id===id)?.name || id;
@@ -18,7 +18,7 @@ async function api(path,body,method,headers={}){const r=await fetch('/api/'+path
 function toast(text){$('#toast').textContent=text;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),5500);}
 function notice(text){$('#notice').textContent=text;$('#notice').classList.toggle('hidden',!text);}
 function on(selector,event,handler){$(selector).addEventListener(event,e=>{try{Promise.resolve(handler(e)).catch(err=>toast(err.message||String(err)));}catch(err){toast(err.message||String(err));}});}
-function showPage(name){if(!names[name])name='overview';const changed=page!==name;page=name;document.body.dataset.page=name;$$('.page').forEach(e=>e.classList.toggle('hidden',e.id!=='page-'+name));$$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.page===name));$('#breadcrumb').textContent='工作台 / '+names[name];if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);renderSelection();if(name==='crossseed')renderCrossSeed();if(name==='disk'&&typeof refreshTree==='function')refreshTree();if(changed)window.scrollTo(0,0);}
+function showPage(name){if(!names[name])name='overview';const changed=page!==name;if(changed)pageRevision++;page=name;document.body.dataset.page=name;$$('.page').forEach(e=>e.classList.toggle('hidden',e.id!=='page-'+name));$$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.page===name));$('#breadcrumb').textContent='工作台 / '+names[name];if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);renderSelection();if(name==='crossseed')renderCrossSeed();if(name==='disk'&&typeof refreshTree==='function')refreshTree();if(changed)window.scrollTo(0,0);}
 window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
 function empty(message,cols=1){return `<tr><td colspan="${cols}"><div class="empty">${message}</div></td></tr>`;}
 function modal(title,html,kind=''){ dialogRevision++; $('#dialog').className=kind;$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=html;if(!$('#dialog').open)$('#dialog').showModal();}
@@ -242,17 +242,42 @@ async function inspectTask(hash,fromSite=null,fromGroup=null){const t=data.tasks
  await loadMore();
 }}
 
-function setBusy(value){if(busy===value)return;busy=value;renderSetup();renderConnectionHealth();renderCache();renderStorageStatus();for(const id of ['sync-labels-button','refresh-button','details-button','disk-button','save-rules','preview-button','host-key','test-ssh','disk-match-page'])$('#'+id).disabled=value;$$('#connection-form button,#scope-form button').forEach(b=>b.disabled=value);if(scopeDraft)renderDirectoryHistory();renderSiteSaveState();renderDisk();renderCrossSeed();}
-async function poll(){
+function setBusy(value){if(busy===value)return;busy=value;if(typeof updateInfo!=='undefined'&&updateInfo)showUpdateStatus(updateInfo);renderSetup();renderConnectionHealth();renderCache();renderStorageStatus();for(const id of ['sync-labels-button','refresh-button','details-button','disk-button','save-rules','preview-button','host-key','test-ssh','disk-match-page'])$('#'+id).disabled=value;$$('#connection-form button,#scope-form button').forEach(b=>b.disabled=value);if(scopeDraft)renderDirectoryHistory();renderSiteSaveState();renderDisk();renderCrossSeed();}
+function renderReadyResult(){
+ $('#ready-result').classList.toggle('hidden',!readyResult);
+ if(readyResult)$('#ready-result-message').textContent=readyResult.kind==='diagnostics'?'连接诊断已完成。':'清理结果已更新。';
+}
+async function openReadyResult(){
+ const result=readyResult;if(!result)return;
+ readyResult=null;renderReadyResult();
+ if(result.kind==='diagnostics')await showDiagnostics();else await openHistoryDetail(result.id);
+}
+async function presentJobResult(result,view){
+ readyResult=result;renderReadyResult();
+ if(view.current())await openReadyResult();else toast('操作结果已就绪，可点击上方“查看结果”。');
+}
+async function submitJobRequest(endpoint,body){
+ jobGeneration++;jobSubmissionPending=true;
+ try{return await api(endpoint,body);}finally{jobSubmissionPending=false;}
+}
+function poll(){
+ if(pollInFlight)return pollInFlight;
+ pollInFlight=pollJob().finally(()=>{pollInFlight=null;});
+ return pollInFlight;
+}
+async function pollJob(){
  clearTimeout(pollTimer);
+ if(jobSubmissionPending){pollTimer=setTimeout(poll,250);return;}
+ const generation=jobGeneration,view=jobResultView||backgroundView();
  try{
   const job=await api('job');
+  if(generation!==jobGeneration){pollTimer=setTimeout(poll,0);return;}
   if(pendingExecution){
    if(job?.kind==='execute'&&job.plan_id===pendingExecution){pendingExecution='';clearCleanupSelection();notice('已取得执行状态，正在核实结果。');lastJobId=job.id;}
    else{
     const id=pendingExecution;let report;
     try{report=await api('history/'+encodeURIComponent(id));}catch(error){if(error.status!==404)throw error;}
-    if(report){pendingExecution='';clearCleanupSelection();lastJobId='';setBusy(false);$('#job').classList.add('hidden');notice('执行记录已找到，请查看核实结果。');await reload();await loadHistoryStats();await openHistoryDetail(id);}
+    if(report){clearCleanupSelection();$('#job').classList.add('hidden');notice('执行记录已找到，请查看核实结果。');await reload();await loadHistoryStats();pendingExecution='';lastJobId='';setBusy(false);jobResultView=null;await presentJobResult({kind:'execute',id},view);}
     else{$('#job-message').textContent='正在核实执行请求是否已接收…';notice('尚未取得本次执行回执，正在只读查询。请勿重新发起清理；可查看历史记录。');pollTimer=setTimeout(poll,3500);}
     return;
    }
@@ -264,30 +289,33 @@ async function poll(){
    pollTimer=setTimeout(poll,1800);return;
   }
   if(busy||(lastJobId&&job?.id===lastJobId)){
-   setBusy(false);$('#job').classList.add('hidden');
-   if(job?.kind==='diagnostics'){lastJobId='';notice(job.status==='error'?job.message:'');if(job.status!=='error')await showDiagnostics();
+   $('#job').classList.add('hidden');
+   if(job?.kind==='diagnostics'){notice(job.status==='error'?job.message:'');
    }else if(job?.kind==='update'){
-    lastJobId='';notice(job.status==='error'?job.message:'');await refreshUpdates();
+    notice(job.status==='error'?job.message:'');await refreshUpdates();
    }else if(job?.kind==='verify'){
-    lastJobId='';notice(job.status==='error'?job.message:'');
+    notice(job.status==='error'?job.message:'');
     if(job.status!=='error')toast('结果核实完成，当前筛选保持不变。');
    }else{
-    policy=(await api('bootstrap')).policy;savedSitePolicy=structuredClone(policy);await reload();lastJobId='';
+    policy=(await api('bootstrap')).policy;savedSitePolicy=structuredClone(policy);await reload();
     if(job?.status==='error')notice(job.message);else if(data?.cache?.needs_refresh)notice(data.cache.refresh_reason||'数据仍待同步，请同步下载器变化后继续审核。');else if(job){notice('');toast('操作完成，列表已更新。');}
     await loadHistoryStats();
    }
-   if(job?.plan_id&&['execute','verify'].includes(job.kind)){await openHistoryDetail(job.plan_id);if(job.kind==='execute')refreshStorage(true);}
+   lastJobId='';setBusy(false);jobResultView=null;
+   if(job?.kind==='diagnostics'&&job.status!=='error')await presentJobResult({kind:'diagnostics'},view);
+   if(job?.plan_id&&['execute','verify','reconcile'].includes(job.kind)){await presentJobResult({kind:job.kind,id:job.plan_id},view);if(job.kind==='execute')refreshStorage(true);}
   }
  }catch(e){
+  if(generation!==jobGeneration){pollTimer=setTimeout(poll,0);return;}
   notice('进度读取暂时失败：'+e.message+(busy||lastJobId?'；正在自动重试，请勿重复提交。':''));
   if(busy||lastJobId){setBusy(true);pollTimer=setTimeout(poll,3500);}
  }
 }
 
-async function launch(endpoint){
- if(busy)return;if(siteRulesDirty())throw Error('请先保存或撤销站点规则修改，再同步数据。');
- notice('');setBusy(true);$('#job').classList.remove('hidden');$('#job-message').textContent='正在提交，请稍候…';$('#job-number').textContent='';$('#job-progress').removeAttribute('value');
- try{const job=await api(endpoint,{});lastJobId=job.id;}catch(e){notice(e.message);}
+async function launch(endpoint,session=null,allowDirty=false){
+ if(busy||(session&&!session.current()))return;if(!allowDirty&&siteRulesDirty())throw Error('请先保存或撤销站点规则修改，再同步数据。');
+ jobResultView=backgroundView();notice('');setBusy(true);$('#job').classList.remove('hidden');$('#job-message').textContent='正在提交，请稍候…';$('#job-number').textContent='';$('#job-progress').removeAttribute('value');
+ try{const job=await submitJobRequest(endpoint,{});session?.close();lastJobId=job.id;}catch(e){if(e.status>=400&&e.status<500){setBusy(false);$('#job').classList.add('hidden');jobResultView=null;throw e;}notice(e.message);}
  await poll();
 }
 
@@ -375,7 +403,7 @@ async function previewSelection(deleteFiles=$('#delete-task-files').checked,sele
  const requested={...(selection||{hashes:[...selected],orphan_paths:[...orphans]}),allow_protected:true,allow_unmeasured:deleteFiles,delete_task_files:deleteFiles};
  previewPending=true;previewSession=null;activePlan=null;renderReadyPreview();setBusy(true);notice('');
  previewProgress({started:Date.now()/1000,message:'正在提交所选任务…'});
- try{const job=await api('preview',requested);lastJobId=job.id;await poll();}
+ try{const job=await submitJobRequest('preview',requested);lastJobId=job.id;await poll();}
  catch(e){previewPending=false;setBusy(false);if(!previewSession||previewSession.current())modal('清理预览未完成',`<div class="info-box">${esc(e.message)}</div><p>没有执行删除，已选资源仍保留，可关闭后重试。</p>`);throw e;}
 }
 function showPlan(plan){
@@ -390,10 +418,10 @@ function showPlan(plan){
  on('#execute-button','click',async()=>{
   if(!allowed()){if(session.current()&&activePlan?.id!==plan.id){button.disabled=true;toast('清理清单已失效，请按当前选择重新预览。');}return;}
   const request={plan_id:plan.id,confirmation:input.value,confirm_protected:Boolean($('#confirm-protected')?.checked),confirm_unmeasured:Boolean($('#confirm-unmeasured')?.checked)};
-  submitting=true;button.disabled=true;activePlan=null;setBusy(true);
+  submitting=true;button.disabled=true;activePlan=null;jobResultView=backgroundView();setBusy(true);
   $('#job').classList.remove('hidden');$('#job-message').textContent='正在提交已审核清单…';$('#job-number').textContent='';$('#job-progress').removeAttribute('value');
   try{
-   const job=await api('execute',request);session.close();clearCleanupSelection();renderSelection();lastJobId=job.id;await poll();
+   const job=await submitJobRequest('execute',request);session.close();clearCleanupSelection();renderSelection();lastJobId=job.id;await poll();
   }catch(e){
    session.close();
    if(e.status>=400&&e.status<500){setBusy(false);$('#job').classList.add('hidden');notice('清理请求未获准：'+e.message+'。请重新预览后审核。');}
@@ -405,6 +433,8 @@ function showPlan(plan){
 on('#review-ready-plan','click',()=>{if(activePlan&&!busy&&!previewPending)showPlan(activePlan);else renderReadyPreview();});
 on('#preview-button','click',()=>previewSelection());
 on('#report-button','click',openHistory);
+on('#view-ready-result','click',openReadyResult);
+on('#dismiss-ready-result','click',()=>{readyResult=null;renderReadyResult();});
 async function logout(){const r=await fetch('/auth/logout',{method:'POST',headers:{'X-Local-Token':token}});if(!r.ok)throw Error('退出失败，请刷新后重试');location.replace('/login');}
 on('#logout-button','click',logout);
 async function init(){try{const b=await api('bootstrap');token=b.token;accessMode=b.access?.mode||'local';$('#logout-button').classList.toggle('hidden',b.access?.mode!=='password');$('#runtime-label').textContent=b.access?.mode==='password'?'登录保护已启用':'本机访问';policy=b.policy;savedSitePolicy=structuredClone(policy);scopeInfo=await api('scope');fillSettings(b.connection);await reload();await loadHistoryStats();startConnectionHealth();showPage(location.hash.slice(1)||'overview');await poll();initUpdates(b.updates);appReady=true;}catch(e){notice('初始化失败：'+e.message);}}

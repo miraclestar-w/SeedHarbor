@@ -69,8 +69,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 function transferHarness(){
  const nodes=new Map(),handlers=new Map();
- const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',value:'',disabled:false,open:true});return nodes.get(key);};
- const context=vm.createContext({busy:false,dialogRevision:0,$:node,$$:()=>[{dataset:{transferSection:'stations'}}],on:(selector,event,fn)=>handlers.set(selector+':'+event,fn),modal:()=>{},esc:String});
+ const node=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',value:'',disabled:false,open:true,close(){this.open=false;}});return nodes.get(key);};
+ const context=vm.createContext({structuredClone,busy:false,policy:null,savedSitePolicy:null,scopeDraft:null,scopeDirty:false,dialogRevision:0,$:node,$$:()=>[{dataset:{transferSection:'stations'}}],on:(selector,event,fn)=>handlers.set(selector+':'+event,fn),modal:()=>{},esc:String});
+ context.modal=(title,html)=>{context.dialogRevision++;node('#dialog').open=true;node('#dialog-title').textContent=title;node('#dialog-body').innerHTML=html;};
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../qbclean/static/ui-state.js'),'utf8'),context);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../qbclean/static/settings-tools.js'),'utf8'),context);
  return {context,node,event:(selector,event,arg)=>handlers.get(selector+':'+event)(arg)};
 }
@@ -128,4 +130,43 @@ test('map click pins the full name without navigating; hover reuses the drawing 
  event('dblclick',130);assert.deepEqual(opened,['/data/other']);
  vm.runInContext('treeBusy=true',context);event('click',30);
  assert.equal(node('#treemap-selection-name').textContent,'other');
+});
+
+async function preparedImport(){
+ const h=transferHarness(),{context,node,event}=h;
+ context.api=async()=>({id:'preview',changes:[{section:'stations',before:{sites:[]},after:{sites:['new']}}]});
+ context.setBusy=value=>context.busy=value;
+ await context.openSettingsTransfer();
+ await event('#transfer-file','change',{target:{files:[{size:10,text:async()=>JSON.stringify({format:'seedharbor-settings',version:1,sections:{stations:{}}})}]}});
+ await event('#transfer-preview','click');node('#transfer-confirm').value='确认导入';return h;
+}
+test('closing an import does not skip effective settings and preset refresh or close a newer dialog',async()=>{
+ for(const replace of [false,true]){
+  const {context,node,event}=await preparedImport();const calls=[];let finish;
+  context.api=async endpoint=>{calls.push(endpoint);if(endpoint==='settings/import/apply')return new Promise(r=>finish=r);return {policy:{sites:{new:{}},path_maps:[{from:'/one',to:'/two'}],aliases:{host:'new'}}};};
+  context.clearCleanupSelection=()=>calls.push('clear');context.reload=async()=>calls.push('reload');context.loadCrossPresets=async()=>calls.push('presets');context.toast=()=>{};context.fillSettings=()=>assert.fail('connection form must remain untouched');
+  const pending=event('#transfer-apply','click');assert.equal(context.busy,true);
+  await event('#transfer-apply','click');assert.equal(calls.length,1);
+  node('#dialog').close();if(replace)context.modal('其他详情','编辑中');
+  finish({message:'已导入'});await pending;
+  assert.deepEqual(calls,['settings/import/apply','clear','bootstrap','reload','presets']);assert.equal(context.busy,false);
+  assert.equal(node('#path-maps').value,'/one = /two');assert.equal(context.policy.sites.new!=null,true);
+  assert.equal(node('#dialog').open,replace);if(replace)assert.equal(node('#dialog-body').innerHTML,'编辑中');
+ }
+});
+test('a committed import with failed refresh cannot resubmit its consumed preview',async()=>{
+ const {context,node,event}=await preparedImport();let writes=0;
+ context.api=async endpoint=>{if(endpoint==='settings/import/apply'){writes++;return {message:'ok'}}throw Error('连接中断');};
+ context.clearCleanupSelection=()=>{};
+ await event('#transfer-apply','click');assert.match(node('#transfer-error').textContent,/配置已导入.*刷新失败/);assert.equal(node('#transfer-apply').disabled,true);
+ await event('#transfer-apply','click');assert.equal(writes,1);assert.equal(context.busy,false);
+});
+test('late diagnostic responses cannot reopen or replace a newer dialog',async()=>{
+ for(const failed of [false,true]){
+  const {context,node}=transferHarness();let finish;
+  context.api=()=>new Promise((resolve,reject)=>finish=failed?reject:resolve);
+  const pending=context.showDiagnostics();assert.match(node('#dialog-body').innerHTML,/正在读取/);
+  context.modal('正在编辑','保留输入');finish(failed?Error('offline'):{checks:[],directories:[]});await pending;
+  assert.equal(node('#dialog-body').innerHTML,'保留输入');
+ }
 });
