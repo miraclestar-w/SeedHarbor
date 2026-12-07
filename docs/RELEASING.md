@@ -75,6 +75,10 @@ Windows 文件主机、ARM NAS、其他文件系统／SMB 环境必须各自记�
 
 ## 4. 创建测试版草稿并检查
 
+推荐使用 **Actions → publish-release → Run workflow**：填写完整通过 `checks` 的源码 SHA 和运行 ID。默认保留草稿；勾选 `publish` 后，附件核验成功即发布测试版。该流程直接在 GitHub 下载同一次 CI 的产物，核对版本、架构、验收报告和全部 SHA256，再创建指向准确源码的标签。已有 Release 或不匹配的标签会停止；不会覆盖附件或移动标签。
+
+下面是手动发布的备用方式。
+
 仓库、可见性和发布目标确认后才执行远端操作。以下命令在 PowerShell 与常见终端均可用，将 `OWNER/REPO` 换成实际仓库，并将 `dist/candidate/` 换成通过验收的附件目录。
 
 ```sh

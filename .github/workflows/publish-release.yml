@@ -1,0 +1,91 @@
+name: publish-release
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full source SHA with all checks passed
+        type: string
+        required: true
+      checks_run:
+        description: Successful checks run ID for that exact commit
+        type: string
+        required: true
+      publish:
+        description: Publish after asset verification (otherwise leave a draft)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      CHECKS_RUN: ${{ inputs.checks_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require all checks for the exact source revision
+        run: |
+          python - <<'PY'
+          import json, os, re, subprocess
+          sha, run = os.environ['SOURCE_COMMIT'], os.environ['CHECKS_RUN']
+          assert re.fullmatch(r'[0-9a-f]{40}', sha) and re.fullmatch(r'\d+', run)
+          result = json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GH_REPO"]}/actions/runs/{run}']))
+          assert result['repository']['full_name'] == os.environ['GH_REPO']
+          assert result['head_sha'] == sha and result['conclusion'] == 'success' and result['status'] == 'completed'
+          assert result['path'] == '.github/workflows/checks.yml' and result['event'] in {'push','workflow_dispatch'}
+          jobs = json.loads(subprocess.check_output(['gh','run','view',run,'--json','jobs']))['jobs']
+          assert len(jobs) == 13 and all(j['conclusion'] == 'success' for j in jobs)
+          PY
+      - name: Download and validate the tested artifacts
+        run: |
+          gh run download "$CHECKS_RUN" --dir artifacts
+          VERSION=$(python scripts/assemble_release.py artifacts release "$SOURCE_COMMIT")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Create immutable tag and draft release
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite it.' >&2
+            exit 1
+          fi
+          if TAG_SHA=$(gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" --jq .object.sha 2>/dev/null); then
+            test "$TAG_SHA" = "$SOURCE_COMMIT"
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SOURCE_COMMIT" >/dev/null
+          fi
+          gh release create "v$VERSION" release/* --verify-tag --draft --prerelease \
+            --title "SeedHarbor $VERSION · 测试版" --notes-file release/RELEASE-NOTES.md
+      - name: Verify uploaded asset hashes and source tag
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          data = json.loads(subprocess.check_output(['gh','release','view','v'+os.environ['VERSION'],'--json','assets,isDraft']))
+          assert data['isDraft']
+          expected = {p.name: p for p in Path('release').iterdir()}
+          assert len(data['assets']) == len(expected)
+          for asset in data['assets']:
+              p = expected.pop(asset['name'])
+              assert asset['state'] == 'uploaded' and asset['size'] == p.stat().st_size
+              assert asset['digest'] == 'sha256:'+hashlib.sha256(p.read_bytes()).hexdigest()
+          assert not expected
+          ref = json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GH_REPO"]}/git/ref/tags/v{os.environ["VERSION"]}']))
+          assert ref['object']['sha'] == os.environ['SOURCE_COMMIT']
+          PY
+      - name: Publish verified prerelease
+        if: ${{ inputs.publish }}
+        run: gh release edit "v$VERSION" --draft=false --prerelease
+      - name: Record verified download
+        run: |
+          echo "Verified Release: https://github.com/$GH_REPO/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "Source: $SOURCE_COMMIT · Checks: $CHECKS_RUN" >> "$GITHUB_STEP_SUMMARY"
