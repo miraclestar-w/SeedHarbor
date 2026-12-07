@@ -9,3 +9,13 @@ html[data-theme=light]{--tree-reused:#cee2d8;--tree-seeded:#d2dfef;--tree-unlink
 
 @media(max-width:800px){.treemap-panel{padding:10px}#disk-treemap{height:330px}.treemap-summary strong{font-size:22px}.treemap-summary{gap:7px}.treemap-heading{gap:3px;margin-bottom:8px}.treemap-legend{gap:6px 10px;font-size:10px}.treemap-toolbar nav button{font-size:11px}.treemap-toolbar{gap:8px}.treemap-list th,.treemap-list td{font-size:11px;padding:8px 5px}.tree-item-name{font-size:11px}.tool-status-row{grid-template-columns:60px 1fr;gap:8px}.transfer-options{gap:10px}.settings-transfer-entry{margin:0}}
 @media(max-width:540px){.treemap-list th:first-child{width:70%}.treemap-list th:nth-child(2){width:30%}.treemap-list th:nth-child(3),.treemap-list td:nth-child(3){display:none}.treemap-list .tree-mobile-count{display:block}.treemap-list td:nth-child(2),.treemap-list th:nth-child(2){text-align:right}.treemap-summary span{font-size:10px}.treemap-summary strong{font-size:21px}.treemap-controls{align-items:flex-start}.treemap-legend{gap:7px;max-width:250px}.tree-inspector{display:block;padding:10px 0}.tree-inspector-actions{flex-direction:row;align-items:center;padding-top:8px;gap:12px}#treemap-selection-name{font-size:12px}#treemap-selection-path{font-size:10px}.treemap-help{font-size:10px}.treemap-panel .table-tools{flex-wrap:wrap;gap:6px}.treemap-panel .table-tools input{min-width:0;width:100%}}
+
+.update-heading{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.update-heading strong{font-size:16px}.update-heading p{margin:4px 0 0}
+.update-options{display:grid;gap:10px;margin:18px 0}
+.update-notes{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 var(--font-sans);max-height:260px;overflow:auto;color:var(--text-secondary)}
+.update-dialog{max-width:560px}.update-dialog progress{width:100%;height:4px}
+.update-available{color:var(--color-success)!important}
+#update-version{font-size:12px;padding:4px 0;display:block}
+.settings-transfer-entry{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+@media(max-width:640px){.update-heading strong{font-size:15px}.update-options{gap:8px}.update-dialog .actions{gap:8px}.update-notes{max-height:180px}}

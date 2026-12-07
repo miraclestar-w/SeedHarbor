@@ -22,11 +22,7 @@ macOS 提示局域网访问权限时，允许实际运行的 Python／终端访�
 
 ### 使用预构建镜像
 
-镜像地址为 `ghcr.io/miraclestar-w/seedharbor:0.1.0rc1`，同一标签支持 Linux amd64 和 arm64。仓库与镜像当前私有；使用有读取权限的 GitHub 账号和具备 `read:packages` 权限的 classic PAT 登录 `ghcr.io`。令牌只在 Docker 登录密码提示中输入，不写进 Compose 或项目配置：
-
-```sh
-docker login ghcr.io -u YOUR_GITHUB_USERNAME
-```
+镜像地址为 `ghcr.io/miraclestar-w/seedharbor:0.1.0rc2`，同一标签支持 Linux amd64 和 arm64。公开镜像无需 GitHub 登录。
 
 将仓库中的 `compose.image.yaml` 和 `.env.example` 放在同一目录，然后执行：
 
@@ -37,7 +33,11 @@ docker compose -f compose.image.yaml pull
 docker compose -f compose.image.yaml up -d
 ```
 
-该方式只拉取镜像，不构建源码；安全设置与下面的源码构建方式相同。若没有私有镜像权限，可在具有源码访问权限的设备上自行构建。后续镜像公开后，公开拉取不需要 GitHub 登录。
+该方式只拉取镜像，不构建源码；安全设置与下面的源码构建方式相同。使用私有 Fork 镜像时，再用具备读取权限的账号登录 GHCR；令牌只在 Docker 登录密码提示中输入，不写入 Compose。
+
+### 更新容器
+
+软件更新页可检查新版本；容器不会自行替换运行中的程序。将 `compose.image.yaml` 的镜像标签改为目标版本，执行 `docker compose -f compose.image.yaml pull`，再执行 `docker compose -f compose.image.yaml up -d`。保留原数据卷，避免在清理或扫描期间重建。
 
 ### 从源码构建
 

@@ -59,14 +59,16 @@ SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工
 
 ## 安装
 
-当前为 **0.1.0rc1 测试版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。仓库和镜像当前私有，下载需要相应访问权限。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
+当前为 **0.1.0rc2 测试版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
 
 | 使用方式 | 平台 | 启动方式 |
 | --- | --- | --- |
-| 桌面版 | macOS Apple 芯片 / Intel | 解压对应包，打开 `SeedHarbor.app` |
+| 桌面版 | macOS Apple 芯片 / Intel | 打开对应 DMG，将 `SeedHarbor.app` 拖入“应用程序” |
 | 桌面版 | Windows x64 | 完整解压，打开 `SeedHarbor.exe`；需要 WebView2 Runtime |
 | Docker | Linux amd64 / arm64、NAS、服务器 | 按下方步骤构建，使用浏览器访问 |
 | 源码 | macOS / Windows / Linux，Python 3.11+ | 运行 `./start.sh` 或 `start.cmd` |
+
+桌面版支持启动时检查更新，确认后下载、校验并自动重启；也可关闭检查。Docker 使用镜像更新并保留数据卷。
 
 桌面包内置 Python。**文件所在设备仍需提供 SSH、Python 3.11+ 和相应目录访问权限**；支持 Linux、macOS、Windows 文件主机，以及下载器路径到实际路径的映射。
 

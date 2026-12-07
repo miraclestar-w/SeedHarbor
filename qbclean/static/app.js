@@ -6,6 +6,7 @@ const number = n => Number(n || 0).toLocaleString('zh-CN');
 const bytes = n => {n=Number(n||0);const units=['B','KiB','GiB','TiB','PiB'];if(n<1024)return `${number(n)} B`;if(n<1048576)return `${(n/1024).toFixed(1)} KiB`;if(n<1073741824)return `${(n/1048576).toFixed(1)} MiB`;if(n<1099511627776)return `${(n/1073741824).toFixed(2)} GiB`;return `${(n/1099511627776).toFixed(2)} TiB`;};
 const names={overview:'总览',sites:'全部站点',crossseed:'多站做种',disk:'磁盘空间',settings:'目录与连接'};
 const groupNames={idle:'长期无传输',cumulative:'累计表现低',large:'大体积低回报',anomaly:'异常',exit:'整站清退'};
+let appReady=false;
 let token='', data=null, policy=null, page='overview', diskPage=1;
 let policySaving=false,savedSitePolicy=null,previewPending=false,dialogRevision=0,accessMode='local';
 let selected=new Set(),orphans=new Set(),activePlan=null,busy=false,toastTimer,pollTimer,lastJobId='';
@@ -221,6 +222,8 @@ async function poll(){
   if(busy||(lastJobId&&job?.id===lastJobId)){
    setBusy(false);$('#job').classList.add('hidden');
    if(job?.kind==='diagnostics'){lastJobId='';notice(job.status==='error'?job.message:'');if(job.status!=='error')await showDiagnostics();
+   }else if(job?.kind==='update'){
+    lastJobId='';notice(job.status==='error'?job.message:'');await refreshUpdates();
    }else if(job?.kind==='verify'){
     lastJobId='';notice(job.status==='error'?job.message:'');
     if(job.status!=='error')toast('结果核实完成，当前筛选保持不变。');
@@ -343,6 +346,6 @@ on('#preview-button','click',()=>previewSelection());
 on('#report-button','click',openHistory);
 async function logout(){const r=await fetch('/auth/logout',{method:'POST',headers:{'X-Local-Token':token}});if(!r.ok)throw Error('退出失败，请刷新后重试');location.replace('/login');}
 on('#logout-button','click',logout);
-async function init(){try{const b=await api('bootstrap');token=b.token;accessMode=b.access?.mode||'local';$('#logout-button').classList.toggle('hidden',b.access?.mode!=='password');$('#runtime-label').textContent=b.access?.mode==='password'?'登录保护已启用':'本机访问';policy=b.policy;savedSitePolicy=structuredClone(policy);scopeInfo=await api('scope');fillSettings(b.connection);await reload();await loadHistoryStats();startConnectionHealth();showPage(location.hash.slice(1)||'overview');await poll();}catch(e){notice('初始化失败：'+e.message);}}
+async function init(){try{const b=await api('bootstrap');token=b.token;accessMode=b.access?.mode||'local';$('#logout-button').classList.toggle('hidden',b.access?.mode!=='password');$('#runtime-label').textContent=b.access?.mode==='password'?'登录保护已启用':'本机访问';policy=b.policy;savedSitePolicy=structuredClone(policy);scopeInfo=await api('scope');fillSettings(b.connection);await reload();await loadHistoryStats();startConnectionHealth();showPage(location.hash.slice(1)||'overview');await poll();initUpdates(b.updates);appReady=true;}catch(e){notice('初始化失败：'+e.message);}}
 bindCrossSeed();bindWorkspace();bindRowSelection();bindScopeEditor();bindAppearance();bindDiskMap();bindSettingsTools();
 init();

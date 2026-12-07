@@ -38,11 +38,11 @@ jobs:
         run: uv run --no-sync python -m pytest -q
       - if: runner.os == 'Windows'
         name: Host compatibility and native Windows file-handle safety
-        run: uv run --no-sync python -m pytest -q tests/test_access.py tests/test_paths.py tests/test_windows_remote.py tests/test_qbit.py tests/test_transmission.py tests/test_cache.py tests/test_engine.py tests/test_server.py tests/test_sites.py tests/test_site_profiles.py tests/test_qb_labels.py tests/test_connection_status.py tests/test_results.py tests/test_results_integration.py tests/test_treemap.py tests/test_settings_transfer.py tests/test_diagnostics.py tests/test_distribution.py tests/test_desktop.py
+        run: uv run --no-sync python -m pytest -q tests/test_access.py tests/test_paths.py tests/test_windows_remote.py tests/test_qbit.py tests/test_transmission.py tests/test_cache.py tests/test_engine.py tests/test_server.py tests/test_sites.py tests/test_site_profiles.py tests/test_qb_labels.py tests/test_connection_status.py tests/test_results.py tests/test_results_integration.py tests/test_treemap.py tests/test_settings_transfer.py tests/test_diagnostics.py tests/test_distribution.py tests/test_desktop.py tests/test_updates.py
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/test_crossseed_ui.cjs tests/test_releases_ui.cjs tests/test_workspace_ui.cjs tests/test_tools_ui.cjs
+      - run: node --test tests/test_crossseed_ui.cjs tests/test_releases_ui.cjs tests/test_workspace_ui.cjs tests/test_tools_ui.cjs tests/test_updates_ui.cjs
       - name: Build and inspect distribution packages
         shell: bash
         run: |
@@ -101,7 +101,7 @@ jobs:
         run: |
           uv export --locked --no-dev --no-emit-project --extra desktop --extra desktop-build --format requirements-txt --output-file "${{ runner.temp }}/seedharbor-desktop-requirements.txt" > /dev/null
           uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip -r "${{ runner.temp }}/seedharbor-desktop-requirements.txt"
-      - run: uv run --no-sync python -m pytest -q tests/test_desktop.py tests/test_access.py
+      - run: uv run --no-sync python -m pytest -q tests/test_desktop.py tests/test_access.py tests/test_updates.py
       - name: Build and test packaged backend and native window
         run: uv run --no-sync python scripts/build_desktop.py --native-smoke --output dist/desktop
       - uses: actions/upload-artifact@v4

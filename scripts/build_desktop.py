@@ -24,7 +24,8 @@ def inspect_bundle(app):
     root = app / ('Contents/Resources' if sys.platform == 'darwin' else '_internal')
     required = ['qbclean/remote.py', 'qbclean/remote_windows.py', 'qbclean/paths.py',
                 'qbclean/static/index.html', 'licenses/LICENSE',
-                'licenses/THIRD-PARTY-NOTICES.md', 'third-party-licenses/Python-LICENSE.txt']
+                'licenses/THIRD-PARTY-NOTICES.md', 'third-party-licenses/Python-LICENSE.txt',
+                'seedharbor-build.json', 'qbclean/static/updates.js']
     for name in required:
         if not (root / name).is_file():
             raise RuntimeError('Missing desktop file: ' + name)
@@ -71,6 +72,39 @@ def collect_licenses(destination):
     shutil.copy2(python_license, destination / 'Python-LICENSE.txt')
 
 
+def bundle_inventory(root):
+    result = {}
+    for path in root.rglob('*'):
+        name = path.relative_to(root).as_posix()
+        if path.is_symlink():
+            result[name] = ('link', os.readlink(path))
+        elif path.is_file():
+            result[name] = ('file', hashlib.sha256(path.read_bytes()).hexdigest())
+    return result
+
+
+def build_dmg(app, destination, temporary):
+    """Build and mount a read-only image; verify it contains the tested app unchanged."""
+    folder = temporary / 'dmg-content'
+    folder.mkdir()
+    subprocess.run(['ditto', str(app), str(folder / app.name)], check=True)
+    (folder / 'Applications').symlink_to('/Applications')
+    subprocess.run(['hdiutil', 'create', '-volname', 'SeedHarbor', '-srcfolder', str(folder),
+                    '-format', 'UDZO', str(destination)], check=True)
+    subprocess.run(['hdiutil', 'verify', str(destination)], check=True)
+    mount = temporary / 'dmg-mounted'
+    mount.mkdir()
+    subprocess.run(['hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', str(mount), str(destination)], check=True)
+    try:
+        if bundle_inventory(mount / app.name) != bundle_inventory(app):
+            raise RuntimeError('DMG contents differ from the verified desktop application')
+        if os.readlink(mount / 'Applications') != '/Applications':
+            raise RuntimeError('DMG installation shortcut is invalid')
+    finally:
+        subprocess.run(['hdiutil', 'detach', str(mount)], check=True)
+    return {'status': 'passed', 'dmg_integrity': 'passed', 'mounted_contents': 'identical_to_tested_app'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / 'dist/desktop')
@@ -92,6 +126,9 @@ def main():
     from PIL import Image
     icon_dir = ROOT / 'build/desktop-icons'
     icon_dir.mkdir(parents=True, exist_ok=True)
+    (icon_dir / 'seedharbor-build.json').write_text(json.dumps({
+        'app_id': 'app.seedharbor.desktop', 'version': version,
+        'platform': 'macos' if sys.platform == 'darwin' else 'windows', 'arch': arch}), encoding='utf-8')
     with Image.open(ROOT / 'qbclean/static/brand/logo-128.png') as icon:
         icon.convert('RGBA').resize((256, 256), Image.Resampling.LANCZOS).save(icon_dir / 'app.ico')
         if sys.platform == 'darwin':
@@ -114,11 +151,11 @@ def main():
         results = [inspect_bundle(app)]
         env = {k: v for k, v in os.environ.items() if not k.startswith(('QBCLEAN_', 'SEEDHARBOR_', 'PYTHON', 'UV_')) and k != 'VIRTUAL_ENV'}
         env['PYTHONUTF8'] = '1'
-        for mode in ['backend-test'] + (['smoke-test'] if args.native_smoke else []):
+        for mode in ['backend-test'] + (['smoke-test', 'update-test'] if args.native_smoke else []):
             report = temp / (mode + '.json')
             print('Checking packaged ' + mode, flush=True)
             try:
-                process = subprocess.run([str(executable), '--' + mode, str(report)], cwd=temp, env=env, timeout=150)
+                process = subprocess.run([str(executable), '--' + mode, str(report)], cwd=temp, env=env, timeout=300 if mode == 'update-test' else 150)
             except subprocess.TimeoutExpired:
                 for path in (report, report.with_suffix('.log')):
                     if path.exists():
@@ -135,13 +172,26 @@ def main():
         target = 'macos' if sys.platform == 'darwin' else 'windows'
         stem = f'SeedHarbor-{version}-{target}-{arch}'
         archive = temp / (stem + '.zip')
+        packages = [archive]
         if sys.platform == 'darwin':
             subprocess.run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(archive)], check=True)
+            dmg = temp / (stem + '.dmg')
+            results.append(build_dmg(app, dmg, temp))
+            packages.append(dmg)
         else:
             with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
                 for path in sorted(app.rglob('*')):
                     if path.is_file():
                         z.write(path, path.relative_to(dest).as_posix())
+        # Exercise the actual updater extractor against the distributable ZIP.
+        from qbclean.desktop_update import extract_archive, validate_bundle, health_check
+        extracted = extract_archive(archive, temp / 'extracted-update')
+        extracted_binary = validate_bundle(extracted, version)
+        if bundle_inventory(extracted) != bundle_inventory(app):
+            raise RuntimeError('Update ZIP contents differ from the tested application')
+        health_check(extracted_binary, temp / 'extracted-update-health.json', version)
+        results.append({'status': 'passed', 'update_zip_extraction': 'passed',
+                        'extracted_backend': 'passed', 'extracted_contents': 'identical_to_tested_app'})
         if not args.allow_dirty and release_revision() != revision:
             raise RuntimeError('Source revision changed during desktop verification; no package was saved')
         report = {'version': version, 'platform': target, 'arch': arch,
@@ -149,9 +199,10 @@ def main():
             'development_dry_run': args.allow_dirty,
             'signed': False, 'published': False, 'checks': results}
         output.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(archive, output / archive.name)
+        for package in packages:
+            shutil.copy2(package, output / package.name)
         (output / (stem + '-report.json')).write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
-        (output / (stem + '-SHA256SUMS')).write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name + '\n', encoding='utf-8')
+        (output / (stem + '-SHA256SUMS')).write_text(''.join(hashlib.sha256(package.read_bytes()).hexdigest() + '  ' + package.name + '\n' for package in packages), encoding='utf-8')
         print(json.dumps(report, indent=2))
 
 

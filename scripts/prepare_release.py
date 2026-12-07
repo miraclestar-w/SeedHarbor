@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_TESTS = [
     'access', 'paths', 'windows_remote', 'qbit', 'transmission', 'cache', 'engine', 'server',
     'sites', 'site_profiles', 'qb_labels', 'connection_status', 'results', 'results_integration',
-    'treemap', 'settings_transfer', 'diagnostics', 'distribution', 'desktop',
+    'treemap', 'settings_transfer', 'diagnostics', 'distribution', 'desktop', 'updates',
 ]
 
 

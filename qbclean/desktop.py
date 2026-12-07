@@ -70,6 +70,7 @@ class DesktopServer:
         self.error_detail = None
         self.ready = threading.Event()
         self.stopping = threading.Event()
+        self.pending_update = None
         self.thread = threading.Thread(target=self._run, name='seedharbor-server', daemon=True)
 
     def _run(self):
@@ -141,7 +142,7 @@ def show_error(message):
         print(message, file=sys.stderr)
 
 
-def run_window(backend, directory, *, smoke_report=None):
+def run_window(backend, directory, *, smoke_report=None, update_trial=None):
     def progress(stage):
         if smoke_report:
             Path(smoke_report).write_text(json.dumps({'status': 'running', 'stage': stage}), encoding='utf-8')
@@ -174,9 +175,44 @@ def run_window(backend, directory, *, smoke_report=None):
             backend.start()
             if backend.stopping.is_set():
                 return
+            from . import desktop_update
+            updates = backend.module.state.updates
+            updates.desktop = True
+            updates.testing = bool(smoke_report or update_trial)
+            def install_ready(nonce):
+                backend.pending_update = nonce
+                def close_when_finished():
+                    while not backend.stopping.wait(.1):
+                        with backend.module.state.lock:
+                            job = backend.module.state.job
+                            if job and job.get('status') == 'running':
+                                continue
+                            backend.module.state.shutting_down = True
+                            break
+                    window.destroy()
+                threading.Thread(target=close_when_finished, daemon=True).start()
+            if getattr(sys, 'frozen', False) and not smoke_report:
+                desktop_update.validate_bundle(desktop_update.running_bundle(), updates.version)
+                updates.install_callback = install_ready
             progress('opening local page')
             window.events.loaded.clear()
             window.load_url(backend.url)
+            if update_trial:
+                trial_plan = desktop_update.pending(directory, update_trial)
+                if not window.events.loaded.wait(40):
+                    raise RuntimeError('新版本界面加载超时。')
+                deadline = time.monotonic() + 40
+                while time.monotonic() < deadline:
+                    ready = window.run_js("JSON.stringify(typeof appReady!=='undefined' && appReady===true)")
+                    if ready == 'true':
+                        break
+                    time.sleep(.1)
+                else:
+                    raise RuntimeError('新版本初始化未完成。')
+                desktop_update.trial_ready(directory, update_trial, backend)
+                updates.testing = False
+                if trial_plan.get('test_exit_on_commit'):
+                    window.destroy()
             if smoke_report:
                 from .desktop_check import check_window
                 check_window(window, backend, smoke_report)
@@ -200,10 +236,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='SeedHarbor desktop')
     parser.add_argument('--smoke-test', type=Path, metavar='REPORT', help='Isolated native-window check; never loads user settings')
     parser.add_argument('--backend-test', type=Path, metavar='REPORT', help='Isolated packaged-backend check without a window')
+    parser.add_argument('--update-test', type=Path, metavar='REPORT', help='Isolated packaged update and relaunch check')
+    parser.add_argument('--finish-update', help=argparse.SUPPRESS)
+    parser.add_argument('--update-trial', help=argparse.SUPPRESS)
+    parser.add_argument('--update-data', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if args.smoke_test and args.backend_test:
+    if sum(bool(v) for v in (args.smoke_test, args.backend_test, args.update_test)) > 1:
         parser.error('Choose a single test mode')
-    report = args.smoke_test or args.backend_test
+    report = args.smoke_test or args.backend_test or args.update_test
     report = report.resolve() if report else None
     if report:
         report.write_text(json.dumps({'status': 'running'}), encoding='utf-8')
@@ -225,10 +265,26 @@ def main(argv=None):
                                       ignore_cleanup_errors=True) if report else None
     backend = None
     try:
+        if args.update_test:
+            from .desktop_update import check_packaged_update
+            report.write_text(json.dumps(check_packaged_update(Path(temp.name)), indent=2), encoding='utf-8')
+            return 0
         if sys.platform not in ('darwin', 'win32') and not args.backend_test:
             raise RuntimeError('此桌面版支持 macOS 和 Windows。Linux 请使用 Docker 或源码启动。')
-        directory = Path(temp.name) if temp else data_directory(installed=True)
+        directory = Path(temp.name) if temp else (args.update_data.resolve() if args.update_data else data_directory(installed=True))
+        if not report and getattr(sys, 'frozen', False):
+            from . import desktop_update
+            if args.finish_update:
+                return desktop_update.run_installer(directory, args.finish_update)
+            if args.update_trial:
+                plan = desktop_update.pending(directory, args.update_trial)
+                if desktop_update.binary(desktop_update.payload_path(directory, plan)).resolve() != Path(sys.executable).resolve():
+                    raise RuntimeError('更新启动路径不匹配。')
+            elif desktop_update.redirect_installed(directory):
+                return 0
         configure_environment(directory)
+        if args.update_trial:
+            os.environ['QBCLEAN_UPDATE_TRIAL'] = args.update_trial
         with DataLock(directory):
             backend = DesktopServer(directory)
             try:
@@ -238,9 +294,12 @@ def main(argv=None):
                     result = check_backend(backend)
                     report.write_text(json.dumps(result, indent=2), encoding='utf-8')
                 else:
-                    run_window(backend, directory, smoke_report=report)
+                    run_window(backend, directory, smoke_report=report, update_trial=args.update_trial)
             finally:
                 backend.stop()
+        if backend.pending_update:
+            from .desktop_update import spawn
+            spawn([sys.executable, '--finish-update', backend.pending_update, '--update-data', directory])
         if report and (not report.exists() or json.loads(report.read_text(encoding='utf-8')).get('status') != 'passed'):
             return 1
         return 0

@@ -1,6 +1,6 @@
 # 测试与发布
 
-首次发布使用 **0.1.0rc1 测试版**，Git 标签为 `v0.1.0rc1`。先通过下列验收，再创建 GitHub **Pre-release**。测试版不是所有平台、所有 NAS 都已通过实机验证的承诺。
+当前发布候选为 **0.1.0rc2 测试版**，Git 标签为 `v0.1.0rc2`。先通过下列验收，再创建 GitHub **Pre-release**。测试版不是所有平台、所有 NAS 都已通过实机验证的承诺。
 
 ## 1. 一条命令准备候选包
 
@@ -10,12 +10,12 @@
 uv run --python 3.12 --no-project python scripts/prepare_release.py
 ```
 
-Windows PowerShell 使用同一条命令。脚本为测试创建临时虚拟环境，不使用正在运行应用的环境、连接或 NAS 数据；下载依赖需要联网。失败会停止，成功后生成 `dist/0.1.0rc1/`：
+Windows PowerShell 使用同一条命令。脚本为测试创建临时虚拟环境，不使用正在运行应用的环境、连接或 NAS 数据；下载依赖需要联网。失败会停止，成功后生成 `dist/0.1.0rc2/`：
 
 | 文件 | 用途 |
 | --- | --- |
-| `seedharbor-0.1.0rc1.tar.gz` | 源码／Docker 构建；包含启动脚本、配置、文档和测试 |
-| `seedharbor-0.1.0rc1-py3-none-any.whl` | 已有 Python 环境时安装 |
+| `seedharbor-0.1.0rc2.tar.gz` | 源码／Docker 构建；包含启动脚本、配置、文档和测试 |
+| `seedharbor-0.1.0rc2-py3-none-any.whl` | 已有 Python 环境时安装 |
 | `requirements.lock` | 安装 wheel 前使用的带哈希依赖锁 |
 | `SHA256SUMS` | 核对每个附件是否完整 |
 | `RELEASE-NOTES.md` | 可直接用作 GitHub Release 正文 |
@@ -34,7 +34,7 @@ uv sync --locked --python 3.12 --extra test --extra desktop --extra desktop-buil
 uv run --no-sync python scripts/build_desktop.py --native-smoke --output dist/desktop
 ```
 
-Mac 输出含 `.app` 的 ZIP，Windows 输出含 `.exe` 和依赖目录的 ZIP；各包附独立 SHA256 与验收报告。三个桌面架构分别构建，不用 Intel 的测试结果替代 Apple 芯片或 Windows。
+Mac 输出 DMG 和含 `.app` 的 ZIP，Windows 输出含 `.exe` 和依赖目录的 ZIP；各包附独立 SHA256 与验收报告。三个桌面架构分别构建，不用 Intel 的测试结果替代 Apple 芯片或 Windows。
 
 ## 2. GitHub Actions 验证其他平台
 
@@ -53,11 +53,11 @@ Mac 输出含 `.app` 的 ZIP，Windows 输出含 `.exe` 和依赖目录的 ZIP�
 
 发布流程会验证两者一致，分别在原生 amd64 / arm64 runner 构建该提交，测试实际待上传镜像的认证、空数据、普通用户和重启，再推送 GHCR 并组合版本标签。镜像带源码提交、版本与仓库归属；不覆盖已有的组合版本标签，也不把测试版标为 `latest`。
 
-工作流只使用短期 `GITHUB_TOKEN`，写包权限限定在发布作业；不会读取本机凭据或 NAS 配置。当前发布流程要求镜像保持私有，上传后实际拉取两个架构，核对版本、源码提交和仓库来源，并通过 GitHub API 检查可见性。GHCR API 的仓库字段可能缺失，首次发布还需在包设置页确认 Repository source。改变仓库或镜像可见性需要单独决定，不由工作流自动执行。
+工作流只使用短期 `GITHUB_TOKEN`，写包权限限定在发布作业；不会读取本机凭据或 NAS 配置。发布流程核对所选的 `expected_visibility`（private / public），上传后实际拉取两个架构，核对版本、源码提交和仓库来源，并通过 GitHub API 检查可见性。GHCR API 的仓库字段可能缺失，首次发布还需在包设置页确认 Repository source。改变仓库或镜像可见性需要单独决定，不由工作流自动执行。
 
 若上传已经成功但后续核验失败，选择 `verify_existing` 可只读检查现有版本；不会重建、覆盖或再次推送。核验识别 BuildKit 的证明附件，不将 `unknown/unknown` 证明条目当作额外 CPU 架构。
 
-Release 与 Packages 分开管理：前者放桌面包、源码包和校验文件；后者放容器镜像。Release 标签须指向附件报告的实际提交，不能直接使用新增发布配置后默认分支的最新提交。首次发布包来源为 `5e507662e0dc40ef4c4d03ad51b73f707ddd0085`。
+Release 与 Packages 分开管理：前者放桌面包、源码包和校验文件；后者放容器镜像。Release 标签须指向附件报告的实际提交，不能直接使用新增发布配置后默认分支的最新提交。rc1 的包来源为 `5e507662e0dc40ef4c4d03ad51b73f707ddd0085`；后续版本以其完整通过 CI 的提交为准。
 
 ## 3. 新设备上做一次实际使用验收
 
@@ -82,20 +82,20 @@ Windows 文件主机、ARM NAS、其他文件系统／SMB 环境必须各自记�
 git status --short
 git rev-parse HEAD
 
-git tag -a v0.1.0rc1 -m "SeedHarbor 0.1.0rc1"
-git push origin v0.1.0rc1
+git tag -a v0.1.0rc2 -m "SeedHarbor 0.1.0rc2"
+git push origin v0.1.0rc2
 
-gh release create v0.1.0rc1 dist/candidate/seedharbor-0.1.0rc1.tar.gz dist/candidate/seedharbor-0.1.0rc1-py3-none-any.whl dist/candidate/requirements.lock dist/candidate/SHA256SUMS dist/candidate/release-report.json dist/candidate/RELEASE-NOTES.md --repo OWNER/REPO --verify-tag --draft --prerelease --title "SeedHarbor 0.1.0rc1 · 测试版" --notes-file dist/candidate/RELEASE-NOTES.md
+gh release create v0.1.0rc2 dist/candidate/seedharbor-0.1.0rc2.tar.gz dist/candidate/seedharbor-0.1.0rc2-py3-none-any.whl dist/candidate/requirements.lock dist/candidate/SHA256SUMS dist/candidate/release-report.json dist/candidate/RELEASE-NOTES.md --repo OWNER/REPO --verify-tag --draft --prerelease --title "SeedHarbor 0.1.0rc2 · 测试版" --notes-file dist/candidate/RELEASE-NOTES.md
 ```
 
 以上创建的是草稿。检查标题、附件、校验值和测试边界后，再在 GitHub 点击发布。给第一批测试者发送 Release 页面与 [上手指南](QUICKSTART.md)，有阻断问题时修复并发布 `rc2`，保留原版本记录，不替换已经公开的同名附件。
 
-在草稿中追加同一提交的三个桌面 ZIP 及各自 SHA256／报告。发布者签名、公证或 Windows 签名应在最终验收及校验值生成之前完成；签名会改变文件，不能沿用签名前的 SHA256。未完成实机验证或签名的平台在说明中明确标注，不用“全平台已测”描述。
+在草稿中追加同一提交的三个桌面 ZIP、两个 Mac DMG 及各自 SHA256／报告。发布者签名、公证或 Windows 签名应在最终验收及校验值生成之前完成；签名会改变文件，不能沿用签名前的 SHA256。未完成实机验证或签名的平台在说明中明确标注，不用“全平台已测”描述。
 
 Docker 镜像通过前述 `publish-container` 工作流发布，填写同一已验收源码提交和对应检查运行 ID。Release 正文应同时提供桌面下载入口和镜像部署说明，避免把 Actions 的临时构建附件当作正式下载入口。
 
 ## 5. 后续版本
 
-使用 `uv version --no-sync 0.1.0rc2` 更新版本和锁文件，更新发布说明与变更记录，提交后重新执行步骤 1–4。准备正式版时，完成目标平台实测并确认没有阻断清理／引用核对／结果核实的问题，再改为 `0.1.0` 并发布正式 Release。
+例如使用 `uv version --no-sync 0.1.0rc3` 更新版本和锁文件，更新发布说明与变更记录，提交后重新执行步骤 1–4。准备正式版时，完成目标平台实测并确认没有阻断清理／引用核对／结果核实的问题，再改为 `0.1.0` 并发布正式 Release。
 
 源码包和 wheel 不捆绑 Python，也不是 macOS `.app` 或 Windows `.exe`。本项目尚未上传 PyPI；Docker 可使用 GHCR 预构建镜像或从源码构建。

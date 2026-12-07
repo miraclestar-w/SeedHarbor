@@ -59,14 +59,16 @@ Task and disk data are cached locally and synchronized on demand. SeedHarbor doe
 
 ## Installation
 
-SeedHarbor is currently at **0.1.0rc1, a prerelease**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). The repository and images are currently private and require access permission. See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
+SeedHarbor is currently at **0.1.0rc2, a prerelease**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
 
 | Option | Platform | Start |
 | --- | --- | --- |
-| Desktop | macOS Apple silicon / Intel | Extract the matching package and open `SeedHarbor.app` |
+| Desktop | macOS Apple silicon / Intel | Open the matching DMG and drag `SeedHarbor.app` to Applications |
 | Desktop | Windows x64 | Extract the entire package and open `SeedHarbor.exe`; requires WebView2 Runtime |
 | Docker | Linux amd64 / arm64, NAS, servers | Build using the steps below and open in a browser |
 | Source | macOS / Windows / Linux, Python 3.11+ | Run `./start.sh` or `start.cmd` |
+
+Desktop builds can check for updates at startup, then download, verify, and restart after confirmation. Automatic checks can be disabled. Update Docker by pulling the image and recreating the container while retaining its data volume.
 
 Desktop packages include Python. **The device storing your files still needs SSH, Python 3.11+, and appropriate directory permissions.** Linux, macOS, and Windows file hosts are supported, with path mappings when downloader paths differ from actual host paths.
 

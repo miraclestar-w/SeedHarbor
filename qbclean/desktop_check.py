@@ -9,6 +9,7 @@ import urllib.request
 
 
 def check_backend(backend):
+    from .updates import current_version
     from urllib.parse import urlsplit
     parsed = urlsplit(backend.url)
     if parsed.scheme != 'http' or parsed.hostname != '127.0.0.1':
@@ -65,6 +66,7 @@ def check_backend(backend):
     finally:
         state.job = None
     return {'status': 'passed', 'platform': sys.platform, 'python': sys.version.split()[0],
+            'app_version': current_version(),
             'frozen': bool(getattr(sys, 'frozen', False)), 'empty_install': True,
             'static_resources': len(assets.paths), 'request_protection': 'passed',
             'busy_close_protection': 'passed'}

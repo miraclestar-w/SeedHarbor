@@ -1,0 +1,215 @@
+"""Explicit GitHub release checks. No tracker, path or connection data leaves the host."""
+from importlib import metadata
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import sys
+import threading
+import time
+import tomllib
+from urllib.parse import urlsplit
+
+import httpx
+
+REPOSITORY = 'miraclestar-w/SeedHarbor'
+RELEASES_URL = f'https://github.com/{REPOSITORY}/releases'
+API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases'
+MAX_ARCHIVE = 512 * 1024 * 1024
+VERSION_PATTERN = r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:rc(0|[1-9]\d*))?'
+
+
+def version_key(value):
+    match = re.fullmatch(VERSION_PATTERN, value)
+    if not match:
+        raise ValueError('不支持的版本格式')
+    major, minor, patch, rc = match.groups()
+    return (int(major), int(minor), int(patch), 1 if rc is None else 0, int(rc or 0))
+
+
+def current_version():
+    source = Path(__file__).resolve().parent.parent / 'pyproject.toml'
+    if not getattr(sys, 'frozen', False) and source.is_file():
+        return tomllib.loads(source.read_text(encoding='utf-8'))['project']['version']
+    return metadata.version('seedharbor')
+
+
+def platform_key():
+    system = {'darwin': 'macos', 'win32': 'windows'}.get(sys.platform, 'linux')
+    arch = {'x86_64': 'x64', 'amd64': 'x64', 'arm64': 'arm64', 'aarch64': 'arm64'}.get(platform.machine().lower(), '')
+    return system, arch
+
+
+def atomic_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
+    with temp.open('w', encoding='utf-8') as stream:
+        os.chmod(temp, 0o600)
+        json.dump(value, stream, ensure_ascii=False)
+        stream.flush()
+        os.fsync(stream.fileno())
+    temp.replace(path)
+
+
+def read_json(path, default=None):
+    try:
+        return json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return default
+
+
+def select_release(rows, current, prereleases, system=None, arch=None):
+    system, arch = (system, arch) if system else platform_key()
+    candidates = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get('draft') or row.get('prerelease') and not prereleases:
+            continue
+        version = str(row.get('tag_name', '')).removeprefix('v')
+        if row.get('tag_name') != 'v' + version:
+            continue
+        try:
+            key = version_key(version)
+        except ValueError:
+            continue
+        if key <= version_key(current) or 'rc' in version and not prereleases:
+            continue
+        name = f'SeedHarbor-{version}-{system}-{arch}.zip'
+        assets = [a for a in row.get('assets', []) if a.get('name') == name and a.get('state') == 'uploaded']
+        asset = assets[0] if len(assets) == 1 else {}
+        digest = asset.get('digest') or ''
+        url = asset.get('browser_download_url')
+        expected_url = f'{RELEASES_URL}/download/v{version}/{name}'
+        size = asset.get('size', 0)
+        verified = (re.fullmatch(r'sha256:[0-9a-f]{64}', digest) is not None and
+                    url == expected_url and type(size) is int and 0 < size <= MAX_ARCHIVE)
+        candidates.append((key, {'version': version, 'name': name, 'url': expected_url,
+            'release_url': f'{RELEASES_URL}/tag/v{version}', 'digest': digest if verified else '',
+            'size': size if verified else 0, 'installable': verified,
+            'notes': str(row.get('body') or '')[:12000], 'prerelease': bool(row.get('prerelease')),
+            'id': row.get('id')}))
+    return max(candidates, key=lambda row: row[0])[1] if candidates else None
+
+
+def fetch_releases():
+    # Fixed HTTPS origin; no credentials, private query strings or arbitrary URL input.
+    with httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False) as client:
+        with client.stream('GET', API_URL, params={'per_page': 100},
+                           headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'SeedHarbor-update'}) as response:
+            if response.status_code in (401, 403, 404):
+                raise RuntimeError('暂时无法读取发布版本：仓库可能为私有、尚未开放访问，或 GitHub 请求受限。可稍后重试或打开发布页面。')
+            response.raise_for_status()
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body) > 4 * 1024 * 1024:
+                    raise RuntimeError('版本信息过大，已停止检查。')
+            rows = json.loads(body)
+            if not isinstance(rows, list):
+                raise RuntimeError('发布信息格式不正确。')
+            return rows
+
+
+def allowed_download_url(url, original):
+    try:
+        parsed = urlsplit(str(url))
+        port = parsed.port
+    except ValueError:
+        return False
+    return (parsed.scheme == 'https' and not parsed.username and not parsed.password and
+            port in (None, 443) and not parsed.fragment and
+            (str(url) == original or parsed.hostname == 'release-assets.githubusercontent.com'))
+
+
+class UpdateManager:
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.version = current_version()
+        self.lock = threading.RLock()
+        self.desktop = False
+        self.install_callback = None
+        self.testing = False
+        self.release = None
+        self.checking = False
+        self.check_started = 0
+        self.status = 'idle'
+        self.message = '可手动检查新版本'
+        self.checked_at = None
+        self.settings = read_json(self.directory / 'update-settings.json', {})
+        if not isinstance(self.settings, dict):
+            self.settings = {}
+
+    def public(self):
+        with self.lock:
+            return {'version': self.version, 'desktop': self.desktop,
+                'can_install': bool(self.install_callback), 'status': self.status,
+                'message': self.message, 'checked_at': self.checked_at,
+                'auto_check': bool(self.settings.get('auto_check', True)) and self.desktop and not self.testing,
+                'prereleases': bool(self.settings.get('prereleases', 'rc' in self.version)),
+                'release_url': RELEASES_URL,
+                'release': dict(self.release) if self.release else None,
+                'last_result': read_json(self.directory / 'updates/result.json')}
+
+    def preferences(self, automatic, prereleases):
+        if type(automatic) is not bool or type(prereleases) is not bool:
+            raise ValueError('请选择有效的更新选项。')
+        with self.lock:
+            if self.checking or self.status in ('downloading', 'installing'):
+                raise ValueError('正在检查或安装更新，请稍后修改选项。')
+            self.settings = {'auto_check': automatic, 'prereleases': prereleases}
+            atomic_json(self.directory / 'update-settings.json', self.settings)
+            self.release = None
+            self.status = 'idle'
+            self.message = '更新偏好已保存'
+        return self.public()
+
+    def check(self):
+        with self.lock:
+            if self.status in ('downloading', 'installing') or self.checking:
+                return self.public()
+            if time.monotonic() - self.check_started < 30:
+                return self.public()
+            self.check_started = time.monotonic()
+            self.checking = True
+            self.status, self.message = 'checking', '正在检查 GitHub 发布版本…'
+        def work():
+            try:
+                release = select_release(fetch_releases(), self.version, self.public()['prereleases'])
+                with self.lock:
+                    self.release = release
+                    self.status = 'available' if release else 'current'
+                    self.message = ('发现新版本 ' + release['version']) if release else '当前更新通道没有更高版本'
+                    self.checked_at = time.time()
+            except Exception as exc:
+                with self.lock:
+                    self.release = None
+                    self.status = 'error'
+                    self.message = str(exc) if isinstance(exc, RuntimeError) else '无法连接 GitHub 检查更新，请检查网络后重试。'
+            finally:
+                with self.lock:
+                    self.checking = False
+        threading.Thread(target=work, name='seedharbor-check-update', daemon=True).start()
+        return self.public()
+
+    def install(self, version, progress):
+        with self.lock:
+            if (self.checking or self.status != 'available' or not self.install_callback or
+                    not self.release or version != self.release['version'] or not self.release['installable']):
+                raise ValueError('请先检查版本，选择有完整校验信息的对应桌面包。')
+            selected = dict(self.release)
+            self.status, self.message = 'downloading', '正在核对发布信息…'
+        try:
+            fresh = select_release(fetch_releases(), self.version, self.public()['prereleases'])
+            if not fresh or any(fresh.get(k) != selected.get(k) for k in ('id', 'version', 'digest', 'size', 'url')):
+                raise ValueError('发布版本在确认后发生变化，请重新检查并确认。')
+            from .desktop_update import prepare
+            nonce = prepare(self.directory, selected, progress)
+            with self.lock:
+                self.status, self.message = 'installing', '更新已校验，正在准备重启…'
+            self.install_callback(nonce)
+        except Exception as exc:
+            with self.lock:
+                self.status = 'error'
+                self.message = str(exc) if isinstance(exc, (RuntimeError, ValueError)) else '更新未完成，原版本仍可使用，请检查磁盘空间或稍后重试。'
+            raise RuntimeError(self.message) from None

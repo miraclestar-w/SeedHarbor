@@ -152,7 +152,8 @@ def test_desktop_bundle_requires_remote_workers_and_rejects_private_data(monkeyp
     root = bundle / ('Contents/Resources' if platform == 'darwin' else '_internal')
     for name in ('qbclean/remote.py', 'qbclean/remote_windows.py', 'qbclean/paths.py',
                  'qbclean/static/index.html', 'licenses/LICENSE', 'licenses/THIRD-PARTY-NOTICES.md',
-                 'third-party-licenses/Python-LICENSE.txt'):
+                 'third-party-licenses/Python-LICENSE.txt', 'seedharbor-build.json',
+                 'qbclean/static/updates.js'):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('fixture')

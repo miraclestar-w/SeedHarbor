@@ -7,6 +7,7 @@ import zipfile
 
 
 RUNTIME = {
+    'qbclean/updates.py', 'qbclean/desktop_update.py', 'qbclean/static/updates.js',
     'qbclean/treemap.py', 'qbclean/diagnostics.py', 'qbclean/settings_transfer.py',
     'qbclean/static/treemap.js', 'qbclean/static/settings-tools.js', 'qbclean/static/tools.css',
     'qbclean/server.py', 'qbclean/runtime.py', 'qbclean/desktop.py', 'qbclean/desktop_check.py', 'qbclean/remote.py', 'qbclean/remote_windows.py',

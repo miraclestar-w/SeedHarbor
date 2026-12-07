@@ -14,6 +14,13 @@ on:
         description: Only verify an already published version; do not rebuild or push
         type: boolean
         default: false
+      expected_visibility:
+        description: Expected package visibility (verification only; never changes visibility)
+        type: choice
+        options:
+          - private
+          - public
+        default: private
 permissions:
   contents: read
 concurrency:
@@ -145,6 +152,7 @@ jobs:
       VERSION: ${{ needs.verify.outputs.version }}
       SOURCE_COMMIT: ${{ needs.verify.outputs.commit }}
       VERIFY_EXISTING: ${{ inputs.verify_existing }}
+      EXPECTED_VISIBILITY: ${{ inputs.expected_visibility }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v4
@@ -211,7 +219,8 @@ jobs:
           # source is linked in package settings. Every downloaded platform's
           # OCI source/revision/version labels were verified above.
           assert package['repository'] in (None, os.environ['GITHUB_REPOSITORY']), 'Unexpected repository attribution'
-          assert package['visibility'] == 'private', 'Review unexpected package visibility'
+          assert os.environ['EXPECTED_VISIBILITY'] in {'private', 'public'}
+          assert package['visibility'] == os.environ['EXPECTED_VISIBILITY'], 'Review unexpected package visibility'
           package['verified_source'] = 'https://github.com/' + os.environ['GITHUB_REPOSITORY']
           package['verified_revision'] = os.environ['SOURCE_COMMIT']
           package['source_verification'] = 'Downloaded amd64 and arm64 image labels'
@@ -219,7 +228,7 @@ jobs:
               json.dump(package, output, indent=2)
               output.write('\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
-              output.write(f"Private package: `{os.environ['IMAGE']}:{os.environ['VERSION']}`\n\nLinux amd64 and arm64 images passed native startup, authentication and restart checks.\n")
+              output.write(f"{package['visibility'].capitalize()} package: `{os.environ['IMAGE']}:{os.environ['VERSION']}`\n\nLinux amd64 and arm64 images passed native startup, authentication and restart checks.\n")
           PY
       - uses: actions/upload-artifact@v4
         if: always()

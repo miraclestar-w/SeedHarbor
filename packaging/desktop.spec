@@ -10,6 +10,7 @@ datas = collect_data_files('qbclean', includes=['static/**/*', 'data/*'])
 datas += [(str(root / 'qbclean' / name), 'qbclean') for name in ('remote.py', 'remote_windows.py', 'paths.py')]
 datas += copy_metadata('pywebview')
 datas += copy_metadata('seedharbor')
+datas += [(str(root / 'build/desktop-icons/seedharbor-build.json'), '.')]
 datas += [(str(root / 'LICENSE'), 'licenses'), (str(root / 'THIRD-PARTY-NOTICES.md'), 'licenses')]
 datas += [(str(path), str(Path('third-party-licenses') / path.parent.relative_to(root / 'build/desktop-licenses')))
           for path in (root / 'build/desktop-licenses').rglob('*') if path.is_file()]

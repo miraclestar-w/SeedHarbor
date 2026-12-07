@@ -37,6 +37,7 @@ from .access import Access
 from .runtime import data_directory
 from . import diagnostics, settings_transfer
 from .treemap import DiskTree
+from .updates import UpdateManager
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = data_directory()
@@ -125,7 +126,7 @@ class State:
         self.plans = {}
         self.job = None
         self.lock = threading.RLock()
-        self.shutting_down = False
+        self.shutting_down = bool(os.environ.get('QBCLEAN_UPDATE_TRIAL'))
         self.report = read("last_report.json", None)
         # A crash can occur between the durable journal and the cache write.
         for path in DATA.glob('execution-*.json'):
@@ -162,6 +163,7 @@ class State:
         self.disk_tree_lock = threading.Lock()
         self.diagnostic_report = None
         self.transfer_previews = {}
+        self.updates = UpdateManager(DATA)
 
 
 state = State()
@@ -222,7 +224,7 @@ def start_job(title, work, *, kind=None):
         try:
             result_id = work(progress)
             with state.lock:
-                if kind != 'verify':
+                if kind not in ('verify', 'update'):
                     state.view_cache = None
                 job.update(status="done", message="完成", finished=time.time())
                 if isinstance(result_id, str):
@@ -301,7 +303,37 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/api/bootstrap")
 def bootstrap():
     return {"token": state.token, "connection": state.connection.public(), "policy": state.policy.model_dump(),
-            "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}}
+            "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}, "updates": state.updates.public()}
+
+
+@app.get('/api/updates')
+def updates_status():
+    return state.updates.public()
+
+
+@app.post('/api/updates/check')
+def updates_check():
+    return state.updates.check()
+
+
+@app.post('/api/updates/settings')
+async def updates_settings(request: Request):
+    value = await transfer_body(request)
+    with state.lock:
+        idle_required()
+        return state.updates.preferences(value.get('auto_check'), value.get('prereleases'))
+
+
+@app.post('/api/updates/install')
+async def updates_install(request: Request):
+    value = await transfer_body(request)
+    if value.get('confirmation') != '下载并安装' or not isinstance(value.get('version'), str):
+        raise ValueError('请先确认要下载并安装的版本。')
+    with state.lock:
+        idle_required()
+        if not state.updates.install_callback:
+            raise ValueError('此运行方式不支持桌面自动安装；Docker 请拉取镜像并重建容器。')
+        return start_job('下载并安装更新', lambda progress: state.updates.install(value['version'], progress), kind='update')
 
 
 def capacity_scope():
