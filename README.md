@@ -4,7 +4,7 @@
 
 <h1 align="center">SeedHarbor · 泊种</h1>
 
-<p align="center">理清复用做种，留下值得保留的资源。</p>
+<p align="center">理清复用做种，留下值得保留的资源。<br><small>Review shared torrents and reclaim disk space with qBittorrent and Transmission.</small></p>
 
 <p align="center">
   <strong>简体中文</strong> · <a href="README.en.md">English</a>
@@ -101,6 +101,8 @@ docker compose -f compose.image.yaml up -d
 详细操作见 [快速上手](docs/QUICKSTART.md)。扫描仅读取文件元数据，不执行媒体内容的哈希校验；预览和删除只核对相关路径，无需为每次清理重扫全盘。
 
 **清理前请留意：** 删除无法撤销。站点保护可以单次确认解除，但仍被保留任务使用的文件不会因此获准删除。执行期间应避免 IYUU 等程序新增引用、移动或写入待删文件；“未关联文件”也可能被其他程序使用。
+
+项目近期方向见 [路线图](docs/ROADMAP.md)：优先稳定性、兼容性与首次使用体验。
 
 ## 文档与参与
 

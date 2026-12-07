@@ -120,3 +120,5 @@ Bug reports, ideas, and contributions are welcome. Open an [issue](https://githu
 ## License and acknowledgments
 
 Original project code is licensed under [MIT](LICENSE). Site metadata draws on [PT-depiler](https://github.com/pt-plugins/PT-depiler); the interface uses Tabulator and Lucide. Third-party code, data, and site marks retain their respective licenses and ownership. See [third-party notices](THIRD-PARTY-NOTICES.md).
+
+See the [roadmap (Chinese)](docs/ROADMAP.md) for stabilization priorities and features currently outside the project scope.

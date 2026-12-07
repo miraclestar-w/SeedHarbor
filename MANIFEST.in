@@ -3,7 +3,7 @@ include LICENSE THIRD-PARTY-NOTICES.md SECURITY.md
 include uv.lock requirements.lock
 include start.sh start.cmd Dockerfile compose.yaml compose.image.yaml .env.example .dockerignore
 include docs/QUICKSTART.md docs/DEPLOYMENT.md docs/DESKTOP.md docs/REFERENCE.md
-include docs/DEVELOPMENT.md docs/ACCEPTANCE.md docs/RELEASING.md docs/RELEASE-NOTES.md
+include docs/ROADMAP.md docs/DEVELOPMENT.md docs/ACCEPTANCE.md docs/RELEASING.md docs/RELEASE-NOTES.md
 include docs/release-assets/README.md
 include docs/release-assets/01-overview.png docs/release-assets/02-resources.png
 include docs/release-assets/03-treemap.png docs/release-assets/04-light.png

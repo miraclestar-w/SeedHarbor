@@ -28,7 +28,7 @@ def sign_in(client):
 def test_no_private_bootstrap_or_static_page_before_login(protected):
     server, client = protected
     server.state.connection.ssh_host = 'private-host'
-    for path in ('/api/bootstrap', '/api/data', '/api/history', '/api/storage'):
+    for path in ('/api/bootstrap', '/api/data', '/api/history', '/api/storage', '/api/diagnostics', '/api/updates'):
         response = client.get(path)
         assert response.status_code == 401 and 'private-host' not in response.text
         assert response.headers['cache-control'] == 'no-store'

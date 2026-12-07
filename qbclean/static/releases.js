@@ -39,6 +39,12 @@ function openReleaseMapping(group){
  let selection=found.site_id;
  const render=()=>{const query=$('#release-site-search').value.trim().toLowerCase();$('#release-site-select').innerHTML='<option value="">不作为官组</option>'+sites.filter(s=>s.id===selection||[s.id,s.name,...(s.aka||[])].join(' ').toLowerCase().includes(query)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');$('#release-site-select').value=selection;};
  render();on('#release-site-search','input',render);on('#release-site-select','change',e=>selection=e.target.value);
- const save=async reset=>{await api('release-groups',{group,site_id:selection,reset});await reload();$('#dialog').close();toast(reset?'已恢复按文件名自动识别。':'已记住发布组归属，列表已更新。');};
+ const save=dialogAction('#release-mapping-form',async(session,reset)=>{await api('release-groups',{group,site_id:selection,reset});await reload();session.close();toast(reset?'已恢复按文件名自动识别。':'已记住发布组归属，列表已更新。');});
  on('#release-mapping-form','submit',async e=>{e.preventDefault();await save(false);});on('#release-mapping-reset','click',()=>save(true));
+}
+
+function resourceOriginCell(group){return `<button type="button" class="origin-edit" data-resource-origin="${esc(group.id)}" aria-label="查看并校对 ${esc(group.title)} 的官种归属">${officialOriginCell(group.releaseInfo)}<span class="origin-edit-hint">校对</span></button>`;}
+function openResourceOrigin(id){
+ const resource=crossResources().find(g=>g.id===id);if(!resource)return;
+ modal('官种归属 · '+resource.title,releaseDetail(resource.release),'release-dialog');
 }

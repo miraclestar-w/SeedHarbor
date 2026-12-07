@@ -695,3 +695,15 @@ def test_validation_dict_keys_are_not_reflected(context):
     _, client, headers = context
     response = client.post('/api/policy', json={'sites': {'SECRET_MARKER': {'mode': 'invalid'}}}, headers=headers)
     assert response.status_code == 422 and 'SECRET_MARKER' not in response.text
+
+
+@pytest.mark.parametrize('path,payload', [
+    ('/api/diagnostics', {}),
+    ('/api/updates/settings', {'auto_check': False, 'prereleases': False}),
+    ('/api/updates/install', {'confirmation': '下载并安装', 'version': '0.1.0rc2'}),
+])
+def test_extracted_routes_share_token_and_running_job_guards(context, path, payload):
+    server, client, headers = context
+    assert client.post(path, json=payload).status_code == 403
+    server.state.job = {'status': 'running'}
+    assert client.post(path, headers=headers, json=payload).status_code == 409

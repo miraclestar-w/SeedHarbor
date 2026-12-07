@@ -28,13 +28,14 @@ function updateStationProfileFilters(){
  const customOrder=stationProfiles.groups.some(g=>g.custom)||stationProfiles.groups[0]?.id!=='head';
  for(const selector of ['#site-sort option[value="profile"]','#cross-site-sort option[value="profile:asc"]']){const el=$(selector);if(el)el.textContent=customOrder?'按我的分级顺序':'十二大 / 潜力优先';}
 }
-async function loadStationProfiles(){const next=await api('site-profiles'),changed=JSON.stringify(next)!==JSON.stringify(stationProfiles);stationProfiles=next;if(changed)updateStationProfileFilters();return changed;}
-function applyStationProfiles(value){stationProfiles=value;updateStationProfileFilters();renderSites();renderCrossSeed();}
+async function loadStationProfiles(){const request=latestRequest('profiles'),next=await api('site-profiles');if(!request.current())return false;const changed=JSON.stringify(next)!==JSON.stringify(stationProfiles);stationProfiles=next;if(changed)updateStationProfileFilters();return changed;}
+function applyStationProfiles(value){latestRequest('profiles');stationProfiles=value;updateStationProfileFilters();renderSites();renderCrossSeed();}
 function openSiteProfile(id){
  const site=data?.sites.find(s=>s.id===id);if(!site)return;const p=stationProfile(site),ref=stationProfiles.references?.[id]||p;
  const sources=ref.sources.map(k=>stationProfiles.sources[k]).filter(Boolean);
  modal('站点分级 · '+site.name,`<p class="muted">你的选择优先于参考分级，并用于两处站点列表的筛选与排序。</p><div class="profile-evidence"><strong>参考：${esc(ref.label)}</strong><p>${esc(ref.note)}</p><small>资料核对：${esc(ref.checked_at||'未收录')}</small>${sources.map(s=>`<p><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} ↗</a></p>`).join('')}</div><form id="profile-form"><label>我的分级<select id="profile-group"><option value="auto">自动参考 · ${esc(ref.label)}</option>${stationProfiles.groups.map(g=>`<option value="${esc(g.id)}" ${p.manual&&p.group===g.id?'selected':''}>${esc(g.label)}</option>`).join('')}</select></label><label>备注<input id="profile-note" maxlength="500" value="${esc(p.manual?p.note:'')}" placeholder="例如：我的主力站"></label><p id="profile-error" class="form-error" role="alert"></p><div class="actions"><button class="button primary" type="submit">保存分级</button><button type="button" class="text-button" data-profile-groups="${esc(id)}">新建分级 / 调整排序 ↗</button></div></form>`, 'profile-dialog');
- on('#profile-form','submit',async e=>{e.preventDefault();const button=e.target.querySelector('[type=submit]');button.disabled=true;try{applyStationProfiles(await api('site-profiles',{site_id:id,group:$('#profile-group').value,note:$('#profile-note').value}));$('#dialog').close();toast('分级已保存');}catch(error){$('#profile-error').textContent=error.message;}finally{button.disabled=false;}});
+ const save=dialogAction('#profile-form',async session=>{try{const value=await api('site-profiles',{site_id:id,group:$('#profile-group').value,note:$('#profile-note').value});applyStationProfiles(value);session.close();toast('分级已保存');}catch(error){if(session.current())$('#profile-error').textContent=error.message;else toast('分级保存未完成：'+error.message);}},'profiles');
+ on('#profile-form','submit',e=>{e.preventDefault();return save();});
 }
 function openProfileGuide(){modal('站点分级依据',`<p>${esc(stationProfiles.description||'正在读取资料')}</p><div class="profile-guide">${stationProfiles.groups.map(g=>`<span class="site-tier tier-${esc(g.color||g.id)}">${esc(g.label)}</span>`).join('')}</div><p class="muted">头部、潜力在默认排序中优先；手动指定后以你的分级为准。常规站已核对资源定位；待核实表示尚无充分依据。具体来源见站点详情中的“修改分级”。</p>${Object.entries(stationProfiles.sources).filter(([k])=>!k.startsWith('ptd-')).map(([,s])=>`<p><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} ↗</a></p>`).join('')}<button type="button" class="button" data-profile-groups="">管理我的分级与排序</button>`);}
 const profileColors=[['gold','钛金'],['green','松绿'],['blue','雾蓝'],['purple','淡紫'],['rose','玫瑰'],['cyan','青色'],['slate','银灰']];
@@ -50,11 +51,12 @@ function openProfileGroups(returnSite=''){
  on('#profile-groups-list','input',e=>{if(!e.target.matches('[data-group-label]'))return;const row=e.target.closest('[data-group-id]'),name=e.target.value.trim()||'新分级';row.querySelector('[data-group-move="-1"]').setAttribute('aria-label','上移 '+name);row.querySelector('[data-group-move="1"]').setAttribute('aria-label','下移 '+name);row.querySelector('[data-group-remove]').setAttribute('aria-label','删除分级 '+name);});
  on('#profile-group-add','click',()=>{readDraft();if(draft.filter(g=>g.custom).length>=20){toast('最多创建 20 个自定义分级');return;}draft.unshift({id:'custom:'+crypto.randomUUID().replaceAll('-','').slice(0,16),label:'',color:'gold',custom:true});render();$('#profile-groups-list input').focus();});
  if(returnSite)on('#profile-groups-back','click',()=>openSiteProfile(returnSite));
- on('#profile-groups-form','submit',async e=>{e.preventDefault();readDraft();const b=e.target.querySelector('[type=submit]');b.disabled=true;try{applyStationProfiles(await api('profile-groups',{groups:draft.map(({id,label,color})=>({id,label,color}))}));if(returnSite)openSiteProfile(returnSite);else $('#dialog').close();toast('分级与排序已保存');}catch(error){$('#profile-groups-error').textContent=error.message;}finally{b.disabled=false;}});
+ const save=dialogAction('#profile-groups-form',async session=>{readDraft();try{applyStationProfiles(await api('profile-groups',{groups:draft.map(({id,label,color})=>({id,label,color}))}));if(session.current()){if(returnSite)openSiteProfile(returnSite);else session.close();}toast('分级与排序已保存');}catch(error){if(session.current())$('#profile-groups-error').textContent=error.message;else toast('分级保存未完成：'+error.message);}},'profiles');
+ on('#profile-groups-form','submit',e=>{e.preventDefault();return save();});
 }
 function connectionDisplay(value,now=Date.now()/1000){
- const v=value||{},stale=v.status!=='disabled'&&v.checked_at&&now-v.checked_at>150;
- return {state:stale?'stale':v.status||'unknown',label:stale?'待复查':({online:'已连接',offline:'未连接',unconfigured:'未配置',disabled:'未启用',unknown:'未检查'})[v.status]||'未检查'};
+ const v=value||{},stale=v.status==='online'&&v.checked_at&&now-v.checked_at>150;
+ return {state:stale?'stale':v.status||'unknown',label:stale?'待检查':({online:'已连接',offline:'连接失败',unconfigured:'未配置',disabled:'未启用',unknown:'未检查'})[v.status]||'未检查'};
 }
 function renderConnectionHealth(){
  for(const name of ['qb','transmission','nas']){
@@ -64,7 +66,7 @@ function renderConnectionHealth(){
   const details=[`${name==='qb'?'qBittorrent':name==='transmission'?'Transmission':'NAS'} · ${d.label}`,v?.detail];
   if(v?.checked_at&&v.status!=='disabled')details.push('检查于 '+new Date(v.checked_at*1000).toLocaleString('zh-CN')+(v.latency_ms!=null?' · 耗时 '+number(v.latency_ms)+' ms':''));
   if(v?.last_success&&d.state!=='online')details.push('最近连通 '+new Date(v.last_success*1000).toLocaleString('zh-CN'));
-  details.push('点击重新检查');
+  details.push('连接状态不代表缓存已同步；点击重新检查');
   const el=$('#health-'+name);el.innerHTML=html;el.title=details.filter(Boolean).join('\n');
   el.dataset.state=d.state;el.disabled=connectionCheckPending||busy;
   const status=$('#settings-'+name+'-status');if(status){status.textContent=d.label+(v?.checked_at&&v.status!=='disabled'?' · '+time:'');status.className='settings-status '+d.state;}
@@ -74,13 +76,14 @@ function renderConnectionHealth(){
 async function checkConnections(force=false){
  if(connectionCheckPending||busy||(!force&&document.hidden))return;
  connectionCheckPending=true;renderConnectionHealth();
- try{connectionHealth=await api('connection/check'+(force?'?force=true':''),{});}
+ const request=latestRequest('connection-health');
+ try{const next=await api('connection/check'+(force?'?force=true':''),{});if(request.current())connectionHealth=next;}
  catch(e){if(force)toast('连接检查失败：'+e.message);}
  finally{connectionCheckPending=false;renderConnectionHealth();}
  maybeRefreshStorage();
 }
 function startConnectionHealth(){
- api('connection/status').then(v=>{connectionHealth=v;renderConnectionHealth();return checkConnections();}).catch(()=>{});
+ const request=latestRequest('connection-health');api('connection/status').then(v=>{if(!request.current())return;connectionHealth=v;renderConnectionHealth();return checkConnections();}).catch(()=>{});
  clearInterval(connectionTimer);connectionTimer=setInterval(()=>{renderConnectionHealth();checkConnections();},60000);
 }
 function bindWorkspace(){
@@ -90,12 +93,13 @@ function bindWorkspace(){
  on('#site-group','change',()=>renderSites(false));on('#site-profile-guide','click',openProfileGuide);
  on('#site-cards','click',e=>{const b=e.target.closest('[data-site-detail]');if(b)openSiteDetails(b.dataset.siteDetail);});
  on('body','click',e=>{const manager=e.target.closest('[data-profile-groups]');if(manager){openProfileGroups(manager.dataset.profileGroups);return;}const b=e.target.closest('[data-site-profile]');if(b)openSiteProfile(b.dataset.siteProfile);const tasks=e.target.closest('[data-site-tasks]');if(tasks)openSiteTasks(tasks.dataset.siteTasks);const detail=e.target.closest('[data-return-site]');if(detail)openSiteDetails(detail.dataset.returnSite);});
- on('#settings-tabs','click',e=>{const b=e.target.closest('[data-settings-tab]');if(!b)return;const name=b.dataset.settingsTab;$$('[data-settings-tab]').forEach(n=>{n.classList.toggle('active',n===b);n.setAttribute('aria-selected',String(n===b));});$$('[data-settings-pane]').forEach(n=>n.classList.toggle('hidden',n.dataset.settingsPane!==name));});
+ on('#settings-tabs','click',e=>{const b=e.target.closest('[data-settings-tab]');if(b)showSettingsPane(b.dataset.settingsTab);});
+ on('#setup-guide','click',e=>{const b=e.target.closest('[data-setup-action]');if(!b||busy)return;const action=b.dataset.setupAction;if(action==='read')return launch('details');showPage('settings');showSettingsPane(action==='scope'&&connectionConfig?.ssh_host&&connectionConfig?.ssh_username?'directories':'connection');});
 }
 function bindRowSelection(){
  for(const id of ['disk-body'])on('#'+id,'click',e=>{
   const detail=e.target.closest('[data-disk-detail]');
-  if(detail){const f=data.disk_files.find(f=>f.path===detail.dataset.diskDetail);if(!f)return;modal('文件详情',`<h2>${esc(f.media?.title||f.path.split('/').pop())}</h2><p class="path-value">${esc(f.path)}</p><div class="preview-stats"><div>逻辑大小<strong>${bytes(f.size)}</strong></div><div>文件占用<strong class="${capacityClass(f.allocated)}">${bytes(f.allocated)}</strong></div><div>硬链接数<strong>${number(f.nlink)}</strong></div></div>${f.media?`<p><button class="text-button" data-media="${esc(f.media.key)}">匹配 / 校对中文名 ↗</button></p>`:''}`);return;}
+  if(detail){const f=data.disk_files.find(f=>f.path===detail.dataset.diskDetail);if(!f)return;modal('文件详情',`<h2>${esc(f.media?.title||f.path.split('/').pop())}</h2><p class="path-value">${esc(f.path)}${pathCopyButton(f.path)}</p><div class="preview-stats"><div>逻辑大小<strong>${bytes(f.size)}</strong></div><div>文件占用<strong class="${capacityClass(f.allocated)}">${bytes(f.allocated)}</strong></div><div>硬链接数<strong>${number(f.nlink)}</strong></div></div>${f.media?`<p><button class="text-button" data-media="${esc(f.media.key)}">匹配 / 校对中文名 ↗</button></p>`:''}`);return;}
   if(e.target.closest('input,button,a,select,label')||String(window.getSelection()).trim())return;
   const checkbox=e.target.closest('tr')?.querySelector('input[type=checkbox]');if(!checkbox||checkbox.disabled||busy)return;
   checkbox.checked=!checkbox.checked;checkbox.dispatchEvent(new Event('change',{bubbles:true}));
@@ -142,4 +146,23 @@ async function refreshStorage(manual=false){
   storageFailures++;storageRetryAt=Date.now()/1000+Math.min(1800,300*2**(storageFailures-1));
   storageInfo={...storageInfo,error:'容量更新失败：'+e.message+'；可点击“更新容量”重试'};if(manual)toast(storageInfo.error);
  }finally{storageReading=false;renderStorage();}
+}
+
+function showSettingsPane(name){
+ $$('[data-settings-tab]').forEach(n=>{const active=n.dataset.settingsTab===name;n.classList.toggle('active',active);n.setAttribute('aria-selected',String(active));});
+ $$('[data-settings-pane]').forEach(n=>n.classList.toggle('hidden',n.dataset.settingsPane!==name));
+}
+function setupState(snapshot,connection){
+ const configured=['qb','transmission'].some(key=>connection?.[key+'_enabled']&&connection?.[key+'_url']);
+ return {visible:!snapshot,configured,host:Boolean(connection?.ssh_host&&connection?.ssh_username)};
+}
+function renderSetup(){
+ const state=setupState(data,connectionConfig);$('#setup-guide').classList.toggle('hidden',!state.visible);$('#overview-dashboard').classList.toggle('hidden',state.visible);
+ $('#overview-sync-actions').classList.toggle('hidden',state.visible);
+ if(!state.visible)return;
+ $('#setup-connect-note').textContent=state.configured?'已填写连接；读取前会验证是否可用。':'选择 qBittorrent 或 Transmission，也可以同时使用。';
+ $('#setup-host-note').textContent=state.host?'已填写文件主机；核对路径映射和扫描范围。':'设置 SSH 与文件目录；可以先看任务，稍后补配。';
+ $('[data-setup-action=scope]').textContent=state.host?'核对目录范围':'设置文件主机';
+ $('#setup-read').disabled=busy||!state.configured;
+ $('#setup-read').textContent=busy?'正在读取…':'读取任务明细';
 }

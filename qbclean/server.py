@@ -38,6 +38,7 @@ from .runtime import data_directory
 from . import diagnostics, settings_transfer
 from .treemap import DiskTree
 from .updates import UpdateManager
+from .api import diagnostics as diagnostic_routes, updates as update_routes
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = data_directory()
@@ -308,36 +309,6 @@ def bootstrap():
             "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}, "updates": state.updates.public()}
 
 
-@app.get('/api/updates')
-def updates_status():
-    return state.updates.public()
-
-
-@app.post('/api/updates/check')
-def updates_check():
-    return state.updates.check()
-
-
-@app.post('/api/updates/settings')
-async def updates_settings(request: Request):
-    value = await transfer_body(request)
-    with state.lock:
-        idle_required()
-        return state.updates.preferences(value.get('auto_check'), value.get('prereleases'))
-
-
-@app.post('/api/updates/install')
-async def updates_install(request: Request):
-    value = await transfer_body(request)
-    if value.get('confirmation') != '下载并安装' or not isinstance(value.get('version'), str):
-        raise ValueError('请先确认要下载并安装的版本。')
-    with state.lock:
-        idle_required()
-        if not state.updates.install_callback:
-            raise ValueError('此运行方式不支持桌面自动安装；Docker 请拉取镜像并重建容器。')
-        return start_job('下载并安装更新', lambda progress: state.updates.install(value['version'], progress), kind='update')
-
-
 def capacity_scope():
     return [connection_scope(state.connection), root_paths(state.snapshot or {'torrents': []}, state.policy)]
 
@@ -367,32 +338,6 @@ def disk_tree(path: str = '', query: str = Query('', max_length=200), offset: in
                 if state.view_cache is view:
                     state.disk_tree_cache = cached
     return cached[2].browse(path, query, offset, limit)
-
-
-@app.get('/api/diagnostics')
-def diagnostic_result():
-    return state.diagnostic_report
-
-
-@app.post('/api/diagnostics')
-def run_diagnostics():
-    with state.lock:
-        idle_required()
-        config = state.connection.model_copy(deep=True)
-        roots = root_paths(state.snapshot or {'torrents': []}, state.policy)
-        identity = connection_scope(config)
-        def work(progress):
-            report = diagnostics.collect(config, roots, state.connection_status, QBClient, TransmissionClient, NASClient, progress)
-            with state.lock:
-                if connection_scope(state.connection) == identity:
-                    state.diagnostic_report = report
-        return start_job('连接与目录诊断', work, kind='diagnostics')
-
-
-@app.get('/api/diagnostics/export')
-def export_diagnostics():
-    with state.lock:
-        return diagnostics.support_export(state.diagnostic_report, state.snapshot, state.policy)
 
 
 @app.get('/api/settings/export')
@@ -1515,3 +1460,16 @@ def delete_history(ident: str):
             state.report = None
             (DATA / 'last_report.json').unlink(missing_ok=True)
     return {'ok': True}
+
+
+# Routers share the same state and guards. Device factories are resolved at call
+# time so test adapters and desktop shutdown behavior keep their existing scope.
+app.include_router(update_routes.create_router(
+    state=state, idle_required=idle_required, start_job=start_job, transfer_body=transfer_body))
+app.include_router(diagnostic_routes.create_router(
+    state=state, idle_required=idle_required, start_job=start_job,
+    current_roots=lambda: root_paths(state.snapshot or {'torrents': []}, state.policy),
+    connection_scope=connection_scope,
+    collect=lambda config, roots, progress: diagnostics.collect(
+        config, roots, state.connection_status, QBClient, TransmissionClient, NASClient, progress),
+    support_export=diagnostics.support_export))

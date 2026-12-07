@@ -125,9 +125,9 @@ function refreshCrossSelectionRows(){
   input.closest('.tabulator-row')?.classList.toggle('cross-selected-row',input.checked);input.closest('.tabulator-row')?.setAttribute('aria-selected',String(input.checked));
  }
 }
-function crossSelectionChanged(){activePlan=null;renderCrossSeed();}
+function crossSelectionChanged(){activePlan=null;renderReadyPreview();renderCrossSeed();}
 function resourceSelectionChanged(){
- activePlan=null;
+ activePlan=null;renderReadyPreview();
  if($('#cross-only-selected').checked)applyCrossTableFilters();
  refreshCrossSelectionRows();queueCrossSummary();
 }
@@ -140,6 +140,7 @@ function updateCrossSummary(){
  $('#cross-selected-note').classList.toggle('hidden',!chosen.length);
  $('.resource-list-meta').classList.toggle('has-selection',Boolean(chosen.length));
  $('#cross-clear-hidden').classList.toggle('hidden',!hidden);
+ for(const id of ['cross-clear-tasks','cross-clear-sticky','cross-clear-hidden'])$('#'+id).disabled=busy;
  for(const id of ['cross-select-page','cross-select-all','cross-invert-tasks'])$('#'+id).disabled=busy||!complete||!rows.some(canSelectCross);
  $('#cross-preview-tasks').disabled=busy||previewPending||!complete||!chosen.length||Boolean(data?.cache?.needs_refresh);
  $('#cross-preview-files').disabled=$('#cross-preview-tasks').disabled;
@@ -261,8 +262,8 @@ function ensureCrossTables(groups){
  if(!crossTable){
   crossTable=new Tabulator('#cross-resource-table',{...crossTableOptions(),maxHeight:580,data:crossGridRows(groups),pagination:true,paginationSize:50,paginationSizeSelector:[25,50,100],paginationButtonCount:3,paginationCounter:'rows',paginationOutOfRange:'first',initialSort:[{column:'amount',dir:'desc'}],rowFormatter:row=>{const el=row.getElement(),g=row.getData();el.dataset.resourceRow=g.id;el.tabIndex=0;el.setAttribute('aria-selected',String(crossSelected.has(g.id)));el.classList.toggle('cross-selected-row',crossSelected.has(g.id));el.classList.toggle('cross-multi-row',g.site_count>1);el.classList.toggle('cross-protected-row',!g.eligible);},columns:[
    {title:'选择',field:'pick',width:compactResourceLayout()?34:54,minWidth:34,headerSort:false,resizable:false,formatter:cell=>{const g=cell.getRow().getData();return `<input type="checkbox" data-cross-resource="${esc(g.id)}" ${crossSelected.has(g.id)?'checked':''} ${canSelectCross(g)&&!busy?'':'disabled'} aria-label="选择资源 ${esc(g.title)}">`;}},
-   {...filterColumn('资源 / 保存位置','title'),minWidth:140,widthGrow:3,variableHeight:true,formatter:cell=>{const g=cell.getRow().getData();return `<div class="grid-resource-title"><div class="resource-name-line"><button class="task-name" data-cross-group="${esc(g.id)}" title="${esc(g.title)}">${esc(g.title)}</button><span class="task-count-badge ${g.eligible?'':'protected'}" title="${esc(g.reason)}">${g.task_count} 任务</span></div><div class="resource-reference-line">${isReusedResource(g)?'<span class="sharing-label">复用做种</span>':''}<span class="cross-path" title="${esc(g.path)}">${esc(g.path)}</span></div><div class="mobile-official-origin">${officialOriginCell(g.releaseInfo)}</div><div class="mobile-resource-sites"><span title="${esc(g.sites.map(siteName).join(' · '))}">${esc(g.sites.map(siteName).join(' · '))}</span></div></div>`;}},
-   {...filterColumn('官种归属','release_origin','choices',false,()=>releaseOriginChoices(crossResources())),minWidth:145,width:160,variableHeight:true,headerSort:false,headerTooltip:'根据任务名及文件名推断的原发布站，与当前做种站点分开。点击资源名称可查看依据并校对。',formatter:cell=>officialOriginCell(cell.getRow().getData().releaseInfo)},
+   {...filterColumn('资源 / 保存位置','title'),minWidth:140,widthGrow:3,variableHeight:true,formatter:cell=>{const g=cell.getRow().getData();return `<div class="grid-resource-title"><div class="resource-name-line"><button class="task-name" data-cross-group="${esc(g.id)}" title="${esc(g.title)}">${esc(g.title)}</button><span class="task-count-badge ${g.eligible?'':'protected'}" title="${esc(g.reason)}">${g.task_count} 任务</span></div><div class="resource-reference-line">${isReusedResource(g)?'<span class="sharing-label">复用做种</span>':''}<span class="cross-path" title="${esc(g.path)}">${esc(g.path)}</span>${pathCopyButton(g.path)}</div><div class="mobile-official-origin">${resourceOriginCell(g)}</div><div class="mobile-resource-sites"><span title="${esc(g.sites.map(siteName).join(' · '))}">${esc(g.sites.map(siteName).join(' · '))}</span></div></div>`;}},
+   {...filterColumn('官种归属','release_origin','choices',false,()=>releaseOriginChoices(crossResources())),minWidth:145,width:160,variableHeight:true,headerSort:false,headerTooltip:'根据任务名及文件名推断的原发布站，与当前做种站点分开。点击归属可查看依据并校对。',formatter:cell=>resourceOriginCell(cell.getRow().getData())},
    {...filterColumn('做种站点','sites','choices',false,()=>data.sites.map(s=>[s.id,s.name])),minWidth:220,widthGrow:2,headerSort:false,formatter:cell=>resourceStationChips(cell.getRow().getData().sites)},
    {...filterColumn('任务','task_count','number'),minWidth:100,width:100,sorter:'number',hozAlign:'right',formatter:cell=>`<span class="metric-tasks">${number(cell.getValue())}</span>`},
    {...filterColumn('占用空间','amount','bytes'),minWidth:84,width:compactResourceLayout()?92:125,sorter:'number',hozAlign:'right',formatter:cell=>`<div class="grid-number"><span class="${capacityClass(cell.getValue())}">${cell.getValue()==null?'未统计':bytes(cell.getValue())}</span><small>${storageNote(cell.getRow().getData())}</small></div>`},
@@ -272,7 +273,7 @@ function ensureCrossTables(groups){
    {...filterColumn('上传回报','upload_multiple','number'),minWidth:125,headerTooltip:'关联任务累计上传合计 ÷ 已扫描的去重占用空间，不是站内分享率。未扫描或占用为零时显示未知。',sorter:'number',hozAlign:'right',formatter:cell=>cell.getValue()==null?'未知':Number(cell.getValue()).toFixed(2)+'×'},
    {...filterColumn('选择条件','eligibility','choices',false,()=>[['allowed','可整份清理'],['protected','受保护 · 可确认清理'],['blocked','状态暂不支持']]),minWidth:145,formatter:cell=>{const g=cell.getRow().getData();return `<span class="tag ${g.eligible?'':'amber'}" title="${esc(g.reason)}">${g.eligible?'可整份清理':canSelectCross(g)?'受保护 · 可确认清理':'状态暂不支持'}</span>`;}}
   ].map(c=>({...c,visible:resourceColumnVisible(c.field,workbenchPreferences.columnView)}))});
-  crossTable.on('tableBuilt',()=>{crossTableReady=true;crossRenderedResources=groups;applyResourceColumns();applyCrossTableFilters();refreshCrossSelectionRows();});crossTable.on('dataFiltered',queueCrossSummary);crossTable.on('dataSorted',queueCrossSummary);crossTable.on('renderComplete',refreshCrossSelectionRows);
+  crossTable.on('tableBuilt',()=>{crossTableReady=true;crossRenderedResources=groups;applyPresetSort();maybeApplyDefaultPreset();applyResourceColumns();applyCrossTableFilters();refreshCrossSelectionRows();});crossTable.on('dataFiltered',queueCrossSummary);crossTable.on('dataSorted',queueCrossSummary);crossTable.on('renderComplete',refreshCrossSelectionRows);
  }
 }
 function renderCrossSeed(){
@@ -360,11 +361,11 @@ function bindCrossSeed(){
  on('#cross-reset-filters','click',()=>{crossColumnFilters={};$('#cross-task-search').value='';$('#cross-kind').value='all';$('#cross-only-selected').checked=false;applyCrossTableFilters();});
  on('#cross-scan-details','click',()=>launch('details'));on('#cross-scan-disk','click',()=>launch('disk'));
  on('#cross-resource-table','change',e=>{const id=e.target.dataset.crossResource;if(!id||busy)return;const g=crossRows().find(g=>g.id===id);if(!canSelectCross(g))return;e.target.checked?crossSelected.add(id):crossSelected.delete(id);resourceSelectionChanged();});
- on('#cross-resource-table','click',e=>{const b=e.target.closest('[data-cross-group]');if(b){openCrossGroup(b.dataset.crossGroup);return;}if(e.target.closest('input,button,a,select')||String(window.getSelection()).trim())return;const row=e.target.closest('[data-resource-row]');if(row)toggleResourceRow(row.dataset.resourceRow);});
+ on('#cross-resource-table','click',e=>{const origin=e.target.closest('[data-resource-origin]');if(origin){openResourceOrigin(origin.dataset.resourceOrigin);return;}const b=e.target.closest('[data-cross-group]');if(b){openCrossGroup(b.dataset.crossGroup);return;}if(e.target.closest('input,button,a,select')||String(window.getSelection()).trim())return;const row=e.target.closest('[data-resource-row]');if(row)toggleResourceRow(row.dataset.resourceRow);});
  on('#cross-resource-table','keydown',e=>{if((e.key===' '||e.key==='Enter')&&e.target.matches('[data-resource-row]')){e.preventDefault();toggleResourceRow(e.target.dataset.resourceRow);}});
  for(const [id,mode]of [['cross-select-page','page'],['cross-select-all','all'],['cross-invert-tasks','invert']])on('#'+id,'click',()=>{if(busy||!data?.files_complete)return;const rows=mode==='page'&&crossTableReady?crossPageRows(crossRows(),crossTable.getPage(),crossTable.getPageSize()):crossRows();crossSelected=selectCrossResources(rows,crossSelected,mode);resourceSelectionChanged();});
- on('#cross-clear-tasks','click',()=>{crossSelected.clear();resourceSelectionChanged();});
- on('#cross-clear-sticky','click',()=>{crossSelected.clear();resourceSelectionChanged();});
- on('#cross-clear-hidden','click',()=>{const visible=new Set(crossRows().map(g=>g.id));crossSelected=new Set([...crossSelected].filter(id=>visible.has(id)));resourceSelectionChanged();});
+ on('#cross-clear-tasks','click',()=>{if(busy)return;crossSelected.clear();resourceSelectionChanged();});
+ on('#cross-clear-sticky','click',()=>{if(busy)return;crossSelected.clear();resourceSelectionChanged();});
+ on('#cross-clear-hidden','click',()=>{if(busy)return;const visible=new Set(crossRows().map(g=>g.id));crossSelected=new Set([...crossSelected].filter(id=>visible.has(id)));resourceSelectionChanged();});
  on('#cross-preview-tasks','click',()=>previewSelection(false,resourceSelection()));on('#cross-preview-files','click',()=>previewSelection(true,resourceSelection()));
 }

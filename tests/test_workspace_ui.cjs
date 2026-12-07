@@ -3,8 +3,8 @@ const read=file=>fs.readFileSync('qbclean/static/'+file,'utf8');
 function harness(){
  const elements=new Map(),handlers=new Map();
  const node=selector=>{if(!elements.has(selector))elements.set(selector,{value:'',checked:false,disabled:false,dataset:{},setAttribute(){},removeAttribute(){},querySelector(){return null},querySelectorAll(){return []},classList:{toggle(){},add(){},remove(){}},addEventListener(type,fn){handlers.set(selector+':'+type,fn);},close(){this.open=false},showModal(){this.open=true}});return elements.get(selector);};
- const c=vm.createContext({structuredClone,Set,window:{addEventListener(){}},document:{querySelector:node,querySelectorAll:()=>[]},setTimeout:()=>0,clearTimeout(){}});
- vm.runInContext(read('crossseed.js')+read('workspace.js')+read('directories.js'),c);
+ const c=vm.createContext({structuredClone,Set,window:{addEventListener(){}},document:{querySelector:node,querySelectorAll:()=>[],addEventListener(){}},setTimeout:()=>0,clearTimeout(){}});
+ vm.runInContext(read('ui-state.js')+read('crossseed.js')+read('workspace.js')+read('directories.js'),c);
  const app=read('app.js');vm.runInContext(app.slice(0,app.indexOf("on('body'")),c);
  vm.runInContext(app.slice(app.indexOf('function protectedReviewHtml('),app.indexOf("on('#preview-button'")),c);
  vm.runInContext(`policy={sites:{},aliases:{},include_cross_seed:false};savedSitePolicy=structuredClone(policy);data={sites:[{id:'a',name:'站甲',rule:{mode:'rules',thresholds:{protect_days:30}}}]};globalThis.calls=[];api=async(path,body)=>{calls.push({path,body});return {policy:structuredClone(body),paths_changed:false}};reload=async()=>{};renderSelection=()=>{};`,c);
@@ -24,7 +24,7 @@ test('cache status explains the stale reason and clears it after a successful sy
  assert.equal(h.node('#cache-status-toggle').textContent,'数据待同步');
  assert.equal(h.node('#cache-summary').textContent,'同步期间任务路径发生变化');
  h.run('data.cache.needs_refresh=false;renderCache();');
- assert.equal(h.node('#cache-status-toggle').textContent,'本地数据');
+ assert.equal(h.node('#cache-status-toggle').textContent,'本地缓存');
  assert.match(h.node('#cache-summary').textContent,/本地缓存/);
 });
 test('finished sync uses refreshed data before announcing success or remaining changes',async()=>{
@@ -373,4 +373,121 @@ test('preset deletion submits once and leaves a later dialog open',async()=>{
  h.handlers.get('#preset-delete-confirm:click')({});h.handlers.get('#preset-delete-confirm:click')({});assert.equal(h.c.calls.length,1);
  h.run("modal('其他详情','保留')");h.c.finishDelete({});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.node('#dialog').open,true);assert.equal(h.node('#dialog-title').textContent,'其他详情');assert.equal(h.run('crossPresets.length'),0);
+});
+
+test('late data reads cannot replace a newer snapshot or clear its selection',async()=>{
+ const h=harness(),source=read('app.js');
+ h.run(source.slice(source.indexOf('async function reload('),source.indexOf('function renderSettingsSummary(')));
+ h.run(`globalThis.reads=[];api=path=>path==='data'?new Promise(resolve=>reads.push(resolve)):Promise.resolve({});loadStationProfiles=async()=>false;loadStorage=async()=>{};render=()=>{};data={tasks:[],etag:''};`);
+ const older=h.run('reload()'),newer=h.run('reload()');
+ h.c.reads[1]({revision:'new',tasks:[{hash:'new',selectable:true}],disk_files:[]});await newer;
+ h.run("selected.add('new');activePlan={id:'current'}");
+ h.c.reads[0]({revision:'old',tasks:[],disk_files:[]});await older;
+ assert.equal(h.run('data.revision'),'new');assert.equal(h.run('selected.has("new")'),true);assert.equal(h.run('activePlan.id'),'current');
+});
+
+test('site policy completion does not close a different dialog',async()=>{
+ const h=siteDetailHarness();h.run(`globalThis.finishPolicy=null;savePolicy=()=>new Promise(r=>finishPolicy=r);openSiteDetails('a');`);
+ h.handlers.get('#site-detail-policy:submit')({preventDefault(){}});
+ h.run("modal('另一项详情','保留输入')");h.c.finishPolicy();await new Promise(r=>setImmediate(r));
+ assert.equal(h.node('#dialog-title').textContent,'另一项详情');assert.equal(h.node('#dialog').open,true);
+});
+
+test('release mapping sends once and never closes a newer dialog',async()=>{
+ const h=harness();h.run(read('releases.js'));h.run(`data={tasks:[{release:{groups:[{group:'Group',site_id:'a'}]}}],site_catalog:{definitions:[{id:'a',name:'站甲'}]}};globalThis.finishMapping=null;api=()=>{calls.push('mapping');return new Promise(r=>finishMapping=r)};openReleaseMapping('Group');`);
+ const submit=h.handlers.get('#release-mapping-form:submit');submit({preventDefault(){}});submit({preventDefault(){}});
+ assert.equal(h.c.calls.length,1);h.run("modal('新的窗口','不能被关闭')");h.c.finishMapping({});await new Promise(r=>setImmediate(r));
+ assert.equal(h.node('#dialog-title').textContent,'新的窗口');assert.equal(h.node('#dialog').open,true);
+});
+
+test('connection states keep errors and unconfigured entries distinct when checks age',()=>{
+ const h=harness();
+ for(const status of ['offline','unconfigured','disabled','unknown'])assert.equal(h.run(`connectionDisplay({status:'${status}',checked_at:1},999).state`),status);
+ assert.equal(h.run("connectionDisplay({status:'online',checked_at:1},999).state"),'stale');
+ const css=read('workbench.css')+read('appearance.css');assert.doesNotMatch(css,/data-state=unconfigured[^\n]*--health-bg:#(?:392e1c|fcf1dc)/);
+});
+
+test('first-run guide never hides an existing cached or empty downloader snapshot',()=>{
+ const h=harness();assert.equal(h.run('setupState(null,{}).visible'),true);
+ assert.equal(h.run("setupState(null,{qb_enabled:true,qb_url:'http://local'}).configured"),true);
+ assert.equal(h.run('setupState({tasks:[]},{}).visible'),false);
+ assert.equal(h.run("setupState(null,{qb_enabled:false,qb_url:'http://old'}).configured"),false);
+});
+
+function executionHarness(){
+ const h=harness();h.run(`previewHtml=()=>'';setBusy=v=>busy=v;renderSelection=()=>{};renderReadyPreview=()=>{};
+ globalThis.plan={id:'reviewed',hashes:['a'],files:[],overridden_tasks:[]};activePlan=plan;showPlan(plan);`);
+ h.node('#execute-text').value='确认清理';return h;
+}
+test('execution locks immediately, rejects duplicate clicks, and preserves newer dialogs',async()=>{
+ const h=executionHarness();h.run(`globalThis.finishExecute=null;poll=async()=>{};api=()=>{calls.push('execute');return new Promise(r=>finishExecute=r)};`);
+ const click=h.handlers.get('#execute-button:click');click({});click({});
+ assert.equal(h.c.calls.length,1);assert.equal(h.run('busy'),true);assert.equal(h.run('activePlan'),null);
+ h.run("modal('其他详情','保留')");h.c.finishExecute({id:'running'});await new Promise(r=>setImmediate(r));
+ assert.equal(h.node('#dialog-title').textContent,'其他详情');assert.equal(h.node('#dialog').open,true);
+});
+test('an invalidated preview cannot submit even if its confirmation text is still filled',async()=>{
+ const h=executionHarness();h.run('activePlan=null');h.handlers.get('#execute-button:click')({});await new Promise(r=>setImmediate(r));assert.equal(h.c.calls.length,0);
+});
+test('lost execute acknowledgement queries state and never replays the deletion',async()=>{
+ const h=executionHarness();h.run(`globalThis.polls=0;poll=async()=>polls++;api=async()=>{calls.push('execute');throw Error('connection lost')};`);
+ h.handlers.get('#execute-button:click')({});await new Promise(r=>setImmediate(r));h.handlers.get('#execute-button:click')({});await new Promise(r=>setImmediate(r));
+ assert.equal(h.c.calls.length,1);assert.equal(h.run('pendingExecution'),'reviewed');assert.equal(h.run('busy'),true);assert.equal(h.c.polls,1);assert.match(h.node('#notice').textContent,/不会重复提交/);
+});
+test('explicit execute rejection unlocks actions but never reuses the old plan',async()=>{
+ const h=executionHarness();h.run(`api=async()=>{const e=Error('预览失效');e.status=400;throw e};`);
+ h.handlers.get('#execute-button:click')({});await new Promise(r=>setImmediate(r));
+ assert.equal(h.run('busy'),false);assert.equal(h.run('activePlan'),null);assert.equal(h.run('pendingExecution'),'');assert.match(h.node('#notice').textContent,/重新预览/);
+});
+test('closed preview completion does not replace a newer dialog or lose the reviewed plan',async()=>{
+ const h=harness();h.run(`setBusy=v=>busy=v;previewPending=true;busy=true;modal('预览进度','等待');previewSession=dialogSession();modal('其他详情','保留');api=async()=>({id:'ready',hashes:['a']});`);
+ await h.run("pollPreview({id:'job',kind:'preview',status:'done',result_id:'ready'})");
+ assert.equal(h.node('#dialog-title').textContent,'其他详情');assert.equal(h.node('#dialog-body').innerHTML,'保留');assert.equal(h.run('activePlan.id'),'ready');assert.equal(h.run('busy'),false);
+});
+
+test('search shortcut respects typing, IME, modifiers and open dialogs',()=>{
+ const h=harness();let focused=0,prevented=0;const input=h.node('#cross-task-search');input.focus=()=>focused++;input.select=()=>{};input.getClientRects=()=>[{}];
+ h.c.document.querySelector=selector=>selector==='dialog[open]'?null:h.node(selector);h.run("page='crossseed'");
+ h.c.event={key:'/',target:{closest:()=>null},preventDefault(){prevented++;}};h.run('searchShortcut(event)');assert.equal(focused,1);assert.equal(prevented,1);
+ for(const extra of [{ctrlKey:true},{isComposing:true},{target:{closest:()=>({})}}]){h.c.event={key:'/',target:{closest:()=>null},preventDefault(){prevented++;},...extra};h.run('searchShortcut(event)');}
+ assert.equal(focused,1);h.c.document.querySelector=selector=>selector==='dialog[open]'?{}:h.node(selector);h.c.event={key:'/',target:{closest:()=>null}};h.run('searchShortcut(event)');assert.equal(focused,1);
+});
+
+test('clipboard fallback selects the exact path without interpreting it as markup',async()=>{
+ const h=harness();h.c.navigator={clipboard:{writeText:async()=>{throw Error('unavailable')}}};const field=h.node('#copy-path-value');let selected=false;field.focus=()=>{};field.select=()=>selected=true;
+ h.c.copyValue='\\\\NAS\\Media\\<movie>.mkv';await h.run('copyPath(copyValue)');assert.equal(field.value,h.c.copyValue);assert.equal(selected,true);assert.doesNotMatch(h.node('#dialog-body').innerHTML,/<movie>/);
+});
+
+test('late default preset loading never overrides choices made during the request',async()=>{
+ const h=harness();h.run(read('cross-tools.js'));h.run(`page='crossseed';crossTableReady=true;data.files_complete=true;globalThis.filter='initial';captureCrossFilters=()=>({query:filter});defaultPresetId='default';globalThis.finishPresets=null;api=()=>new Promise(r=>finishPresets=r);renderPresetOptions=()=>{};globalThis.applied=0;applyCrossPreset=()=>applied++;`);
+ const pending=h.run('loadCrossPresets()');h.run("filter='typed by user';crossInteractionRevision++");h.c.finishPresets({presets:[{id:'default'}]});await pending;assert.equal(h.c.applied,0);
+});
+
+test('default preset waits for table initialization and is applied only once',async()=>{
+ const h=harness();h.run(read('cross-tools.js'));h.run(`page='crossseed';data.files_complete=true;crossTableReady=false;defaultPresetId='default';api=async()=>({presets:[{id:'default'}]});renderPresetOptions=()=>{};globalThis.applied=0;applyCrossPreset=()=>applied++;`);
+ await h.run('loadCrossPresets()');assert.equal(h.c.applied,0);
+ h.run('crossTableReady=true;maybeApplyDefaultPreset();maybeApplyDefaultPreset()');assert.equal(h.c.applied,1);assert.equal(h.node('#cross-preset').value,'default');
+});
+test('a save lock survives closing and reopening the same editor',async()=>{
+ const h=harness();h.run(`globalThis.finishSave=null;modal('编辑一','');globalThis.firstSave=dialogAction('#editor',()=>{calls.push('first');return new Promise(r=>finishSave=r)},'same-resource');`);
+ const pending=h.run('firstSave()');h.run(`modal('编辑二','');globalThis.secondSave=dialogAction('#other-editor',()=>calls.push('second'),'same-resource');`);
+ await assert.rejects(h.run('secondSave()'),/上一项保存/);assert.equal(h.c.calls.length,1);
+ h.c.finishSave();await pending;await h.run('secondSave()');assert.deepEqual(Array.from(h.c.calls),['first','second']);
+});
+test('uncertain execution adopts only its matching job before normal result processing',async()=>{
+ const h=harness();h.run(`pendingExecution='reviewed';busy=true;setBusy=v=>busy=v;api=async()=>({id:'exec',plan_id:'reviewed',kind:'execute',status:'running',message:'processing'});`);
+ await h.run('poll()');assert.equal(h.run('pendingExecution'),'');assert.equal(h.run('lastJobId'),'exec');assert.equal(h.run('busy'),true);
+});
+test('unknown execution receipt does not reopen an unrelated old preview or retry execute',async()=>{
+ const h=harness();h.run(`pendingExecution='reviewed';busy=true;globalThis.scheduled=[];setTimeout=(fn,ms)=>scheduled.push(ms);api=async path=>{calls.push(path);if(path==='job')return {id:'old',kind:'preview',status:'done'};const error=Error('missing');error.status=404;throw error};`);
+ await h.run('poll()');assert.deepEqual(Array.from(h.c.calls),['job','history/reviewed']);assert.equal(h.run('busy'),true);assert.equal(h.run('activePlan'),null);assert.deepEqual(Array.from(h.c.scheduled),[3500]);
+});
+
+
+test('automatic preset never invalidates an existing orphan-file review',()=>{
+ const h=harness();h.run(read('cross-tools.js'));h.run(`page='crossseed';data.files_complete=true;crossTableReady=true;defaultPresetPending={id:'default',revision:0};activePlan={id:'orphan-review'};globalThis.applied=0;applyCrossPreset=()=>applied++;maybeApplyDefaultPreset();`);
+ assert.equal(h.c.applied,0);assert.equal(h.run('activePlan.id'),'orphan-review');
+});
+test('capturing filters before table construction does not call unavailable table methods',()=>{
+ const h=harness();h.run(read('cross-tools.js'));h.run('crossTable={}');assert.deepEqual(Array.from(h.run('captureCrossFilters().resource_sort')),[]);
 });

@@ -1,5 +1,7 @@
 'use strict';
 let crossPresets=[],crossPresetLoaded=false,crossPresetLoading=false;
+let crossInteractionRevision=0,defaultPresetPending=null,presetSortPending=null;
+let defaultPresetId='';try{defaultPresetId=localStorage.getItem('seedharbor.default-preset')||'';}catch{}
 let coverageSites=new Set(),coverageSort={field:'uniqueAmount',dir:-1};
 
 function selectionBenefit(groups){
@@ -35,9 +37,9 @@ function renderCrossBenefit(chosen){
   ['已选资源',`${number(s.count)} 份`,`${number(s.tasks)} 个任务`],
   ['去重占用',ready&&(!s.unknown||s.allocated)?bytes(s.allocated)+(s.unknown?' + 待核对':''):'未统计','按实际文件计一次'],
   ['预计可释放',ready&&(!s.unknown||s.reclaim)?bytes(s.reclaim)+(s.unknown?' + 待核对':''):'待核对','以审核清单为准'],
-  ['其他硬链接占用',ready?bytes(s.hardlinks):'待核对','仅删除本次路径不会释放']];
+  ['硬链接仍占用',ready?bytes(s.hardlinks):'待核对','其他硬链接仍在使用']];
  $('#cross-benefit').innerHTML=cards.map(([label,value,detail])=>`<div><span>${label}</span><strong>${value}</strong><small>${detail}</small></div>`).join('');
- $('#cross-benefit-note').textContent=(s.protected?`含 ${s.protected} 份受保护资源，审核时需额外确认。`:'')+(s.unknown&&ready?`${s.unknown} 份空间尚未核对。`:'')+(ready?'按缓存估算，最终以审核清单为准。':'预览时核对所选文件并计算空间收益。');
+ $('#cross-benefit-note').textContent=(s.protected?`含 ${s.protected} 份受保护资源，审核时需额外确认。`:'')+(s.unknown&&ready?`${s.unknown} 份空间尚未核对。`:'')+(s.hardlinks&&ready?'其他硬链接仍占用 '+bytes(s.hardlinks)+'。':'')+(ready?'空间为缓存估算；保留任务引用的文件不会删除，以预览核对为准。':'占用未知不代表没有文件；预览时核对实际文件及保留引用。');
 }
 function renderCoverage(){
  if(!$('#cross-coverage-panel').open)return;
@@ -57,22 +59,25 @@ function cleanColumnFilters(filters){
  return Object.fromEntries(Object.entries(filters).map(([field,r])=>[field,{query:r.query||'',min:r.min===''||r.min==null?null:Number(r.min),max:r.max===''||r.max==null?null:Number(r.max),values:r.values||[]}]));
 }
 function captureCrossFilters(){
- const sort=table=>table?.getSorters().map(s=>({field:s.field,dir:s.dir}))||[];
+ const sort=table=>typeof table?.getSorters==='function'?table.getSorters().map(s=>({field:s.field,dir:s.dir})):[];
  return {keep_sites:[...(crossSites||[])],site_hosts:Object.fromEntries((data?.sites||[]).map(s=>[s.id,s.hosts||[]])),resource_query:$('#cross-task-search').value,site_query:$('#cross-site-search').value,kind:$('#cross-kind').value,resource_filters:cleanColumnFilters(crossColumnFilters),site_filters:cleanColumnFilters(crossSiteColumnFilters),resource_sort:sort(crossTable),site_sort:crossStationSort,site_group:$('#cross-site-group').value};
 }
 function renderPresetOptions(selectedId=$('#cross-preset').value){
- $('#cross-preset').innerHTML='<option value="">未保存的筛选</option>'+crossPresets.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ $('#cross-preset').innerHTML='<option value="">未保存的筛选</option>'+crossPresets.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.id===defaultPresetId?' · 默认':''}</option>`).join('');
  $('#cross-preset').value=selectedId;updatePresetButtons();
 }
 function updatePresetButtons(){$('#cross-preset-manage').disabled=busy||!$('#cross-preset').value;$('#cross-preset').disabled=busy;$('#cross-preset-save').disabled=busy||!data?.files_complete;$('#cross-coverage-open').disabled=busy||!data?.files_complete;}
 async function loadCrossPresets(){
  if(crossPresetLoading)return;crossPresetLoading=true;
- try{crossPresets=(await api('filter-presets')).presets;crossPresetLoaded=true;renderPresetOptions();}
+ const before=crossInteractionRevision;
+ try{crossPresets=(await api('filter-presets')).presets;crossPresetLoaded=true;renderPresetOptions();
+  if(defaultPresetId&&crossPresets.some(p=>p.id===defaultPresetId)){defaultPresetPending={id:defaultPresetId,revision:before};maybeApplyDefaultPreset();}
+ }
  finally{crossPresetLoading=false;}
 }
 function renderCrossTools(){
- updatePresetButtons();renderCoverage();
- if(!crossPresetLoaded&&!crossPresetLoading&&token&&!$('#page-crossseed').classList.contains('hidden'))loadCrossPresets().catch(e=>toast('筛选方案读取失败：'+e.message));
+ updatePresetButtons();renderCoverage();maybeApplyDefaultPreset();
+ if(!crossPresetLoaded&&!crossPresetLoading&&data?.files_complete&&token&&!$('#page-crossseed').classList.contains('hidden'))loadCrossPresets().catch(e=>toast('筛选方案读取失败：'+e.message));
 }
 function openSavePreset(update=false){
  const existing=update?crossPresets.find(p=>p.id===$('#cross-preset').value):null;
@@ -100,13 +105,25 @@ function applyCrossPreset(){
  crossColumnFilters=structuredClone(f.resource_filters||{});crossSiteColumnFilters=structuredClone(f.site_filters||{});
  $('#cross-task-search').value=f.resource_query||'';$('#cross-site-search').value=f.site_query||'';$('#cross-kind').value=normalizeResourceKind(f.kind);$('#cross-only-selected').checked=false;
  renderCrossSeed();
- for(const [table,sorts]of [[crossTable,f.resource_sort]])if(table){const fields=new Set(table.getColumns().map(c=>c.getField()));table.setSort((sorts||[]).filter(s=>fields.has(s.field)).map(s=>({column:s.field,dir:s.dir})));}
+ presetSortPending=f.resource_sort||[];applyPresetSort();
  toast(`已载入“${p.name}”，待删勾选已清空。${f.kind&&f.kind!==normalizeResourceKind(f.kind)?'旧共享类型已合并为'+(normalizeResourceKind(f.kind)==='reuse'?'复用做种':'全部资源')+'。':''}${resolved.missing.length?` ${resolved.missing.length} 个旧站点当前不存在，已跳过。`:''}`);
 }
+function applyPresetSort(){
+ if(!crossTableReady||!presetSortPending)return;
+ const fields=new Set(crossTable.getColumns().map(c=>c.getField())),sorts=presetSortPending;presetSortPending=null;
+ crossTable.setSort(sorts.filter(s=>fields.has(s.field)).map(s=>({column:s.field,dir:s.dir})));
+}
+function maybeApplyDefaultPreset(){
+ if(!defaultPresetPending||!crossTableReady||busy||page!=='crossseed'||!data?.files_complete)return;
+ const pending=defaultPresetPending;defaultPresetPending=null;
+ if(pending.revision!==crossInteractionRevision||crossSelected.size||selected.size||orphans.size||activePlan)return;
+ $('#cross-preset').value=pending.id;applyCrossPreset();
+}
 function bindCrossTools(){
+ for(const event of ['input','change','click'])on('#page-crossseed',event,()=>{crossInteractionRevision++;});
  on('#cross-preset','change',()=>{updatePresetButtons();applyCrossPreset();});
  on('#cross-preset-save','click',()=>openSavePreset());
- on('#cross-preset-manage','click',()=>{const p=crossPresets.find(p=>p.id===$('#cross-preset').value);if(!p)return;modal('管理筛选方案',`<p><strong>${esc(p.name)}</strong></p><p class="muted">保存保留站点、筛选与排序，不保存待删勾选。</p><div class="actions"><button id="cross-preset-update" class="button primary">用当前筛选更新</button><button id="cross-preset-delete" class="text-button">删除方案</button></div>`);on('#cross-preset-update','click',()=>openSavePreset(true));on('#cross-preset-delete','click',deleteCrossPreset);});
+ on('#cross-preset-manage','click',()=>{const p=crossPresets.find(p=>p.id===$('#cross-preset').value);if(!p)return;modal('管理筛选方案',`<p><strong>${esc(p.name)}</strong></p><p class="muted">默认方案在打开资源页时载入；不覆盖已开始的选择，不保存待删勾选和保护确认。</p><div class="actions"><button id="cross-preset-update" class="button primary">用当前筛选更新</button><button id="cross-preset-default" class="text-button">${p.id===defaultPresetId?'取消默认':'设为默认'}</button><button id="cross-preset-delete" class="text-button">删除方案</button></div>`);on('#cross-preset-default','click',()=>{const next=defaultPresetId===p.id?'':p.id;try{localStorage.setItem('seedharbor.default-preset',next);}catch{throw Error('浏览器禁止本地存储，无法记住默认方案');}defaultPresetId=next;renderPresetOptions(p.id);$('#dialog').close();toast(next?'已设为此设备的默认筛选方案。':'已取消默认筛选方案。');});on('#cross-preset-update','click',()=>openSavePreset(true));on('#cross-preset-delete','click',deleteCrossPreset);});
  function deleteCrossPreset(){
   const p=crossPresets.find(p=>p.id===$('#cross-preset').value);if(!p)return;
   modal('删除筛选方案',`<p>删除“${esc(p.name)}”？当前筛选保持不变。</p><button id="preset-delete-confirm" class="button primary">删除方案</button>`);

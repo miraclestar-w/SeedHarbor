@@ -12,7 +12,8 @@ RUNTIME = {
     'qbclean/treemap.py', 'qbclean/diagnostics.py', 'qbclean/settings_transfer.py',
     'qbclean/static/treemap.js', 'qbclean/static/settings-tools.js', 'qbclean/static/tools.css',
     'qbclean/server.py', 'qbclean/runtime.py', 'qbclean/desktop.py', 'qbclean/desktop_check.py', 'qbclean/remote.py', 'qbclean/remote_windows.py',
-    'qbclean/static/index.html', 'qbclean/static/app.js', 'qbclean/static/tokens.css',
+    'qbclean/api/__init__.py', 'qbclean/api/updates.py', 'qbclean/api/diagnostics.py',
+    'qbclean/static/ui-state.js', 'qbclean/static/index.html', 'qbclean/static/app.js', 'qbclean/static/tokens.css',
     'qbclean/static/icons.svg', 'qbclean/static/help.html', 'qbclean/static/help.css',
     'qbclean/static/vendor/tabulator-6.7.1.min.js', 'qbclean/static/vendor/tabulator-6.7.1.min.css',
     'qbclean/static/vendor/tabulator-LICENSE', 'qbclean/static/vendor/lucide-LICENSE',
@@ -21,7 +22,7 @@ RUNTIME = {
 }
 DOCUMENTATION = {
     'docs/QUICKSTART.md', 'docs/DEPLOYMENT.md', 'docs/REFERENCE.md', 'docs/DEVELOPMENT.md',
-    'docs/ACCEPTANCE.md', 'docs/RELEASING.md', 'docs/RELEASE-NOTES.md', 'docs/DESKTOP.md',
+    'docs/ACCEPTANCE.md', 'docs/ROADMAP.md', 'docs/RELEASING.md', 'docs/RELEASE-NOTES.md', 'docs/DESKTOP.md',
     'docs/release-assets/README.md', 'docs/release-assets/01-overview.png',
     'docs/release-assets/02-resources.png', 'docs/release-assets/03-treemap.png',
     'docs/release-assets/04-light.png',
