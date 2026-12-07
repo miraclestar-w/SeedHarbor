@@ -242,16 +242,16 @@ def test_retained_transmission_task_blocks_file_delete_during_execution(tmp_path
     assert {t['hash'] for t in server.state.snapshot['torrents']} == {tr_id}
 
 
-def test_runtime_files_and_config_directory_are_excluded(tmp_path):
-    from qbclean.remote import scan, checked_file, record
+def test_runtime_files_and_config_directory_are_excluded(tmp_path, native_worker):
     from qbclean.server import scan_excludes
     directory = tmp_path/'transmission-config';directory.mkdir()
     resume = tmp_path/'task.resume';resume.write_text('daemon state')
     config = directory/'settings.json';config.write_text('daemon config')
     old = tmp_path/'old.torrent';old.write_bytes(b'd4:infod4:name1:xee')
     exclusions = scan_excludes({'protected_paths':[str(directory)]}, Policy())
-    result = scan([str(tmp_path)],exclusions)
-    assert [f['path'] for f in result['files']] == [str(old)]
+    result = native_worker.scan([str(tmp_path)],exclusions)
+    assert [f['path'] for f in result['files']] == [native_worker.validate(str(old))]
     for path in [resume,config]:
-        with pytest.raises(ValueError): checked_file(record(str(path),path.stat()),[str(tmp_path)],exclusions,remove=True)
+        with pytest.raises(ValueError):
+            native_worker.checked_file({'path': native_worker.validate(str(path))}, [str(tmp_path)], exclusions, remove=True)
         assert path.exists()

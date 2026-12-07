@@ -1,22 +1,14 @@
 """Native Win32 safety checks run in the Windows CI job, using temporary files."""
 import os
 import subprocess
-import sys
-import types
 import pytest
-from qbclean.ssh import worker_source
 
 pytestmark = pytest.mark.skipif(os.name != 'nt', reason='Requires native Windows file handles')
 
 
 @pytest.fixture
-def worker():
-    source = worker_source()
-    module = types.ModuleType('seedharbor_paths');exec(source['paths'], module.__dict__)
-    sys.modules['seedharbor_paths'] = module
-    namespace = {'__name__': 'worker_test'}
-    exec(source['common'], namespace);exec(source['windows'], namespace)
-    return namespace
+def worker(native_worker):
+    return native_worker.__dict__
 
 
 def test_scan_check_delete_and_empty_directory(worker, tmp_path):

@@ -219,7 +219,10 @@ def main(argv=None):
             sys.stderr = trace_log
         faulthandler.enable(file=trace_log)
         faulthandler.dump_traceback_later(120, file=trace_log)
-    temp = tempfile.TemporaryDirectory(prefix='seedharbor-desktop-check-') if report else None
+    # WebView2 releases its profile lock asynchronously after the window closes.
+    # The build runner owns the parent and removes any remainder after process exit.
+    temp = tempfile.TemporaryDirectory(prefix='seedharbor-desktop-check-', dir=report.parent,
+                                      ignore_cleanup_errors=True) if report else None
     backend = None
     try:
         if sys.platform not in ('darwin', 'win32') and not args.backend_test:

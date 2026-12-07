@@ -1,4 +1,5 @@
 import copy
+import os
 import time
 
 import pytest
@@ -7,7 +8,7 @@ from qbclean.cache import FILE_TTL, TRACKER_TTL, after_cleanup, merge_disk, merg
 from qbclean.engine import make_plan
 from qbclean.models import Policy, Selection
 from qbclean.qbit import QBClient
-from qbclean.remote import scan, stat_signature
+from qbclean.remote import stat_signature
 from test_engine import A, B, fixture_snapshot
 
 
@@ -117,69 +118,78 @@ def test_cleanup_preserves_known_results_but_requires_comparison_before_new_plan
     assert not refreshed['needs_refresh'] and qb.calls == []
 
 
-def test_disk_delta_detects_content_changes_even_when_directory_mtime_is_unchanged(tmp_path):
+def test_disk_delta_detects_content_changes_even_when_directory_mtime_is_unchanged(tmp_path, native_worker):
+    scan = native_worker.scan
+    norm = lambda p: native_worker.validate(str(p))
     a, b = tmp_path/'a.mkv', tmp_path/'b.mkv'
     a.write_bytes(b'old');b.write_bytes(b'unchanged')
     before = scan([str(tmp_path)], [])
     dir_mtime = tmp_path.stat().st_mtime_ns
     a.write_bytes(b'longer new content')
+    # Some Windows filesystems also update the directory timestamp on writes.
+    # Restore it so this checks file metadata rather than directory freshness.
+    os.utime(tmp_path, ns=(tmp_path.stat().st_atime_ns, dir_mtime))
     assert tmp_path.stat().st_mtime_ns == dir_mtime
     delta = scan([str(tmp_path)], [], {f['path']: stat_signature(f) for f in before['files']})
-    assert [f['path'] for f in delta['files']] == [str(a)]
+    assert [f['path'] for f in delta['files']] == [norm(a)]
     assert delta['sync_stats']['reused'] == 1
     merged = merge_disk(before, delta)
     assert len(merged['files']) == 2
-    assert next(f['size'] for f in merged['files'] if f['path'] == str(a)) == len(b'longer new content')
+    assert next(f['size'] for f in merged['files'] if f['path'] == norm(a)) == len(b'longer new content')
 
 
-def test_disk_delta_add_remove_exclude_and_skip_unchanged_torrent_parsing(tmp_path, monkeypatch):
-    from qbclean import remote
+def test_disk_delta_add_remove_exclude_and_skip_unchanged_torrent_parsing(tmp_path, monkeypatch, native_worker):
+    scan = native_worker.scan
+    norm = lambda p: native_worker.validate(str(p))
     torrent, removed = tmp_path/'a.torrent', tmp_path/'remove.txt'
     torrent.write_bytes(b'd4:infod4:name1:xee');removed.write_bytes(b'old')
     before = scan([str(tmp_path)], [])
     removed.unlink();(tmp_path/'new.mkv').write_bytes(b'new')
-    monkeypatch.setattr(remote, 'torrent_hashes', lambda p: pytest.fail('unchanged torrent must not be read again'))
+    monkeypatch.setattr(native_worker, 'torrent_hashes', lambda p: pytest.fail('unchanged torrent must not be read again'))
     known = {f['path']: stat_signature(f) for f in before['files']}
     delta = scan([str(tmp_path)], [], known)
-    assert delta['removed'] == [str(removed)] and delta['sync_stats']['reused'] == 1
+    assert delta['removed'] == [norm(removed)] and delta['sync_stats']['reused'] == 1
     merged = merge_disk(before, delta)
-    assert next(f for f in merged['files'] if f['path'] == str(torrent))['torrent_hash_v1']
+    assert next(f for f in merged['files'] if f['path'] == norm(torrent))['torrent_hash_v1']
     delta = scan([str(tmp_path)], [str(torrent)], known)
-    assert str(torrent) in delta['removed']
+    assert norm(torrent) in delta['removed']
 
 
-def test_disk_error_preserves_previous_rows_and_blocks_file_cleanup(tmp_path, monkeypatch):
-    from qbclean import remote
+def test_disk_error_preserves_previous_rows_and_blocks_file_cleanup(tmp_path, monkeypatch, native_worker):
+    scan = native_worker.scan
     path = tmp_path/'movie.mkv';path.write_bytes(b'content')
     before = scan([str(tmp_path)], [])
-    original = remote.os.lstat
+    # Windows validates pinned handles; POSIX validates lstat metadata.
+    owner, method = (native_worker, 'held') if os.name == 'nt' else (native_worker.os, 'lstat')
+    original = getattr(owner, method)
     def denied(p, *a, **k):
-        if str(p) == str(path):
+        if native_worker.validate(str(p)) == native_worker.validate(str(path)):
             raise PermissionError('denied')
         return original(p, *a, **k)
-    monkeypatch.setattr(remote.os, 'lstat', denied)
+    monkeypatch.setattr(owner, method, denied)
     delta = scan([str(tmp_path)], [], {f['path']: stat_signature(f) for f in before['files']})
     assert delta['errors'] and not delta['removed']
     assert merge_disk(before, delta)['files'] == before['files']
 
 
-def test_cached_paths_still_count_toward_scan_limit(tmp_path, monkeypatch):
-    from qbclean import remote
+def test_cached_paths_still_count_toward_scan_limit(tmp_path, monkeypatch, native_worker):
+    scan = native_worker.scan
     for i in range(3):
         (tmp_path/str(i)).write_bytes(b'content')
     before = scan([str(tmp_path)], [])
-    monkeypatch.setattr(remote, 'MAX_FILES', 1)
+    monkeypatch.setattr(native_worker, 'MAX_FILES', 1)
     delta = scan([str(tmp_path)], [], {f['path']: stat_signature(f) for f in before['files']})
     assert delta['errors'] and delta['sync_stats']['checked'] == 1
     assert len(merge_disk(before, delta)['files']) == 3
 
 
-def test_incremental_directory_inventory_merges_changes_and_removals(tmp_path):
-    from qbclean.remote import scan, stat_signature
+def test_incremental_directory_inventory_merges_changes_and_removals(tmp_path, native_worker):
+    scan = native_worker.scan
+    norm = lambda p: native_worker.validate(str(p))
     (tmp_path/'old').mkdir()
     initial=scan([str(tmp_path)],[])
     (tmp_path/'old').rmdir();(tmp_path/'new').mkdir()
     delta=scan([str(tmp_path)],[],{}, {d['path']:stat_signature(d) for d in initial['directories']})
     merged=merge_disk(initial,delta)
-    assert {d['path'] for d in merged['directories']}=={str(tmp_path),str(tmp_path/'new')}
-    assert str(tmp_path/'old') in delta['removed_directories']
+    assert {d['path'] for d in merged['directories']}=={norm(tmp_path),norm(tmp_path/'new')}
+    assert norm(tmp_path/'old') in delta['removed_directories']
