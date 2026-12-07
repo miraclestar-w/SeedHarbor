@@ -105,11 +105,15 @@ def prepare(output=None):
                       'Real NAS deletion', 'Docker (use the separate container CI job)'],
                   'published': False}
         (package_dir / 'release-report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+        # uv may create a hidden .gitignore in the build directory. Only publish
+        # the intended files so artifact upload filters cannot break SHA256SUMS.
+        files = [source, wheel, package_dir / 'requirements.lock',
+                 package_dir / 'RELEASE-NOTES.md', package_dir / 'release-report.json']
         checksums = [f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}'
-                     for p in sorted(package_dir.iterdir()) if p.is_file()]
+                     for p in sorted(files)]
         (package_dir / 'SHA256SUMS').write_text('\n'.join(checksums)+'\n', encoding='utf-8')
         output.mkdir(parents=True, exist_ok=True)
-        for path in package_dir.iterdir():
+        for path in [*files, package_dir / 'SHA256SUMS']:
             shutil.copyfile(path, output / path.name)
     print(f'\nVerified local candidate: {output}\nNothing was pushed or published.', flush=True)
     return output
