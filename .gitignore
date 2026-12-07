@@ -16,3 +16,8 @@ node_modules/
 *.key
 id_rsa
 id_ed25519
+
+# Owner-only collaboration and publishing notes stay local.
+/AGENTS.md
+/docs/FORUM-POST.md
+/docs/PUBLISHING-KIT.md

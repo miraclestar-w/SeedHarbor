@@ -62,6 +62,33 @@ def test_distribution_source_requires_first_use_docs_and_executable_launcher(tmp
     assert release_check.inspect_archive(path) == len(release_check.RUNTIME | release_check.SOURCE)
 
 
+@pytest.mark.parametrize('name', [
+    'AGENTS.md', 'docs/FORUM-POST.md', 'docs/PUBLISHING-KIT.md',
+    'docs/personal-draft.md', 'docs/release-assets/unreviewed.png',
+])
+def test_distribution_source_rejects_private_notes_and_unapproved_docs(tmp_path, name):
+    path = tmp_path / 'seedharbor.tar.gz'
+    source_archive(path, extra=tarfile.TarInfo('seedharbor-0.1.0/' + name))
+    with pytest.raises(ValueError, match='私人数据|公开清单'):
+        release_check.inspect_archive(path)
+
+
+def test_repository_check_ignores_local_files_but_rejects_tracked_extras(tmp_path):
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    (tmp_path / 'README.md').write_text('project')
+    (tmp_path / 'AGENTS.md').write_text('local instructions')
+    subprocess.run(['git', '-C', str(tmp_path), 'add', 'README.md'], check=True)
+    assert release_check.inspect_repository(tmp_path) == 1
+    subprocess.run(['git', '-C', str(tmp_path), 'add', 'AGENTS.md'], check=True)
+    with pytest.raises(ValueError, match='私人数据'):
+        release_check.inspect_repository(tmp_path)
+    subprocess.run(['git', '-C', str(tmp_path), 'rm', '--cached', 'AGENTS.md'], check=True, capture_output=True)
+    (tmp_path / 'publishing-notes.txt').write_text('private notes')
+    subprocess.run(['git', '-C', str(tmp_path), 'add', 'publishing-notes.txt'], check=True)
+    with pytest.raises(ValueError, match='发布范围'):
+        release_check.inspect_repository(tmp_path)
+
+
 @pytest.mark.parametrize('kind', ['symlink', 'escaping_path'])
 def test_distribution_source_rejects_links_and_escaping_paths(tmp_path, kind):
     path = tmp_path / 'seedharbor.tar.gz'

@@ -10,6 +10,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check tracked files against public project scope
+        run: python scripts/check_release.py --repository .
       - uses: astral-sh/setup-uv@v6
       - name: Audit locked runtime dependencies
         run: uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip -r requirements.lock

@@ -2,8 +2,11 @@ include README.md README.en.md CHANGELOG.md setup.py
 include LICENSE THIRD-PARTY-NOTICES.md SECURITY.md
 include uv.lock requirements.lock
 include start.sh start.cmd Dockerfile compose.yaml compose.image.yaml .env.example .dockerignore
-recursive-include docs *.md
-recursive-include docs/release-assets *.png
+include docs/QUICKSTART.md docs/DEPLOYMENT.md docs/DESKTOP.md docs/REFERENCE.md
+include docs/DEVELOPMENT.md docs/ACCEPTANCE.md docs/RELEASING.md docs/RELEASE-NOTES.md
+include docs/release-assets/README.md
+include docs/release-assets/01-overview.png docs/release-assets/02-resources.png
+include docs/release-assets/03-treemap.png docs/release-assets/04-light.png
 recursive-include scripts *.py *.mjs
 recursive-include packaging *.spec
 recursive-include tests *.py *.cjs
@@ -16,3 +19,4 @@ prune .pytest_cache
 prune node_modules
 global-exclude __pycache__ *.py[cod] .DS_Store *.log *.pem *.key id_rsa id_ed25519
 exclude .env
+exclude AGENTS.md docs/FORUM-POST.md docs/PUBLISHING-KIT.md

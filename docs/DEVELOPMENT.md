@@ -28,7 +28,7 @@ uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip -r requirements.lo
 
 CI 在 Python 3.11 / 3.12 下执行 macOS、Linux 和 Windows 回归，检查独立安装、依赖漏洞、两个架构的 Docker 启动，以及三个桌面目标的构建与原生窗口。验收范围与已知限制见 [验收记录](ACCEPTANCE.md)。
 
-较大的功能或修复验证后再提交。准备分发包时，先提交已审核改动，在干净工作区运行：
+准备分发包时，先提交已审核改动，在干净工作区运行：
 
 ```sh
 uv run --python 3.12 --no-project python scripts/prepare_release.py
@@ -54,6 +54,8 @@ compose.yaml          访问保护与持久化配置
 Python 模块名为 `qbclean`，发行包名为 `seedharbor`。品牌图标生成工具是 `scripts/build_brand_icons.py`；原始图不随项目分发。
 
 源码运行数据默认写入 `.local/`，可用 `QBCLEAN_DATA` 指定独立目录。该目录含私人连接设置、文件路径、任务缓存与执行记录，不能提交或打包。POSIX 数据目录使用 0700、文件使用 0600；Windows 继承所在目录的 ACL。密码只驻留进程内存，快照不保存完整 tracker URL、passkey 或磁力链接。
+
+个人草稿、宣传材料和本机协作说明也应留在忽略目录。公开文档采用明确的文件清单；新增项目文档时同步更新 `MANIFEST.in` 和 `scripts/check_release.py`，运行 `python scripts/check_release.py --repository .` 检查跟踪文件，再检查实际构建的分发包。
 
 ## 更新内置站点资料
 
