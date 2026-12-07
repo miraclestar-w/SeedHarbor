@@ -65,7 +65,7 @@ SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工
 | --- | --- | --- |
 | 桌面版 | macOS Apple 芯片 / Intel | 打开对应 DMG，将 `SeedHarbor.app` 拖入“应用程序” |
 | 桌面版 | Windows x64 | 完整解压，打开 `SeedHarbor.exe`；需要 WebView2 Runtime |
-| Docker | Linux amd64 / arm64、NAS、服务器 | 按下方步骤构建，使用浏览器访问 |
+| Docker | Linux amd64 / arm64、NAS、服务器 | 拉取镜像，使用浏览器访问 |
 | 源码 | macOS / Windows / Linux，Python 3.11+ | 运行 `./start.sh` 或 `start.cmd` |
 
 桌面版支持启动时检查更新，确认后下载、校验并自动重启；也可关闭检查。Docker 使用镜像更新并保留数据卷。
@@ -74,7 +74,7 @@ SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工
 
 ### Docker 快速启动
 
-下载或克隆源码后，在项目目录中复制配置：
+下载仓库中的 `compose.image.yaml` 和 `.env.example`，放到同一目录后复制配置：
 
 ```sh
 cp .env.example .env
@@ -83,12 +83,13 @@ cp .env.example .env
 编辑 `.env`，为 `SEEDHARBOR_PASSWORD` 设置至少 12 位的独立密码，然后启动：
 
 ```sh
-docker compose up -d --build
+docker compose -f compose.image.yaml pull
+docker compose -f compose.image.yaml up -d
 ```
 
 浏览器打开 `http://127.0.0.1:8765`。部署到 NAS 或服务器供局域网访问时，还需设置监听地址与允许的主机名，见 [部署说明](docs/DEPLOYMENT.md)。数据保存在独立 Docker 卷中。
 
-已有镜像访问权限时，可使用 `compose.image.yaml` 直接拉取预构建镜像，无需本机构建，步骤见 [镜像部署](docs/DEPLOYMENT.md#使用预构建镜像)。
+公开镜像无需 GitHub 登录。也可从源码构建，见 [部署说明](docs/DEPLOYMENT.md)。
 
 ## 开始使用
 

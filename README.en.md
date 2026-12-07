@@ -65,7 +65,7 @@ SeedHarbor is currently at **0.1.0rc2, a prerelease**. Desktop downloads are in 
 | --- | --- | --- |
 | Desktop | macOS Apple silicon / Intel | Open the matching DMG and drag `SeedHarbor.app` to Applications |
 | Desktop | Windows x64 | Extract the entire package and open `SeedHarbor.exe`; requires WebView2 Runtime |
-| Docker | Linux amd64 / arm64, NAS, servers | Build using the steps below and open in a browser |
+| Docker | Linux amd64 / arm64, NAS, servers | Pull the image and open in a browser |
 | Source | macOS / Windows / Linux, Python 3.11+ | Run `./start.sh` or `start.cmd` |
 
 Desktop builds can check for updates at startup, then download, verify, and restart after confirmation. Automatic checks can be disabled. Update Docker by pulling the image and recreating the container while retaining its data volume.
@@ -74,7 +74,7 @@ Desktop packages include Python. **The device storing your files still needs SSH
 
 ### Docker quick start
 
-After downloading or cloning the source, copy the configuration in the project directory:
+Download `compose.image.yaml` and `.env.example` from this repository into the same directory, then copy the configuration:
 
 ```sh
 cp .env.example .env
@@ -83,12 +83,13 @@ cp .env.example .env
 Edit `.env` and set `SEEDHARBOR_PASSWORD` to a unique password of at least 12 characters, then start:
 
 ```sh
-docker compose up -d --build
+docker compose -f compose.image.yaml pull
+docker compose -f compose.image.yaml up -d
 ```
 
 Open `http://127.0.0.1:8765` in your browser. For LAN access on a NAS or server, configure the bind address and allowed hostnames as described in the [deployment guide](docs/DEPLOYMENT.md). Application data is stored in a dedicated Docker volume.
 
-If you have image access, use `compose.image.yaml` to pull a prebuilt image without building locally. See [prebuilt image deployment](docs/DEPLOYMENT.md#使用预构建镜像).
+The public image does not require a GitHub login. Building from source is also supported; see the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Getting started
 

@@ -127,7 +127,9 @@ def extract_archive(archive, destination, system=None):
         if len(rows) > 20000 or total > 2 * 1024**3 or total > shutil.disk_usage(destination).free - 32 * 1024**2:
             raise ValueError('更新包展开后过大，或本机磁盘空间不足。')
         for row in rows:
-            raw = row.filename.rstrip('/')
+            # ZipInfo normalizes backslashes on Windows and truncates NULs.
+            # Validate its original archive name before using the parsed name.
+            raw = row.orig_filename.rstrip('/')
             parts = PurePosixPath(raw).parts
             if (not parts or raw.startswith('/') or '\\' in raw or any(p in ('', '.', '..') for p in raw.split('/')) or
                     any(p.rstrip(' .') != p or re.search(r'[<>:"|?*\x00-\x1f]', p) for p in parts)):

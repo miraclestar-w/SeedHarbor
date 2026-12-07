@@ -160,6 +160,7 @@ class UpdateManager:
             self.settings = {'auto_check': automatic, 'prereleases': prereleases}
             atomic_json(self.directory / 'update-settings.json', self.settings)
             self.release = None
+            self.check_started = 0
             self.status = 'idle'
             self.message = '更新偏好已保存'
         return self.public()

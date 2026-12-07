@@ -97,6 +97,9 @@ def archive(path, entries):
     with zipfile.ZipFile(path, 'w') as z:
         for name, body, mode in entries:
             row = zipfile.ZipInfo(name)
+            # Keep hostile bytes in the fixture on Windows as well; ZipInfo's
+            # constructor otherwise rewrites backslashes before we write it.
+            row.filename = row.orig_filename = name
             row.external_attr = mode << 16
             z.writestr(row, body)
 
@@ -176,6 +179,17 @@ def test_preferences_persist_without_triggering_network(context, monkeypatch):
     manager.desktop = True
     assert not manager.public()['auto_check']
     assert not manager.public()['prereleases']
+
+
+def test_trial_startup_blocks_settings_writes_and_host_checks(context, monkeypatch):
+    server, client, headers = context
+    server.state.shutting_down = True
+    monkeypatch.setattr(server.state.connection_status, 'check', lambda *a, **kw:pytest.fail('trial must not contact hosts'))
+    assert client.post('/api/connection/check', headers=headers).json()['deferred'] is True
+    assert client.delete('/api/filter-presets/nonexistent', headers=headers).status_code == 409
+    assert client.post('/api/updates/settings', headers=headers,
+                       json={'auto_check':False,'prereleases':False}).status_code == 409
+    assert not (server.DATA/'filter-presets.json').exists()
 
 
 def plan_fixture(tmp_path):

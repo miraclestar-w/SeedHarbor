@@ -88,7 +88,7 @@ git push origin v0.1.0rc2
 gh release create v0.1.0rc2 dist/candidate/seedharbor-0.1.0rc2.tar.gz dist/candidate/seedharbor-0.1.0rc2-py3-none-any.whl dist/candidate/requirements.lock dist/candidate/SHA256SUMS dist/candidate/release-report.json dist/candidate/RELEASE-NOTES.md --repo OWNER/REPO --verify-tag --draft --prerelease --title "SeedHarbor 0.1.0rc2 · 测试版" --notes-file dist/candidate/RELEASE-NOTES.md
 ```
 
-以上创建的是草稿。检查标题、附件、校验值和测试边界后，再在 GitHub 点击发布。给第一批测试者发送 Release 页面与 [上手指南](QUICKSTART.md)，有阻断问题时修复并发布 `rc2`，保留原版本记录，不替换已经公开的同名附件。
+以上创建的是草稿。检查标题、附件、校验值和测试边界后，再在 GitHub 点击发布。给第一批测试者发送 Release 页面与 [上手指南](QUICKSTART.md)，有阻断问题时修复并发布下一个版本，保留原版本记录，不替换已经公开的同名附件。
 
 在草稿中追加同一提交的三个桌面 ZIP、两个 Mac DMG 及各自 SHA256／报告。发布者签名、公证或 Windows 签名应在最终验收及校验值生成之前完成；签名会改变文件，不能沿用签名前的 SHA256。未完成实机验证或签名的平台在说明中明确标注，不用“全平台已测”描述。
 

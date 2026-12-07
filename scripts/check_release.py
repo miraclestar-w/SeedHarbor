@@ -19,7 +19,7 @@ RUNTIME = {
     'qbclean/data/site-profiles.json', 'qbclean/data/release-groups.json',
 }
 SOURCE = {
-    'pyproject.toml', 'setup.py', 'MANIFEST.in', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
+    'pyproject.toml', 'setup.py', 'MANIFEST.in', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'SECURITY.md',
     'uv.lock', 'requirements.lock', 'scripts/bootstrap.py',
     'start.sh', 'start.cmd', 'Dockerfile', 'compose.yaml', 'compose.image.yaml', '.env.example', '.dockerignore',
     'docs/QUICKSTART.md', 'docs/DEPLOYMENT.md', 'docs/REFERENCE.md', 'docs/DEVELOPMENT.md',

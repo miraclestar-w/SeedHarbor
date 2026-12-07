@@ -197,6 +197,8 @@ async def validation_error(request, exc):
 
 
 def settings_writable_required():
+    if state.shutting_down:
+        raise HTTPException(409, '应用正在启动更新或退出，请稍后操作')
     if (DATA / 'settings-import.pending.json').exists():
         raise HTTPException(409, '配置导入写入尚未完成，请重启服务恢复后继续操作。')
 
@@ -564,7 +566,7 @@ def connection_status():
 @app.post('/api/connection/check')
 def connection_check(force: bool = False):
     with state.lock:
-        if state.job and state.job.get('status') == 'running':
+        if state.shutting_down or state.job and state.job.get('status') == 'running':
             return {**state.connection_status.view(), 'deferred': True}
         config = state.connection.model_copy(deep=True)
         generation = state.connection_status.generation
