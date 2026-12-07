@@ -1,6 +1,6 @@
 # 测试与发布
 
-当前发布候选为 **0.1.0rc3 测试版**，Git 标签为 `v0.1.0rc3`。先通过下列验收，再创建 GitHub **Pre-release**。测试版不是所有平台、所有 NAS 都已通过实机验证的承诺。
+当前发布候选为 **0.1.0rc4 测试版**，Git 标签为 `v0.1.0rc4`。先通过下列验收，再创建 GitHub **Pre-release**。测试版不是所有平台、所有 NAS 都已通过实机验证的承诺。
 
 ## 1. 一条命令准备候选包
 
@@ -10,12 +10,12 @@
 uv run --python 3.12 --no-project python scripts/prepare_release.py
 ```
 
-Windows PowerShell 使用同一条命令。脚本为测试创建临时虚拟环境，不使用正在运行应用的环境、连接或 NAS 数据；下载依赖需要联网。失败会停止，成功后生成 `dist/0.1.0rc3/`：
+Windows PowerShell 使用同一条命令。脚本为测试创建临时虚拟环境，不使用正在运行应用的环境、连接或 NAS 数据；下载依赖需要联网。失败会停止，成功后生成 `dist/0.1.0rc4/`：
 
 | 文件 | 用途 |
 | --- | --- |
-| `seedharbor-0.1.0rc3.tar.gz` | 源码／Docker 构建；包含启动脚本、配置、文档和测试 |
-| `seedharbor-0.1.0rc3-py3-none-any.whl` | 已有 Python 环境时安装 |
+| `seedharbor-0.1.0rc4.tar.gz` | 源码／Docker 构建；包含启动脚本、配置、文档和测试 |
+| `seedharbor-0.1.0rc4-py3-none-any.whl` | 已有 Python 环境时安装 |
 | `requirements.lock` | 安装 wheel 前使用的带哈希依赖锁 |
 | `SHA256SUMS` | 核对每个附件是否完整 |
 | `RELEASE-NOTES.md` | 可直接用作 GitHub Release 正文 |
@@ -86,10 +86,10 @@ Windows 文件主机、ARM NAS、其他文件系统／SMB 环境必须各自记�
 git status --short
 git rev-parse HEAD
 
-git tag -a v0.1.0rc3 -m "SeedHarbor 0.1.0rc3"
-git push origin v0.1.0rc3
+git tag -a v0.1.0rc4 -m "SeedHarbor 0.1.0rc4"
+git push origin v0.1.0rc4
 
-gh release create v0.1.0rc3 dist/candidate/seedharbor-0.1.0rc3.tar.gz dist/candidate/seedharbor-0.1.0rc3-py3-none-any.whl dist/candidate/requirements.lock dist/candidate/SHA256SUMS dist/candidate/release-report.json dist/candidate/RELEASE-NOTES.md --repo OWNER/REPO --verify-tag --draft --prerelease --title "SeedHarbor 0.1.0rc3 · 测试版" --notes-file dist/candidate/RELEASE-NOTES.md
+gh release create v0.1.0rc4 dist/candidate/seedharbor-0.1.0rc4.tar.gz dist/candidate/seedharbor-0.1.0rc4-py3-none-any.whl dist/candidate/requirements.lock dist/candidate/SHA256SUMS dist/candidate/release-report.json dist/candidate/RELEASE-NOTES.md --repo OWNER/REPO --verify-tag --draft --prerelease --title "SeedHarbor 0.1.0rc4 · 测试版" --notes-file dist/candidate/RELEASE-NOTES.md
 ```
 
 以上创建的是草稿。检查标题、附件、校验值和测试边界后，再在 GitHub 点击发布。给第一批测试者发送 Release 页面与 [上手指南](QUICKSTART.md)，有阻断问题时修复并发布下一个版本，保留原版本记录，不替换已经公开的同名附件。
@@ -100,6 +100,6 @@ Docker 镜像通过前述 `publish-container` 工作流发布，填写同一已�
 
 ## 5. 后续版本
 
-例如使用 `uv version --no-sync 0.1.0rc3` 更新版本和锁文件，更新发布说明与变更记录，提交后重新执行步骤 1–4。准备正式版时，完成目标平台实测并确认没有阻断清理／引用核对／结果核实的问题，再改为 `0.1.0` 并发布正式 Release。
+例如使用 `uv version --no-sync 0.1.0rc4` 更新版本和锁文件，更新发布说明与变更记录，提交后重新执行步骤 1–4。准备正式版时，完成目标平台实测并确认没有阻断清理／引用核对／结果核实的问题，再改为 `0.1.0` 并发布正式 Release。
 
 源码包和 wheel 不捆绑 Python，也不是 macOS `.app` 或 Windows `.exe`。本项目尚未上传 PyPI；Docker 可使用 GHCR 预构建镜像或从源码构建。

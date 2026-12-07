@@ -1,6 +1,6 @@
 [project]
 name = "seedharbor"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 description = "SeedHarbor: review-first qBittorrent, Transmission and NAS cleanup"
 readme = "README.md"
 license = "MIT"

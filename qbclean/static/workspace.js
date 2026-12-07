@@ -107,6 +107,14 @@ function renderConnectionHealth(){
   const status=$('#settings-'+name+'-status');if(status){status.textContent=d.label+(v?.checked_at&&v.status!=='disabled'?' · '+time:'');status.className='settings-status '+d.state;}
  }
  $('#health-empty')?.classList.toggle('hidden',any);
+ const hasDownloader=(typeof downloaderWebUiUrl==='function')&&(Boolean(downloaderWebUiUrl('qb'))||Boolean(downloaderWebUiUrl('transmission')));
+ const addBtn=$('#add-torrent-button');if(addBtn){addBtn.classList.toggle('hidden',!hasDownloader);addBtn.disabled=busy;}
+ for(const key of ['qb','transmission']){
+  const link=$('#open-'+key+'-webui');if(!link)continue;
+  const href=typeof downloaderWebUiUrl==='function'?downloaderWebUiUrl(key):'';
+  link.classList.toggle('hidden',!href);
+  if(href)link.href=href;
+ }
  const recheck=$('#connection-recheck');if(recheck){recheck.disabled=connectionCheckPending||busy;recheck.textContent=connectionCheckPending?'检查中…':'检查连接';}
 }
 async function checkConnections(force=false,service=''){

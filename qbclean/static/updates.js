@@ -10,6 +10,8 @@ function updateView(info){
 function showUpdateStatus(info){
  updateInfo=info;const view=updateView(info);
  for(const id of ['update-version','updates-button']){const node=$('#'+id);if(node){node.textContent=(id==='updates-button'?'软件更新 · ':'')+view.label;node.classList.toggle('update-available',view.available);}}
+ const topBadge=$('#topbar-update-badge');
+ if(topBadge){topBadge.classList.toggle('hidden',!view.available);if(view.available){topBadge.textContent='↑ '+view.label;topBadge.title=`发现 ${view.label}，点击查看更新内容并安装`;}}
  if(!$('#dialog').open||dialogRevision!==updateDialogRevision||!$('#update-message'))return;
  $('#update-message').textContent=info.message||'';
  $('#update-version-current').textContent='当前版本 '+info.version;
@@ -73,6 +75,7 @@ async function openUpdates(){
 function initUpdates(info){
  showUpdateStatus(info);
  on('#updates-button','click',openUpdates);on('#update-version','click',openUpdates);
+ if($('#topbar-update-badge'))on('#topbar-update-badge','click',openUpdates);
  if(info?.auto_check)updateCheckTimer=setTimeout(()=>checkUpdates().catch(()=>{}),1200);
 }
 

@@ -231,3 +231,105 @@ class TransmissionClient(TorrentReader):
         raw = [self.raw_hash(h) for h in hashes]
         self.login()
         self.rpc('torrent-remove', {'ids': raw, 'delete-local-data': False})
+
+    def add_torrents(self, *, urls=(), files=(), save_path='', tags=(), paused=False):
+        self.login()
+        clean_tags = [t.strip() for t in tags if t.strip()]
+        added = 0
+        for url in urls:
+            args = {'filename': url, 'paused': bool(paused)}
+            if save_path:
+                args['download-dir'] = save_path
+            if clean_tags:
+                args['labels'] = clean_tags
+            self.rpc('torrent-add', args)
+            added += 1
+        for _, b64 in files:
+            args = {'metainfo': b64, 'paused': bool(paused)}
+            if save_path:
+                args['download-dir'] = save_path
+            if clean_tags:
+                args['labels'] = clean_tags
+            self.rpc('torrent-add', args)
+            added += 1
+        return {'added': added}
+
+    def update_labels(self, hashes, *, action, tags=(), old_tag='', new_tag=''):
+        rows = self.torrent_rows(['hashString', 'labels'], hashes)
+        clean_tags = [t.strip() for t in tags if t.strip()]
+        updated = 0
+        for row in rows:
+            raw = str(row.get('hash_string', '')).lower()
+            current = [str(x).strip() for x in (row.get('labels') or []) if str(x).strip()]
+            if action == 'add':
+                next_labels = list(dict.fromkeys([*current, *clean_tags]))
+            elif action == 'remove':
+                drop = set(clean_tags)
+                next_labels = [x for x in current if x not in drop]
+            elif action == 'replace':
+                old_t, new_t = old_tag.strip(), new_tag.strip()
+                if not old_t or not new_t:
+                    raise ValueError('请填写要替换的原标签和新标签')
+                next_labels = list(dict.fromkeys([new_t if x == old_t else x for x in current]))
+            elif action == 'set':
+                next_labels = list(dict.fromkeys(clean_tags))
+            else:
+                continue
+            if next_labels != current:
+                self.rpc('torrent-set', {'ids': [raw], 'labels': next_labels})
+                updated += 1
+        return {'updated': updated}
+
+    def replace_tracker(self, hashes, find, replace):
+        if not find or find == replace:
+            raise ValueError('请填写不同的查找内容与替换内容')
+        rows = self.torrent_rows(['hashString', 'trackers'], hashes)
+        updated_tasks, updated_trackers = 0, 0
+        for row in rows:
+            raw = str(row.get('hash_string', '')).lower()
+            pairs = []
+            for tr in row.get('trackers') or []:
+                orig = str(tr.get('announce', ''))
+                if find in orig and tr.get('id') is not None:
+                    new_url = orig.replace(find, replace)
+                    if new_url != orig:
+                        pairs.extend([tr['id'], new_url])
+            if pairs:
+                self.rpc('torrent-set', {'ids': [raw], 'trackerReplace': pairs})
+                updated_tasks += 1
+                updated_trackers += len(pairs) // 2
+        return {'updated_tasks': updated_tasks, 'updated_trackers': updated_trackers}
+
+    def add_trackers(self, hashes, urls):
+        self.login()
+        clean = [u.strip() for u in urls if u.strip()]
+        if not clean:
+            raise ValueError('请填写至少一个 Tracker 地址')
+        self.rpc('torrent-set', {'ids': [self.raw_hash(h) for h in hashes], 'trackerAdd': clean})
+        return {'updated_tasks': len(hashes), 'updated_trackers': len(hashes) * len(clean)}
+
+    def set_location(self, hashes, location, *, move=True, groups=None):
+        self.login()
+        if not hashes:
+            raise ValueError('未指定 Transmission 任务')
+        target = location.strip()
+        if not target:
+            raise ValueError('请填写目标目录')
+        if not move or not groups:
+            self.rpc('torrent-set-location', {'ids': [self.raw_hash(h) for h in hashes], 'location': target, 'move': bool(move)})
+            return {'moved': len(hashes)}
+        # For shared-file groups, move the physical data with the first task, then
+        # repoint sibling cross-seed tasks without colliding moves.
+        handled = set()
+        for group in groups:
+            members = [h for h in group if h in set(hashes) and h not in handled]
+            if not members:
+                continue
+            self.rpc('torrent-set-location', {'ids': [self.raw_hash(members[0])], 'location': target, 'move': True})
+            if len(members) > 1:
+                self.rpc('torrent-set-location', {'ids': [self.raw_hash(h) for h in members[1:]], 'location': target, 'move': False})
+            handled.update(members)
+        remaining = [h for h in hashes if h not in handled]
+        if remaining:
+            self.rpc('torrent-set-location', {'ids': [self.raw_hash(h) for h in remaining], 'location': target, 'move': True})
+        return {'moved': len(hashes)}

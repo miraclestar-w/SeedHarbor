@@ -21,7 +21,7 @@ def test_exact_parent_legacy_rot13_and_www_domains():
 
 
 def test_no_substring_guess_or_unlisted_sibling_domain():
-    for host in ("tracker.m-team.cc.evil.net", "notubits.club", "tracker.kame.gay", "192.168.1.1"):
+    for host in ("tracker.m-team.cc.evil.net", "notubits.club", "tracker.unlisted-kame.example", "192.168.1.1"):
         assert automatic_match(host)["match"] == "unknown"
 
 

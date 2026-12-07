@@ -61,6 +61,11 @@
 .connection-strip .health-pill strong{color:inherit}
 .connection-strip .health-pill:disabled{opacity:1;cursor:default}
 .connection-strip .health-pill:not(:disabled):hover{filter:brightness(1.13)}
+.health-group{display:inline-flex;align-items:center;gap:2px}
+.health-jump{display:inline-grid;place-items:center;min-width:28px;min-height:32px;padding:0 6px;border:1px solid var(--border-default);border-radius:8px;background:var(--bg-sidebar);color:var(--text-secondary);text-decoration:none;font-size:12px}
+.health-jump:hover{color:var(--text-primary);border-color:var(--accent-primary)}
+.connection-strip .health-pill.update-available{--health-bg:rgba(245,158,11,.18);--health-border:rgba(245,158,11,.6);--health-text:#fcd34d;font-weight:600}
+.torrent-action-dialog{width:min(620px,94vw)}
 .nav{border-radius:8px;padding:8px 12px;min-height:36px;line-height:20px;margin:4px 0;gap:8px}.nav.active{font-weight:500}
 .sidebar-bottom{margin-top:14px}
 .sidebar-bottom p{font-size:11px;line-height:1.6;margin-bottom:0}

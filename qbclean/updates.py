@@ -92,11 +92,18 @@ def select_release(rows, current, prereleases, system=None, arch=None):
     return max(candidates, key=lambda row: row[0])[1] if candidates else None
 
 
-def fetch_releases():
+def fetch_releases(cache_path=None):
     # Fixed HTTPS origin; no credentials, private query strings or arbitrary URL input.
+    cached = read_json(cache_path, {}) if cache_path else {}
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'SeedHarbor-update'}
+    if isinstance(cached, dict) and isinstance(cached.get('etag'), str) and isinstance(cached.get('rows'), list):
+        headers['If-None-Match'] = cached['etag']
     with httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False) as client:
-        with client.stream('GET', API_URL, params={'per_page': 100},
-                           headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'SeedHarbor-update'}) as response:
+        with client.stream('GET', API_URL, params={'per_page': 100}, headers=headers) as response:
+            if response.status_code == 304 and isinstance(cached.get('rows'), list):
+                return cached['rows']
+            if response.status_code == 403 and response.headers.get('x-ratelimit-remaining') == '0':
+                raise RuntimeError('当前网络访问 GitHub API 已达匿名速率上限（每小时 60 次），请稍后重试或直接打开发布页面。')
             if response.status_code in (401, 403, 404):
                 raise RuntimeError('暂时无法读取发布版本：仓库可能为私有、尚未开放访问，或 GitHub 请求受限。可稍后重试或打开发布页面。')
             response.raise_for_status()
@@ -108,7 +115,22 @@ def fetch_releases():
             rows = json.loads(body)
             if not isinstance(rows, list):
                 raise RuntimeError('发布信息格式不正确。')
+            etag = response.headers.get('etag')
+            if cache_path and etag:
+                try:
+                    atomic_json(cache_path, {'etag': etag, 'rows': rows})
+                except OSError:
+                    pass
             return rows
+
+
+_DEFAULT_FETCH_RELEASES = fetch_releases
+
+
+def _fetch_cached_releases(directory):
+    if fetch_releases is _DEFAULT_FETCH_RELEASES:
+        return fetch_releases(Path(directory) / 'updates/releases-cache.json')
+    return fetch_releases()
 
 
 def allowed_download_url(url, original):
@@ -176,7 +198,7 @@ class UpdateManager:
             self.status, self.message = 'checking', '正在检查 GitHub 发布版本…'
         def work():
             try:
-                release = select_release(fetch_releases(), self.version, self.public()['prereleases'])
+                release = select_release(_fetch_cached_releases(self.directory), self.version, self.public()['prereleases'])
                 with self.lock:
                     self.release = release
                     self.status = 'available' if release else 'current'
@@ -201,7 +223,7 @@ class UpdateManager:
             selected = dict(self.release)
             self.status, self.message = 'downloading', '正在核对发布信息…'
         try:
-            fresh = select_release(fetch_releases(), self.version, self.public()['prereleases'])
+            fresh = select_release(_fetch_cached_releases(self.directory), self.version, self.public()['prereleases'])
             if not fresh or any(fresh.get(k) != selected.get(k) for k in ('id', 'version', 'digest', 'size', 'url')):
                 raise ValueError('发布版本在确认后发生变化，请重新检查并确认。')
             from .desktop_update import prepare

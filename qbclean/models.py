@@ -188,3 +188,46 @@ class MediaConfirm(BaseModel):
 
 class MediaBatch(BaseModel):
     keys: list[str] = Field(default_factory=list, max_length=75)
+
+
+class TorrentFileUpload(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1, max_length=24 * 1024 * 1024)
+
+
+class TorrentAdd(BaseModel):
+    downloader: Literal['qb', 'transmission']
+    urls: list[str] = Field(default_factory=list, max_length=50)
+    files: list[TorrentFileUpload] = Field(default_factory=list, max_length=20)
+    save_path: str = Field(default='', max_length=1000)
+    category: str = Field(default='', max_length=120)
+    tags: list[str] = Field(default_factory=list, max_length=50)
+    paused: bool = False
+
+
+class BatchTagUpdate(BaseModel):
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    action: Literal['add', 'remove', 'replace', 'set'] = 'add'
+    tags: list[str] = Field(default_factory=list, max_length=50)
+    old_tag: str = Field(default='', max_length=120)
+    new_tag: str = Field(default='', max_length=120)
+    category: str | None = Field(default=None, max_length=120)
+
+
+class BatchTrackerUpdate(BaseModel):
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    site_id: str = Field(default='', max_length=250)
+    action: Literal['replace', 'add'] = 'replace'
+    find: str = Field(default='', max_length=500)
+    replace: str = Field(default='', max_length=500)
+    urls: list[str] = Field(default_factory=list, max_length=20)
+
+
+class BatchMoveLocation(BaseModel):
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    location: str = Field(min_length=1, max_length=1000)
+    include_shared: bool = True
+    move_files: bool = True

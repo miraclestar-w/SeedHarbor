@@ -1,0 +1,207 @@
+"""Downloader torrent companion actions: add, batch tags, batch trackers, and move location."""
+import base64
+
+from fastapi import APIRouter
+
+from ..engine import is_root, norm, safe_state
+from ..models import BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, TorrentAdd
+
+
+def create_router(*, current_state, idle_required, data_view, store_snapshot,
+                  qb_factory, tr_factory):
+    router = APIRouter()
+
+    def resolve_targets(hashes=(), resource_ids=(), site_id=''):
+        selected = set(hashes)
+        if resource_ids or site_id:
+            view = data_view()
+            if not view:
+                raise ValueError('请先读取下载器任务')
+            if resource_ids:
+                by_id = {g['id']: g for g in view['cross_seed']['resources']}
+                for rid in resource_ids:
+                    group = by_id.get(rid)
+                    if not group:
+                        raise ValueError('所选资源已变化，请刷新后重试')
+                    selected.update(group['hashes'])
+            if site_id:
+                for t in view['tasks']:
+                    if site_id in t.get('sites', ()):
+                        selected.add(t['hash'])
+        if not selected:
+            raise ValueError('请先选择要操作的任务或资源')
+        return sorted(selected)
+
+    @router.post('/api/torrents/add')
+    def add_torrents(req: TorrentAdd):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            config = state.connection.model_copy(deep=True)
+        urls = [u.strip() for u in req.urls if u.strip()]
+        if any(not u.startswith(('magnet:', 'http://', 'https://')) for u in urls):
+            raise ValueError('链接必须以 magnet:、http:// 或 https:// 开头')
+        raw_files, b64_files = [], []
+        total_bytes = 0
+        for item in req.files:
+            try:
+                decoded = base64.b64decode(item.content_base64, validate=True)
+            except ValueError:
+                raise ValueError(f'种子文件 {item.name} 编码无效') from None
+            total_bytes += len(decoded)
+            if total_bytes > 16 * 1024 * 1024:
+                raise ValueError('单次上传的种子文件总大小不能超过 16 MiB')
+            raw_files.append((item.name, decoded))
+            b64_files.append((item.name, item.content_base64))
+        if not urls and not raw_files:
+            raise ValueError('请输入磁力链接 / 种子地址，或选择本地 .torrent 文件')
+        if req.downloader == 'qb':
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('请先添加并配置 qBittorrent 连接')
+            client = qb_factory()(config)
+            try:
+                result = client.add_torrents(urls=urls, files=raw_files, save_path=req.save_path.strip(),
+                                             category=req.category.strip(), tags=req.tags, paused=req.paused)
+            finally:
+                client.close()
+        else:
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('请先添加并配置 Transmission 连接')
+            client = tr_factory()(config)
+            try:
+                result = client.add_torrents(urls=urls, files=b64_files, save_path=req.save_path.strip(),
+                                             tags=req.tags, paused=req.paused)
+            finally:
+                client.close()
+        with state.lock:
+            if state.snapshot:
+                store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                'refresh_reason': '已添加新种子，请同步下载器变化更新列表。'})
+        return {'ok': True, **result}
+
+    @router.post('/api/torrents/tags')
+    def batch_update_tags(req: BatchTagUpdate):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            hashes = resolve_targets(req.hashes, req.resource_ids)
+            config = state.connection.model_copy(deep=True)
+        qb_hashes = [h for h in hashes if not h.startswith('tr:')]
+        tr_hashes = [h for h in hashes if h.startswith('tr:')]
+        updated = 0
+        if qb_hashes:
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('qBittorrent 未连接或未配置')
+            qb = qb_factory()(config)
+            try:
+                updated += qb.update_tags(qb_hashes, action=req.action, tags=req.tags,
+                                          old_tag=req.old_tag, new_tag=req.new_tag, category=req.category)['updated']
+            finally:
+                qb.close()
+        if tr_hashes:
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                updated += tr.update_labels(tr_hashes, action=req.action, tags=req.tags,
+                                            old_tag=req.old_tag, new_tag=req.new_tag)['updated']
+            finally:
+                tr.close()
+        with state.lock:
+            if state.snapshot:
+                store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                'refresh_reason': '已修改任务标签或分类，正在等待同步刷新。'})
+        return {'ok': True, 'tasks': len(hashes), 'updated': updated}
+
+    @router.post('/api/torrents/trackers')
+    def batch_update_trackers(req: BatchTrackerUpdate):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            hashes = resolve_targets(req.hashes, req.resource_ids, req.site_id)
+            config = state.connection.model_copy(deep=True)
+        qb_hashes = [h for h in hashes if not h.startswith('tr:')]
+        tr_hashes = [h for h in hashes if h.startswith('tr:')]
+        updated_tasks, updated_trackers = 0, 0
+        if qb_hashes:
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('qBittorrent 未连接或未配置')
+            qb = qb_factory()(config)
+            try:
+                res = (qb.replace_tracker(qb_hashes, req.find, req.replace) if req.action == 'replace'
+                       else qb.add_trackers(qb_hashes, req.urls))
+                updated_tasks += res['updated_tasks']
+                updated_trackers += res['updated_trackers']
+            finally:
+                qb.close()
+        if tr_hashes:
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                res = (tr.replace_tracker(tr_hashes, req.find, req.replace) if req.action == 'replace'
+                       else tr.add_trackers(tr_hashes, req.urls))
+                updated_tasks += res['updated_tasks']
+                updated_trackers += res['updated_trackers']
+            finally:
+                tr.close()
+        with state.lock:
+            if state.snapshot:
+                store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                'refresh_reason': '已批量修改 Tracker，请同步下载器变化。'})
+        return {'ok': True, 'tasks': len(hashes), 'updated_tasks': updated_tasks, 'updated_trackers': updated_trackers}
+
+    @router.post('/api/torrents/move')
+    def batch_move_location(req: BatchMoveLocation):
+        target_dir = norm(req.location.strip(), fold=False)
+        if is_root(target_dir):
+            raise ValueError('不能将种子移动到系统根目录或磁盘根目录，请指定具体子目录')
+        state = current_state()
+        with state.lock:
+            idle_required()
+            base_hashes = set(resolve_targets(req.hashes, req.resource_ids))
+            view = data_view()
+            config = state.connection.model_copy(deep=True)
+            final_hashes = set(base_hashes)
+            shared_groups = []
+            if view:
+                for g in view['cross_seed']['resources']:
+                    members = set(g['hashes'])
+                    if members & base_hashes:
+                        if req.include_shared:
+                            final_hashes.update(members)
+                        shared_groups.append(g['hashes'])
+                task_by_hash = {t['hash']: t for t in view['tasks']}
+                for h in sorted(final_hashes):
+                    t = task_by_hash.get(h)
+                    if t and not safe_state(t):
+                        raise ValueError('所选任务（或共用同一文件的辅种任务）尚未完成或正在检查／移动，暂不能移动：' + t['name'])
+        qb_hashes = sorted(h for h in final_hashes if not h.startswith('tr:'))
+        tr_hashes = sorted(h for h in final_hashes if h.startswith('tr:'))
+        if qb_hashes and tr_hashes and req.move_files:
+            raise ValueError('所选资源同时被 qBittorrent 和 Transmission 共用；两个下载器路径可能不同，无法同时自动移动磁盘文件。请先在 NAS 侧移动文件，再分别勾选“仅修改指向目录”更新。')
+        moved = 0
+        if qb_hashes:
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('qBittorrent 未连接或未配置')
+            qb = qb_factory()(config)
+            try:
+                moved += qb.set_location(qb_hashes, target_dir)['moved']
+            finally:
+                qb.close()
+        if tr_hashes:
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                moved += tr.set_location(tr_hashes, target_dir, move=req.move_files, groups=shared_groups)['moved']
+            finally:
+                tr.close()
+        with state.lock:
+            if state.snapshot:
+                store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                'refresh_reason': '已提交移动保存目录，请等待下载器移动完成后同步下载器变化。'})
+        return {'ok': True, 'tasks': len(final_hashes), 'moved': moved,
+                'expanded_shared': len(final_hashes - base_hashes), 'location': target_dir}
+
+    return router

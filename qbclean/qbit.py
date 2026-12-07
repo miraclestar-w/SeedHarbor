@@ -109,6 +109,125 @@ class QBClient(TorrentReader):
         if r.status_code != 200:
             raise RuntimeError(f"移除任务失败：HTTP {r.status_code}")
 
+    def add_torrents(self, *, urls=(), files=(), save_path='', category='', tags=(), paused=False):
+        self.login()
+        data = {}
+        if urls:
+            data['urls'] = '\n'.join(urls)
+        if save_path:
+            data['savepath'] = save_path
+        if category:
+            data['category'] = category
+        clean_tags = [t.strip() for t in tags if t.strip()]
+        if clean_tags:
+            data['tags'] = ','.join(clean_tags)
+        if paused:
+            data['paused'] = 'true'
+            data['stopped'] = 'true'
+        uploads = [('torrents', (name, raw, 'application/x-bittorrent')) for name, raw in files]
+        r = self.client.post('api/v2/torrents/add', data=data, files=uploads or None)
+        if r.status_code != 200 or r.text.strip().lower() == 'fails.':
+            raise RuntimeError(f'qBittorrent 添加种子失败：HTTP {r.status_code}')
+        return {'added': len(urls) + len(files)}
+
+    def update_tags(self, hashes, *, action, tags=(), old_tag='', new_tag='', category=None):
+        self.login()
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        joined = "|".join(hashes)
+        clean_tags = [t.strip() for t in tags if t.strip()]
+        if action == 'add' and clean_tags:
+            r = self.client.post('api/v2/torrents/addTags', data={'hashes': joined, 'tags': ','.join(clean_tags)})
+            if r.status_code != 200:
+                raise RuntimeError(f'qBittorrent 添加标签失败：HTTP {r.status_code}')
+        elif action == 'remove' and clean_tags:
+            r = self.client.post('api/v2/torrents/removeTags', data={'hashes': joined, 'tags': ','.join(clean_tags)})
+            if r.status_code != 200:
+                raise RuntimeError(f'qBittorrent 移除标签失败：HTTP {r.status_code}')
+        elif action == 'replace':
+            old_t, new_t = old_tag.strip(), new_tag.strip()
+            if not old_t or not new_t:
+                raise ValueError('请填写要替换的原标签和新标签')
+            r1 = self.client.post('api/v2/torrents/removeTags', data={'hashes': joined, 'tags': old_t})
+            if r1.status_code != 200:
+                raise RuntimeError(f'qBittorrent 移除原标签失败：HTTP {r1.status_code}')
+            r2 = self.client.post('api/v2/torrents/addTags', data={'hashes': joined, 'tags': new_t})
+            if r2.status_code != 200:
+                raise RuntimeError(f'qBittorrent 写入新标签失败：HTTP {r2.status_code}')
+        elif action == 'set':
+            # Clear existing tags on target tasks then apply the requested set.
+            current = {t['hash']: t.get('tags', '') for t in self.infos() if t.get('hash') in set(hashes)}
+            existing = sorted({s.strip() for raw in current.values() for s in str(raw).split(',') if s.strip()})
+            if existing:
+                r1 = self.client.post('api/v2/torrents/removeTags', data={'hashes': joined, 'tags': ','.join(existing)})
+                if r1.status_code != 200:
+                    raise RuntimeError(f'qBittorrent 清空原标签失败：HTTP {r1.status_code}')
+            if clean_tags:
+                r2 = self.client.post('api/v2/torrents/addTags', data={'hashes': joined, 'tags': ','.join(clean_tags)})
+                if r2.status_code != 200:
+                    raise RuntimeError(f'qBittorrent 设置标签失败：HTTP {r2.status_code}')
+        if category is not None:
+            r = self.client.post('api/v2/torrents/setCategory', data={'hashes': joined, 'category': category.strip()})
+            if r.status_code != 200:
+                raise RuntimeError(f'qBittorrent 修改分类失败：HTTP {r.status_code}')
+        return {'updated': len(hashes)}
+
+    def replace_tracker(self, hashes, find, replace):
+        self.login()
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        if not find or find == replace:
+            raise ValueError('请填写不同的查找内容与替换内容')
+        updated_tasks, updated_trackers = 0, 0
+        for h in hashes:
+            rows = self.get('torrents/trackers', {'hash': h}).json()
+            touched = False
+            for row in rows:
+                orig = str(row.get('url', ''))
+                if not orig.startswith(('http://', 'https://', 'udp://')) or find not in orig:
+                    continue
+                new_url = orig.replace(find, replace)
+                if new_url == orig:
+                    continue
+                r = self.client.post('api/v2/torrents/editTracker', data={'hash': h, 'origUrl': orig, 'newUrl': new_url})
+                if r.status_code != 200:
+                    raise RuntimeError(f'qBittorrent 修改 Tracker 失败：HTTP {r.status_code}')
+                updated_trackers += 1
+                touched = True
+            if touched:
+                updated_tasks += 1
+        return {'updated_tasks': updated_tasks, 'updated_trackers': updated_trackers}
+
+    def add_trackers(self, hashes, urls):
+        self.login()
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        clean = [u.strip() for u in urls if u.strip()]
+        if not clean:
+            raise ValueError('请填写至少一个 Tracker 地址')
+        for h in hashes:
+            r = self.client.post('api/v2/torrents/addTrackers', data={'hash': h, 'urls': '\n'.join(clean)})
+            if r.status_code != 200:
+                raise RuntimeError(f'qBittorrent 添加 Tracker 失败：HTTP {r.status_code}')
+        return {'updated_tasks': len(hashes), 'updated_trackers': len(hashes) * len(clean)}
+
+    def set_location(self, hashes, location):
+        self.login()
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        if not location or not location.strip():
+            raise ValueError('请填写目标目录')
+        r = self.client.post('api/v2/torrents/setLocation', data={'hashes': '|'.join(hashes), 'location': location.strip()})
+        if r.status_code == 400:
+            raise ValueError('目标目录不能为空')
+        if r.status_code == 403:
+            raise RuntimeError('qBittorrent 无权限写入该目标目录，请检查目录权限')
+        if r.status_code == 409:
+            raise RuntimeError('qBittorrent 无法创建目标目录，请检查路径是否存在或权限是否正确')
+        if r.status_code != 200:
+            raise RuntimeError(f'qBittorrent 移动保存目录失败：HTTP {r.status_code}')
+        return {'moved': len(hashes)}
+
 
 def task_fingerprint(tasks, *, exact_progress=False):
     """Compare task identity, paths and completion without volatile progress.

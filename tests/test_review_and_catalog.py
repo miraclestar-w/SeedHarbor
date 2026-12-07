@@ -153,3 +153,151 @@ def test_server_plan_cleanup_validation_loc_and_connection_reset(tmp_path, monke
     server.state.connection.ssh_fingerprint = 'SHA256:xyz'
     r3 = client.post('/api/ssh/reset-fingerprint', headers=headers)
     assert r3.status_code == 200 and r3.json()['connection']['ssh_fingerprint'] == ''
+
+
+def test_torrent_add_batch_tags_and_batch_trackers_routes(tmp_path, monkeypatch):
+    import base64
+    monkeypatch.setenv('QBCLEAN_DATA', str(tmp_path / 'data'))
+    from qbclean import server
+    importlib.reload(server)
+    server.state.connection = Connection(
+        qb_enabled=True, qb_url='http://qb.local:8080',
+        transmission_enabled=True, transmission_url='http://tr.local:9091/transmission/rpc',
+    )
+    calls = []
+
+    class FakeQB:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def close(self):
+            pass
+
+        def add_torrents(self, **kw):
+            calls.append(('qb_add', kw))
+            return {'added': len(kw['urls']) + len(kw['files'])}
+
+        def update_tags(self, hashes, **kw):
+            calls.append(('qb_tags', hashes, kw))
+            return {'updated': len(hashes)}
+
+        def replace_tracker(self, hashes, find, replace):
+            calls.append(('qb_tr_replace', hashes, find, replace))
+            return {'updated_tasks': len(hashes), 'updated_trackers': len(hashes)}
+
+        def add_trackers(self, hashes, urls):
+            calls.append(('qb_tr_add', hashes, urls))
+            return {'updated_tasks': len(hashes), 'updated_trackers': len(hashes) * len(urls)}
+
+    class FakeTR:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def close(self):
+            pass
+
+        def add_torrents(self, **kw):
+            calls.append(('tr_add', kw))
+            return {'added': len(kw['urls']) + len(kw['files'])}
+
+        def update_labels(self, hashes, **kw):
+            calls.append(('tr_tags', hashes, kw))
+            return {'updated': len(hashes)}
+
+        def replace_tracker(self, hashes, find, replace):
+            calls.append(('tr_tr_replace', hashes, find, replace))
+            return {'updated_tasks': len(hashes), 'updated_trackers': len(hashes)}
+
+        def add_trackers(self, hashes, urls):
+            calls.append(('tr_tr_add', hashes, urls))
+            return {'updated_tasks': len(hashes), 'updated_trackers': len(hashes) * len(urls)}
+
+    monkeypatch.setattr(server, 'QBClient', FakeQB)
+    monkeypatch.setattr(server, 'TransmissionClient', FakeTR)
+    client = TestClient(server.app)
+    token = client.get('/api/bootstrap').json()['token']
+    headers = {'X-Local-Token': token}
+
+    # Add magnet + .torrent file to qBittorrent
+    r_add = client.post('/api/torrents/add', headers=headers, json={
+        'downloader': 'qb',
+        'urls': ['magnet:?xt=urn:btih:' + 'a' * 40],
+        'files': [{'name': 'demo.torrent', 'content_base64': base64.b64encode(b'd4:infod4:name4:testee').decode()}],
+        'save_path': '/downloads',
+        'category': 'movies',
+        'tags': ['保种'],
+        'paused': True,
+    })
+    assert r_add.status_code == 200 and r_add.json()['added'] == 2
+
+    # Batch replace tag across both qB and Transmission hashes
+    qb_h = 'a' * 40
+    tr_h = 'tr:' + 'b' * 40
+    r_tags = client.post('/api/torrents/tags', headers=headers, json={
+        'hashes': [qb_h, tr_h], 'action': 'replace', 'old_tag': '旧标签', 'new_tag': '新标签', 'category': '保种分类',
+    })
+    assert r_tags.status_code == 200 and r_tags.json()['updated'] == 2
+
+    # Batch replace tracker domain across both clients
+    r_tr = client.post('/api/torrents/trackers', headers=headers, json={
+        'hashes': [qb_h, tr_h], 'action': 'replace', 'find': 'old.tracker.test', 'replace': 'new.tracker.test',
+    })
+    assert r_tr.status_code == 200 and r_tr.json()['updated_tasks'] == 2 and r_tr.json()['updated_trackers'] == 2
+    assert any(c[0] == 'qb_tr_replace' for c in calls) and any(c[0] == 'tr_tr_replace' for c in calls)
+
+
+def test_batch_move_expands_shared_siblings_and_guards_cross_client(tmp_path, monkeypatch):
+    monkeypatch.setenv('QBCLEAN_DATA', str(tmp_path / 'data'))
+    from qbclean import server
+    importlib.reload(server)
+    h1, h2 = 'a' * 40, 'b' * 40
+    server.state.connection = Connection(
+        qb_enabled=True, qb_url='http://qb.local:8080',
+        transmission_enabled=True, transmission_url='http://tr.local:9091/transmission/rpc',
+    )
+    server.store_snapshot({
+        'captured_at': 1000, 'version': 'v5.0', 'files_complete': True, 'demo': False,
+        'torrents': [
+            {'hash': h1, 'name': 'Shared Movie', 'save_path': '/downloads/a', 'size': 100, 'progress': 1, 'state': 'uploading', 'client_id': 'qb'},
+            {'hash': h2, 'name': 'Shared Movie', 'save_path': '/downloads/a', 'size': 100, 'progress': 1, 'state': 'uploading', 'client_id': 'qb'},
+        ],
+        'files': {h1: [{'name': 'movie.mkv', 'size': 100}], h2: [{'name': 'movie.mkv', 'size': 100}]},
+        'trackers': [{'id': 't1', 'host': 'a.pt', 'hashes': [h1]}, {'id': 't2', 'host': 'b.pt', 'hashes': [h2]}],
+        'details': {}, 'detail_errors': {}, 'disk': None,
+    })
+    moved_calls = []
+
+    class FakeQB:
+        def __init__(self, conn):
+            pass
+
+        def close(self):
+            pass
+
+        def set_location(self, hashes, location):
+            moved_calls.append((hashes, location))
+            return {'moved': len(hashes)}
+
+    monkeypatch.setattr(server, 'QBClient', FakeQB)
+    client = TestClient(server.app)
+    token = client.get('/api/bootstrap').json()['token']
+    headers = {'X-Local-Token': token}
+
+    # Reject root target
+    bad = client.post('/api/torrents/move', headers=headers, json={'hashes': [h1], 'location': '/'})
+    assert bad.status_code == 400
+
+    # Selecting only h1 automatically expands to include shared sibling h2
+    ok = client.post('/api/torrents/move', headers=headers, json={'hashes': [h1], 'location': '/downloads/archive'})
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body['moved'] == 2 and body['expanded_shared'] == 1
+    assert moved_calls == [([h1, h2], '/downloads/archive')]
+
+    # Reject simultaneous cross-client physical move
+    cross = client.post('/api/torrents/move', headers=headers, json={
+        'hashes': [h1, 'tr:' + h2], 'location': '/downloads/archive', 'include_shared': False, 'move_files': True,
+    })
+    assert cross.status_code == 400
+
+
