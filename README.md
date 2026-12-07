@@ -59,7 +59,7 @@ SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工
 
 ## 安装
 
-当前为 **0.1.0rc1 预发布阶段**，尚无公开 Release。可从源码或 Docker 启动；桌面包的选择、构建与签名状态见 [桌面版说明](docs/DESKTOP.md)。
+当前为 **0.1.0rc1 测试版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。仓库和镜像当前私有，下载需要相应访问权限。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
 
 | 使用方式 | 平台 | 启动方式 |
 | --- | --- | --- |
@@ -85,6 +85,8 @@ docker compose up -d --build
 ```
 
 浏览器打开 `http://127.0.0.1:8765`。部署到 NAS 或服务器供局域网访问时，还需设置监听地址与允许的主机名，见 [部署说明](docs/DEPLOYMENT.md)。数据保存在独立 Docker 卷中。
+
+已有镜像访问权限时，可使用 `compose.image.yaml` 直接拉取预构建镜像，无需本机构建，步骤见 [镜像部署](docs/DEPLOYMENT.md#使用预构建镜像)。
 
 ## 开始使用
 

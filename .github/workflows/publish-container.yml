@@ -1,0 +1,190 @@
+name: publish-container
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full commit SHA already verified by checks
+        required: true
+        type: string
+      checks_run:
+        description: Successful checks workflow run ID for that commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: publish-container
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+      image: ${{ steps.verify.outputs.image }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Require successful checks for the exact source commit
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+          CHECKS_RUN: ${{ inputs.checks_run }}
+        run: |
+          python - <<'PY'
+          import json, os, re, urllib.request
+          commit, run = os.environ['SOURCE_COMMIT'], os.environ['CHECKS_RUN']
+          assert re.fullmatch(r'[0-9a-f]{40}', commit), 'Full commit SHA required'
+          assert re.fullmatch(r'[0-9]+', run), 'Numeric checks run ID required'
+          repo = os.environ['GITHUB_REPOSITORY']
+          request = urllib.request.Request(
+              f'https://api.github.com/repos/{repo}/actions/runs/{run}',
+              headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                       'Accept': 'application/vnd.github+json'})
+          with urllib.request.urlopen(request, timeout=30) as response:
+              result = json.load(response)
+          assert result['head_sha'] == commit, 'Checks were for another commit'
+          assert result['status'] == 'completed' and result['conclusion'] == 'success'
+          assert result['path'] == '.github/workflows/checks.yml'
+          assert result['event'] in {'push', 'workflow_dispatch'}
+          assert result['repository']['full_name'] == repo
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'commit={commit}\nimage=ghcr.io/{repo.lower()}\n')
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.verify.outputs.commit }}
+          persist-credentials: false
+      - name: Read the verified source version
+        id: version
+        run: |
+          python - <<'PY'
+          import os, re, tomllib
+          with open('pyproject.toml', 'rb') as source:
+              version = tomllib.load(source)['project']['version']
+          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:rc[0-9]+)?', version)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'version={version}\n')
+          PY
+  build:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.verify.outputs.image }}
+      VERSION: ${{ needs.verify.outputs.version }}
+      SOURCE_COMMIT: ${{ needs.verify.outputs.commit }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+      - name: Build the native image with repository attribution
+        run: |
+          docker build -t "$IMAGE:$VERSION-$ARCH" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$SOURCE_COMMIT" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" .
+      - name: Test the exact image before uploading
+        run: |
+          docker run -d --name seedharbor-test -p 127.0.0.1:8765:8765 \
+            --read-only --tmpfs /tmp:size=64m,mode=1777 --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            -e QBCLEAN_PASSWORD=temporary-ci-password \
+            -e QBCLEAN_ALLOWED_HOSTS=127.0.0.1 "$IMAGE:$VERSION-$ARCH"
+          python scripts/smoke_container.py
+          docker exec seedharbor-test python -c "import os; assert os.getuid() == 10001"
+          docker restart seedharbor-test
+          python scripts/smoke_container.py
+      - name: Upload the tested architecture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION-$ARCH"
+          mkdir -p digests
+          docker image inspect "$IMAGE:$VERSION-$ARCH" --format '{{index .RepoDigests 0}}' > "digests/$ARCH.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-digest-${{ matrix.arch }}
+          path: digests/
+          if-no-files-found: error
+      - name: Clean up test container and registry credentials
+        if: always()
+        run: |
+          docker rm -fv seedharbor-test || true
+          docker logout ghcr.io || true
+  publish:
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.verify.outputs.image }}
+      VERSION: ${{ needs.verify.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: container-digest-*
+          path: digests
+          merge-multiple: true
+      - name: Publish and verify the multi-platform version
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+            echo 'This version already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          python - <<'PY'
+          from pathlib import Path
+          import os, re
+          for arch in ('amd64', 'arm64'):
+              digest = (Path('digests') / f'{arch}.txt').read_text().strip()
+              assert re.fullmatch(re.escape(os.environ['IMAGE']) + r'@sha256:[0-9a-f]{64}', digest)
+          PY
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$(cat digests/amd64.txt)" "$(cat digests/arm64.txt)"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" --raw > manifest.json
+          python - <<'PY'
+          import json
+          with open('manifest.json') as source:
+              manifest = json.load(source)
+          assert {(p['platform']['os'], p['platform']['architecture']) for p in manifest['manifests']} == {('linux', 'amd64'), ('linux', 'arm64')}
+          PY
+          gh api "users/$GITHUB_REPOSITORY_OWNER/packages/container/seedharbor" \
+            --jq '{name,visibility,repository:.repository.full_name}' > package.json
+          python - <<'PY'
+          import json, os
+          with open('package.json') as source:
+              package = json.load(source)
+          assert package['repository'] == os.environ['GITHUB_REPOSITORY']
+          assert package['visibility'] == 'private', 'Review unexpected package visibility'
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
+              output.write(f"Private package: `{os.environ['IMAGE']}:{os.environ['VERSION']}`\n\nLinux amd64 and arm64 images passed native startup, authentication and restart checks.\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-publish-report
+          path: |
+            manifest.json
+            package.json
+            digests/
+          if-no-files-found: error
+      - name: Remove registry credentials
+        if: always()
+        run: docker logout ghcr.io

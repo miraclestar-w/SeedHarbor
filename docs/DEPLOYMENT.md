@@ -20,6 +20,27 @@ macOS 提示局域网访问权限时，允许实际运行的 Python／终端访�
 
 ## Docker：本机、NAS 或其他服务器
 
+### 使用预构建镜像
+
+镜像地址为 `ghcr.io/miraclestar-w/seedharbor:0.1.0rc1`，同一标签支持 Linux amd64 和 arm64。仓库与镜像当前私有；使用有读取权限的 GitHub 账号和具备 `read:packages` 权限的 classic PAT 登录 `ghcr.io`。令牌只在 Docker 登录密码提示中输入，不写进 Compose 或项目配置：
+
+```sh
+docker login ghcr.io -u YOUR_GITHUB_USERNAME
+```
+
+将仓库中的 `compose.image.yaml` 和 `.env.example` 放在同一目录，然后执行：
+
+```sh
+cp .env.example .env
+# 编辑 .env，填写自己的 SEEDHARBOR_PASSWORD（12–256 字符）
+docker compose -f compose.image.yaml pull
+docker compose -f compose.image.yaml up -d
+```
+
+该方式只拉取镜像，不构建源码；安全设置与下面的源码构建方式相同。若没有私有镜像权限，可在具有源码访问权限的设备上自行构建。后续镜像公开后，公开拉取不需要 GitHub 登录。
+
+### 从源码构建
+
 ```sh
 cp .env.example .env
 # 编辑 .env，填写自己的 SEEDHARBOR_PASSWORD（12–256 字符）

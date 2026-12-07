@@ -1,0 +1,23 @@
+services:
+  seedharbor:
+    image: ghcr.io/miraclestar-w/seedharbor:0.1.0rc1
+    ports:
+      - "${SEEDHARBOR_BIND_IP:-127.0.0.1}:${SEEDHARBOR_PORT:-8765}:8765"
+    environment:
+      QBCLEAN_PASSWORD: "${SEEDHARBOR_PASSWORD:?Set a private password of at least 12 characters in .env}"
+      QBCLEAN_ALLOWED_HOSTS: "${SEEDHARBOR_ALLOWED_HOSTS:-127.0.0.1,localhost}"
+      QBCLEAN_SECURE_COOKIE: "${SEEDHARBOR_SECURE_COOKIE:-0}"
+      QBCLEAN_TRUSTED_PROXIES: "${SEEDHARBOR_TRUSTED_PROXIES:-}"
+    volumes:
+      - seedharbor-data:/data
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+volumes:
+  seedharbor-data:

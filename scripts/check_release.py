@@ -20,7 +20,7 @@ RUNTIME = {
 SOURCE = {
     'pyproject.toml', 'setup.py', 'MANIFEST.in', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
     'uv.lock', 'requirements.lock', 'scripts/bootstrap.py',
-    'start.sh', 'start.cmd', 'Dockerfile', 'compose.yaml', '.env.example', '.dockerignore',
+    'start.sh', 'start.cmd', 'Dockerfile', 'compose.yaml', 'compose.image.yaml', '.env.example', '.dockerignore',
     'docs/QUICKSTART.md', 'docs/DEPLOYMENT.md', 'docs/REFERENCE.md', 'docs/DEVELOPMENT.md',
     'docs/ACCEPTANCE.md', 'docs/RELEASING.md', 'docs/RELEASE-NOTES.md',
     'scripts/prepare_release.py', 'scripts/verify_install.py', 'scripts/smoke_container.py',

@@ -59,7 +59,7 @@ Task and disk data are cached locally and synchronized on demand. SeedHarbor doe
 
 ## Installation
 
-SeedHarbor is currently at **0.1.0rc1, a prerelease**, with no public Release yet. You can run it from source or with Docker. See the [desktop guide](docs/DESKTOP.md) for package selection, build instructions, and signing status.
+SeedHarbor is currently at **0.1.0rc1, a prerelease**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). The repository and images are currently private and require access permission. See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
 
 | Option | Platform | Start |
 | --- | --- | --- |
@@ -85,6 +85,8 @@ docker compose up -d --build
 ```
 
 Open `http://127.0.0.1:8765` in your browser. For LAN access on a NAS or server, configure the bind address and allowed hostnames as described in the [deployment guide](docs/DEPLOYMENT.md). Application data is stored in a dedicated Docker volume.
+
+If you have image access, use `compose.image.yaml` to pull a prebuilt image without building locally. See [prebuilt image deployment](docs/DEPLOYMENT.md#使用预构建镜像).
 
 ## Getting started
 
