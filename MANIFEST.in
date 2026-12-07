@@ -1,4 +1,4 @@
-include README.md CHANGELOG.md
+include README.md CHANGELOG.md setup.py
 include LICENSE THIRD-PARTY-NOTICES.md
 include uv.lock requirements.lock
 include start.sh start.cmd Dockerfile compose.yaml .env.example .dockerignore

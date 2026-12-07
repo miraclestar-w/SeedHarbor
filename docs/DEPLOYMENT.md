@@ -96,7 +96,7 @@ Windows 文件主机需要启用 OpenSSH Server、安装 Python 3.11+ 并授予�
 
 直接删除需要 Windows 10/11 或相应 Windows Server 文件系统支持 `FileDispositionInfoEx` 的 POSIX 删除语义。文件正在写入、被独占打开、系统不支持所需操作或文件身份不可靠时，会停止并保留待处理项目。NTFS 目录联接、符号链接、云占位文件和开启大小写敏感的 Windows 目录不会作为可删路径；设备路径、ADS 数据流、整盘和 UNC 共享根目录也不接受。
 
-Windows 原生实现附带专用临时目录测试与 Windows CI 配置。当前开发机已验证 macOS、Linux 容器及跨平台路径规则；Windows 原生句柄删除尚待 Windows 测试环境验证，不能视为已在所有 Windows／SMB 文件系统实机验证。首次使用新的文件主机，应先用专门的测试目录确认预览、删除及核实结果。
+Windows 原生实现已在 Windows CI 的临时目录验证句柄删除、硬链接、目录联接拦截和文件变化保护。macOS 与 Linux 容器亦有独立验证；这些结果不能视为所有 Windows／SMB 文件系统均已实测。首次使用新的文件主机，应先用专门的测试目录确认预览、删除及核实结果。
 
 ## 磁盘容量与清理结果
 
