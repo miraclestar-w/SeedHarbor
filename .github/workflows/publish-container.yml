@@ -10,6 +10,10 @@ on:
         description: Successful checks workflow run ID for that commit
         required: true
         type: string
+      verify_existing:
+        description: Only verify an already published version; do not rebuild or push
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -70,6 +74,7 @@ jobs:
           PY
   build:
     needs: verify
+    if: ${{ !inputs.verify_existing }}
     strategy:
       fail-fast: false
       matrix:
@@ -130,6 +135,7 @@ jobs:
           docker logout ghcr.io || true
   publish:
     needs: [verify, build]
+    if: ${{ always() && needs.verify.result == 'success' && (needs.build.result == 'success' || inputs.verify_existing) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -137,9 +143,12 @@ jobs:
     env:
       IMAGE: ${{ needs.verify.outputs.image }}
       VERSION: ${{ needs.verify.outputs.version }}
+      SOURCE_COMMIT: ${{ needs.verify.outputs.commit }}
+      VERIFY_EXISTING: ${{ inputs.verify_existing }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.verify_existing }}
         with:
           pattern: container-digest-*
           path: digests
@@ -147,24 +156,50 @@ jobs:
       - name: Publish and verify the multi-platform version
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if docker manifest inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
-            echo 'This version already exists; refusing to replace it.' >&2
-            exit 1
-          fi
-          python - <<'PY'
+          if [ "$VERIFY_EXISTING" != 'true' ]; then
+            if docker manifest inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+              echo 'This version already exists; refusing to replace it.' >&2
+              exit 1
+            fi
+            python - <<'PY'
           from pathlib import Path
           import os, re
           for arch in ('amd64', 'arm64'):
               digest = (Path('digests') / f'{arch}.txt').read_text().strip()
               assert re.fullmatch(re.escape(os.environ['IMAGE']) + r'@sha256:[0-9a-f]{64}', digest)
           PY
-          docker buildx imagetools create -t "$IMAGE:$VERSION" "$(cat digests/amd64.txt)" "$(cat digests/arm64.txt)"
+            docker buildx imagetools create -t "$IMAGE:$VERSION" "$(cat digests/amd64.txt)" "$(cat digests/arm64.txt)"
+          fi
           docker buildx imagetools inspect "$IMAGE:$VERSION" --raw > manifest.json
           python - <<'PY'
-          import json
+          import json, os, subprocess
+          from pathlib import Path
           with open('manifest.json') as source:
               manifest = json.load(source)
-          assert {(p['platform']['os'], p['platform']['architecture']) for p in manifest['manifests']} == {('linux', 'amd64'), ('linux', 'arm64')}
+          images, proofs = {}, []
+          for entry in manifest['manifests']:
+              platform = entry.get('platform', {})
+              arch = platform.get('architecture')
+              if platform.get('os') == 'linux' and arch in {'amd64', 'arm64'}:
+                  assert arch not in images, 'Duplicate platform image'
+                  images[arch] = entry['digest']
+              else:
+                  assert platform == {'architecture': 'unknown', 'os': 'unknown'}
+                  assert entry.get('annotations', {}).get('vnd.docker.reference.type') == 'attestation-manifest'
+                  proofs.append(entry['annotations']['vnd.docker.reference.digest'])
+          assert set(images) == {'amd64', 'arm64'}, 'Required platform missing'
+          assert all(digest in images.values() for digest in proofs), 'Unrelated attestation'
+          Path('digests').mkdir(exist_ok=True)
+          for arch, digest in images.items():
+              reference = os.environ['IMAGE'] + '@' + digest
+              subprocess.run(['docker', 'pull', '--platform', f'linux/{arch}', reference], check=True)
+              image = json.loads(subprocess.check_output(['docker', 'image', 'inspect', reference]))[0]
+              assert image['Os'] == 'linux' and image['Architecture'] == arch
+              labels = image['Config']['Labels']
+              assert labels['org.opencontainers.image.revision'] == os.environ['SOURCE_COMMIT']
+              assert labels['org.opencontainers.image.source'] == 'https://github.com/' + os.environ['GITHUB_REPOSITORY']
+              assert labels['org.opencontainers.image.version'] == os.environ['VERSION']
+              (Path('digests') / f'{arch}.txt').write_text(reference + '\n')
           PY
           gh api "users/$GITHUB_REPOSITORY_OWNER/packages/container/seedharbor" \
             --jq '{name,visibility,repository:.repository.full_name}' > package.json
@@ -178,13 +213,14 @@ jobs:
               output.write(f"Private package: `{os.environ['IMAGE']}:{os.environ['VERSION']}`\n\nLinux amd64 and arm64 images passed native startup, authentication and restart checks.\n")
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: container-publish-report
           path: |
             manifest.json
             package.json
             digests/
-          if-no-files-found: error
+          if-no-files-found: warn
       - name: Remove registry credentials
         if: always()
         run: docker logout ghcr.io
