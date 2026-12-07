@@ -73,7 +73,14 @@ def verify_install(wheel, lock, *, report=None):
                     print(log.read()[-4000:], file=sys.stderr)
                     raise
                 finally:
-                    process.terminate()
+                    if os.name == 'nt' and process.poll() is None:
+                        # The installed .exe launcher owns a Python child.
+                        # End this isolated test's tree so the child releases
+                        # its data lock before TemporaryDirectory is removed.
+                        subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
+                                       check=True, capture_output=True, timeout=15)
+                    else:
+                        process.terminate()
                     try:
                         process.wait(timeout=10)
                     except subprocess.TimeoutExpired:

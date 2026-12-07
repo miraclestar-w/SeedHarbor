@@ -50,7 +50,7 @@ def test_hardlinks_delete_in_one_batch_with_correct_remaining_metadata(worker, t
     assert not any(path.exists() for path in paths)
 
 
-def test_hardlink_batch_still_rejects_changes_between_deletes(worker, tmp_path, monkeypatch):
+def test_hardlink_batch_denies_writes_between_deletes(worker, tmp_path, monkeypatch):
     first, second = tmp_path/'one', tmp_path/'two'
     first.write_bytes(b'content');os.link(first, second)
     root = worker['validate'](str(tmp_path))
@@ -59,14 +59,14 @@ def test_hardlink_batch_still_rejects_changes_between_deletes(worker, tmp_path, 
     def changed_after_first(*args, **kwargs):
         result = original(*args, **kwargs)
         if args[0]['path'].endswith('/one'):
-            before = second.stat()
-            second.write_bytes(b'changed')  # Same size, then restore write time.
-            os.utime(second, ns=(before.st_atime_ns, before.st_mtime_ns))
+            with pytest.raises(OSError):
+                second.write_bytes(b'changed')
+            assert second.read_bytes() == b'content'
         return result
     monkeypatch.setitem(worker, 'checked_file', changed_after_first)
     result = worker['dispatch']({'op': 'delete', 'roots': [root], 'files': files})
-    assert [r['ok'] for r in result['results']] == [True, False], result
-    assert not first.exists() and second.read_bytes() == b'changed'
+    assert [r['ok'] for r in result['results']] == [True, True], result
+    assert not first.exists() and not second.exists()
 
 
 def test_junction_is_not_scanned_or_deleted_through(worker, tmp_path):
@@ -82,6 +82,24 @@ def test_junction_is_not_scanned_or_deleted_through(worker, tmp_path):
         assert file.exists()
     finally:
         alias.rmdir()
+
+
+def test_pinned_directory_cannot_be_renamed(worker, tmp_path):
+    directory = tmp_path/'folder';directory.mkdir()
+    file = directory/'movie';file.write_bytes(b'keep')
+    with worker['held'](str(file)):
+        with pytest.raises(OSError):
+            directory.rename(tmp_path/'moved')
+    assert file.read_bytes() == b'keep'
+
+
+def test_open_writer_blocks_cleanup(worker, tmp_path):
+    file = tmp_path/'movie';file.write_bytes(b'keep')
+    root = worker['validate'](str(tmp_path))
+    item = worker['scan']([root], [])['files'][0]
+    with file.open('r+b'):
+        result = worker['dispatch']({'op': 'delete', 'roots': [root], 'files': [item]})
+    assert not result['results'][0]['ok'] and file.read_bytes() == b'keep'
 
 
 def test_nonempty_directory_and_root_remain(worker, tmp_path):

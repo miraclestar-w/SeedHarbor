@@ -77,7 +77,10 @@ def open_handle(path, *, delete=False, follow=False, observe_delete=False, read_
     # Omit FILE_SHARE_DELETE: other processes cannot rename/relink pinned objects.
     flags = 0x02000000 | (0 if follow else 0x00200000)  # backup semantics / open reparse point
     share = (1 if delete or observe_delete else 3) | (4 if observe_delete else 0)
-    access = 0x80 | (0x10000 if delete else 0) | (0x1 if read_directory else 0)
+    # Attribute-only opens do not participate in Windows share-access checks.
+    # Request FILE_READ_DATA / FILE_LIST_DIRECTORY to make our share restrictions
+    # effective. No content is read: inspection still uses metadata calls only.
+    access = 0x81 | (0x10000 if delete else 0)
     handle = kernel.CreateFileW(winpath(path), access, share, None, 3, flags, None)
     if handle == INVALID:
         winerror()
@@ -424,10 +427,22 @@ def dispatch(req):
             raise ValueError('禁止扫描或清理磁盘及共享根目录')
     if req.get('op') == 'delete':
         # Derive the observation path from this batch, never from client input.
-        remaining, files = {}, []
+        remaining, files, guards = {}, [], {}
         for item in reversed(req['files']):
             identity = (item.get('dev'), item.get('ino'))
+            if identity in remaining and identity not in guards:
+                guards[identity] = remaining[identity]
             files.append({**item, '_next_link': remaining.get(identity)})
             remaining[identity] = validate(item['path'])
         req = {**req, 'files': list(reversed(files))}
+        # NTFS timestamps can share a clock tick. Keep a surviving name open
+        # with writes denied across the entire batch, including the gap between
+        # checked_file calls. Timestamp comparison alone cannot protect that gap.
+        with ExitStack() as pinned:
+            for identity, path in guards.items():
+                handle = pinned.enter_context(held(path, observe_delete=True))
+                current = win_record(path, handle)
+                if (current['dev'], current['ino']) != identity:
+                    raise ValueError('剩余硬链接已被替换，已停止')
+            return posix_dispatch(req)
     return posix_dispatch(req)
