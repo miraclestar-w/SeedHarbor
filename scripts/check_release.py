@@ -18,10 +18,11 @@ RUNTIME = {
     'qbclean/data/site-profiles.json', 'qbclean/data/release-groups.json',
 }
 SOURCE = {
-    'pyproject.toml', 'setup.py', 'MANIFEST.in', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
+    'pyproject.toml', 'setup.py', 'MANIFEST.in', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
     'uv.lock', 'requirements.lock', 'scripts/bootstrap.py',
     'start.sh', 'start.cmd', 'Dockerfile', 'compose.yaml', '.env.example', '.dockerignore',
-    'docs/QUICKSTART.md', 'docs/DEPLOYMENT.md', 'docs/ACCEPTANCE.md', 'docs/RELEASING.md', 'docs/RELEASE-NOTES.md',
+    'docs/QUICKSTART.md', 'docs/DEPLOYMENT.md', 'docs/REFERENCE.md', 'docs/DEVELOPMENT.md',
+    'docs/ACCEPTANCE.md', 'docs/RELEASING.md', 'docs/RELEASE-NOTES.md',
     'scripts/prepare_release.py', 'scripts/verify_install.py', 'scripts/smoke_container.py',
     'scripts/check_release.py', 'tests/cleanup_lab.py', 'tests/test_cleanup_acceptance.py',
     'scripts/build_desktop.py', 'scripts/desktop_entry.py', 'packaging/desktop.spec', 'docs/DESKTOP.md',

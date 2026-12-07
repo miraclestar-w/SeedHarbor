@@ -123,7 +123,9 @@ MIT 许可、第三方声明、桌面指南、GitHub Release 正文、蜂巢帖�
 
 源码已推送私有 `miraclestar-w/SeedHarbor`，只发布当前脱敏源码树，早期私人开发历史留在本机。仓库包含必要源码、测试、文档、许可与构建配置，不含连接配置、NAS 快照、虚拟环境和清理记录。
 
-已运行并通过的独立作业：Mac Intel／Apple 芯片及 Windows x64 冻结包的后端和原生窗口验收；Linux amd64／arm64 原生 Docker 的受限启动、认证与重启；运行、桌面与构建依赖审计；macOS／Linux 的 Python 3.11／3.12 回归和独立安装。此前一轮 Windows Python 回归 **267 通过、6 项 POSIX 专用测试跳过**，前端 **98 通过**；Windows 包的独立安装结果以最终同提交 CI 和附件报告为准。
+提交 `259d537` 的 [完整 CI](https://github.com/miraclestar-w/SeedHarbor/actions/runs/47760625977) 共 **13 项作业全部通过**：Mac Intel／Apple 芯片及 Windows x64 冻结包的后端和原生窗口验收；Linux amd64／arm64 原生 Docker 的受限启动、认证与重启；运行、桌面与构建依赖审计；Python 3.11／3.12 的平台回归和独立安装；最终发布候选打包。
+
+macOS／Linux 回归各 **489 通过、11 项原生 Windows 测试跳过**；Windows 主机兼容与原生文件回归各 **269 通过、6 项 POSIX 专用测试跳过**；前端 **98 通过**。源码包解压后的专项验收 **30 通过**，wheel 独立安装通过。后续附件仍须来自最终提交自身完整通过的同一次 CI。
 
 修复 macOS 临时目录符号路径导致的安装隔离误报、Intel Mac OpenSSL 动态库冲突、Windows 测试退出时的 WebView2 文件锁，Windows 源码包启动脚本权限，以及安装验收中 Windows 启动器子进程未释放数据锁的问题。文件缓存测试改用当前系统实际执行器；未放宽 POSIX 路径检查。
 
