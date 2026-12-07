@@ -5,7 +5,7 @@ The web host bundles this stdlib-only source; it is not imported on POSIX hosts.
 """
 import ctypes
 import ntpath
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from ctypes import wintypes as wt
 from seedharbor_paths import normalize as validate, within, is_root
 
@@ -76,7 +76,7 @@ def final_path(handle):
 def open_handle(path, *, delete=False, follow=False, observe_delete=False, read_directory=False):
     # Omit FILE_SHARE_DELETE: other processes cannot rename/relink pinned objects.
     flags = 0x02000000 | (0 if follow else 0x00200000)  # backup semantics / open reparse point
-    share = (1 if delete else 3) | (4 if observe_delete else 0)
+    share = (1 if delete or observe_delete else 3) | (4 if observe_delete else 0)
     access = 0x80 | (0x10000 if delete else 0) | (0x1 if read_directory else 0)
     handle = kernel.CreateFileW(winpath(path), access, share, None, 3, flags, None)
     if handle == INVALID:
@@ -111,12 +111,14 @@ def ancestors(path):
 
 
 @contextmanager
-def held(path, *, delete=False, read_directory=False):
+def held(path, *, delete=False, read_directory=False, observe_delete=False):
     handles = []
     try:
         parts = ancestors(path)
         for i, part in enumerate(parts):
-            handle = open_handle(part, delete=delete and i == len(parts)-1, read_directory=read_directory and i == len(parts)-1)
+            handle = open_handle(part, delete=delete and i == len(parts)-1,
+                                 read_directory=read_directory and i == len(parts)-1,
+                                 observe_delete=observe_delete and i == len(parts)-1)
             handles.append(handle)
             if i < len(parts)-1 and not info(handle, 0, BasicInfo).attrs & DIRECTORY:
                 raise ValueError('父路径不是目录')
@@ -279,32 +281,36 @@ def checked_file(item, roots, excludes, remove=False, approved_paths=(), hard_ex
     if (is_root(path) or not any(path != r and within(path, r) for r in roots)
             or protected(path, hard_excludes) or path not in approved_paths and protected(path, excludes)):
         raise ValueError('文件不在允许删除的扫描范围内')
-    observer = None
-    try:
+    with ExitStack() as observers:
+        observer = None
+        next_link = item.get('_next_link') if remove else None
         with held(path, delete=remove) as handle:
             current = win_record(path, handle)
             if current['kind'] != 'file' or any(current[k] != item.get(k) for k in ('dev', 'ino', 'size', 'mtime_ns', 'ctime_ns', 'mode', 'nlink')):
                 raise ValueError('文件自预览后发生变化或不是普通文件')
             if remove:
-                if current['nlink'] > 1:
-                    observer = open_handle(path, observe_delete=True)
-                # POSIX disposition removes the name when the delete handle
-                # closes; a separate read handle observes remaining link metadata.
+                if next_link:
+                    # Observe a remaining approved name, not the name being
+                    # removed. Holding the removed name delays NTFS ChangeTime
+                    # until that last handle closes and produces a stale receipt.
+                    observer = observers.enter_context(held(next_link, observe_delete=True))
+                    other = win_record(next_link, observer)
+                    if any(other[k] != current[k] for k in ('dev', 'ino', 'size', 'mtime_ns', 'ctime_ns', 'mode', 'nlink')):
+                        raise ValueError('剩余硬链接自预览后发生变化，已停止')
+                # All handles to the removed name close before reading the
+                # remaining name. The observer continues to deny content writes.
                 flags = wt.DWORD(3)
                 if not kernel.SetFileInformationByHandle(handle, 21, ctypes.byref(flags), ctypes.sizeof(flags)):
                     winerror()
         if observer is not None:
             try:
-                after = win_record(path, observer)
+                after = win_record(next_link, observer)
                 current['after_unlink'] = {k: after[k] for k in ('nlink', 'ctime_ns')}
             except Exception as exc:
                 # A write happened: propagate an unknown receipt, so the durable
                 # journal reconciles paths instead of treating it as a failed unlink.
                 raise RuntimeError('删除已发送，但剩余硬链接元数据未读到，需核对结果') from exc
         return current
-    finally:
-        if observer is not None:
-            kernel.CloseHandle(observer)
 
 
 def remove_empty_directory(item, roots, excludes, approved_paths=(), hard_excludes=()):
@@ -416,4 +422,12 @@ def dispatch(req):
     if req.get('op') in ('scan', 'inspect_files', 'check', 'delete', 'rmdir'):
         if any(is_root(r) for r in req.get('roots', [])):
             raise ValueError('禁止扫描或清理磁盘及共享根目录')
+    if req.get('op') == 'delete':
+        # Derive the observation path from this batch, never from client input.
+        remaining, files = {}, []
+        for item in reversed(req['files']):
+            identity = (item.get('dev'), item.get('ino'))
+            files.append({**item, '_next_link': remaining.get(identity)})
+            remaining[identity] = validate(item['path'])
+        req = {**req, 'files': list(reversed(files))}
     return posix_dispatch(req)

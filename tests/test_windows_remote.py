@@ -37,14 +37,36 @@ def test_changed_and_retained_file_never_deleted(worker, tmp_path):
     assert path.exists()
 
 
-def test_hardlinks_delete_in_one_batch_with_correct_remaining_metadata(worker, tmp_path):
+@pytest.mark.parametrize('count', [2, 3])
+def test_hardlinks_delete_in_one_batch_with_correct_remaining_metadata(worker, tmp_path, count):
+    paths = [tmp_path/str(i) for i in range(count)]
+    paths[0].write_bytes(b'content')
+    for path in paths[1:]:
+        os.link(paths[0], path)
+    root = worker['validate'](str(tmp_path));files = worker['scan']([root], [])['files']
+    assert len(files) == count and all(f['nlink'] == count for f in files)
+    result = worker['dispatch']({'op': 'delete', 'roots': [root], 'files': files})
+    assert all(r['ok'] for r in result['results']) and len(result['results']) == count, result
+    assert not any(path.exists() for path in paths)
+
+
+def test_hardlink_batch_still_rejects_changes_between_deletes(worker, tmp_path, monkeypatch):
     first, second = tmp_path/'one', tmp_path/'two'
     first.write_bytes(b'content');os.link(first, second)
-    root = worker['validate'](str(tmp_path));files = worker['scan']([root], [])['files']
-    assert len(files) == 2 and all(f['nlink'] == 2 for f in files)
+    root = worker['validate'](str(tmp_path))
+    files = sorted(worker['scan']([root], [])['files'], key=lambda item: item['path'])
+    original = worker['checked_file']
+    def changed_after_first(*args, **kwargs):
+        result = original(*args, **kwargs)
+        if args[0]['path'].endswith('/one'):
+            before = second.stat()
+            second.write_bytes(b'changed')  # Same size, then restore write time.
+            os.utime(second, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return result
+    monkeypatch.setitem(worker, 'checked_file', changed_after_first)
     result = worker['dispatch']({'op': 'delete', 'roots': [root], 'files': files})
-    assert all(r['ok'] for r in result['results']) and len(result['results']) == 2
-    assert not first.exists() and not second.exists()
+    assert [r['ok'] for r in result['results']] == [True, False], result
+    assert not first.exists() and second.read_bytes() == b'changed'
 
 
 def test_junction_is_not_scanned_or_deleted_through(worker, tmp_path):
