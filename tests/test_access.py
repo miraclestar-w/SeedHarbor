@@ -1,8 +1,9 @@
 import importlib
+import re
 import time
 
 import pytest
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
 from qbclean.access import Access
@@ -23,6 +24,74 @@ def protected(tmp_path, monkeypatch):
 
 def sign_in(client):
     return client.post('/auth/login', json={'password': 'test-only-long-password'})
+
+
+def api_operations(routes, prefix=''):
+    for route in routes:
+        included = getattr(route, 'original_router', None)
+        if included is not None:
+            yield from api_operations(included.routes, prefix + route.include_context.prefix)
+        elif hasattr(route, 'routes'):
+            yield from api_operations(route.routes, prefix + route.path)
+        else:
+            path = prefix + getattr(route, 'path', '')
+            if path.startswith('/api/'):
+                for method in sorted(getattr(route, 'methods', ())):
+                    yield method, path
+
+
+def test_api_inventory_includes_nested_hidden_routes_and_all_methods():
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    parent = APIRouter(prefix='/api')
+    child = APIRouter()
+
+    @child.api_route('/hidden/{ident}', methods=['GET', 'POST', 'DELETE'], include_in_schema=False)
+    def hidden(ident: str):
+        return ident
+
+    parent.include_router(child, prefix='/nested')
+    app.include_router(parent, prefix='/v1')
+    # Mount prefixes count too; this is deliberately absent from OpenAPI.
+    root = FastAPI()
+    root.mount('/api/test', app)
+    assert set(api_operations(root.routes)) == {
+        (method, '/api/test/v1/api/nested/hidden/{ident}') for method in ('GET', 'POST', 'DELETE')
+    }
+
+
+def test_every_registered_api_operation_rejects_before_business_dispatch(protected, monkeypatch):
+    server, client = protected
+    operations = set(api_operations(server.app.routes))
+    schema = {
+        (method.upper(), path)
+        for path, methods in server.app.openapi()['paths'].items() if path.startswith('/api/')
+        for method in methods if method.upper() in {'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE'}
+    }
+    assert schema and schema <= operations
+    assert ('GET', '/api/bootstrap') in operations
+    original_dispatch = server.app.router.middleware_stack
+    allow_bootstrap = False
+
+    async def dispatch_tripwire(scope, receive, send):
+        if scope['type'] == 'http' and scope['path'].startswith('/api/'):
+            assert allow_bootstrap and scope['path'] == '/api/bootstrap', (
+                'Unauthorized request reached API dispatch: ' + scope['method'] + ' ' + scope['path'])
+        await original_dispatch(scope, receive, send)
+
+    monkeypatch.setattr(server.app.router, 'middleware_stack', dispatch_tripwire)
+    for method, template in sorted(operations):
+        path = re.sub(r'\{[^}]+\}', 'isolation-probe', template)
+        response = client.request(method, path)
+        assert response.status_code == 401, (method, template, response.status_code)
+        assert response.headers['cache-control'] == 'no-store'
+
+    assert sign_in(client).status_code == 200
+    allow_bootstrap = True
+    for method, template in sorted(operations):
+        path = re.sub(r'\{[^}]+\}', 'isolation-probe', template)
+        response = client.request(method, path)
+        expected = 200 if (method, template) == ('GET', '/api/bootstrap') else 403
+        assert response.status_code == expected, (method, template, response.status_code)
 
 
 def test_no_private_bootstrap_or_static_page_before_login(protected):

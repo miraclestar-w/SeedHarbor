@@ -81,7 +81,8 @@ class DesktopServer:
             self.server = uvicorn.Server(uvicorn.Config(server.app, host='127.0.0.1',
                 port=self.listener.getsockname()[1], workers=1, access_log=False,
                 proxy_headers=False, log_config=None, log_level='error',
-                loop='asyncio', http='h11', ws='none', timeout_graceful_shutdown=10))
+                loop='asyncio', http='h11', ws='none', timeout_graceful_shutdown=2,
+                timeout_keep_alive=2))
             self.ready.set()
             if not self.stopping.is_set():
                 self.server.run(sockets=[self.listener])
@@ -107,12 +108,18 @@ class DesktopServer:
             return True
         return self.ready.is_set() and self.module is not None and reserve_shutdown(self.module.state)
 
-    def stop(self):
+    def begin_stop(self):
         self.stopping.set()
         if self.server:
             self.server.should_exit = True
+
+    def stop(self):
+        self.begin_stop()
         if self.thread.ident:
-            self.thread.join()
+            self.thread.join(timeout=1.2)
+            if self.thread.is_alive() and self.server:
+                self.server.force_exit = True
+                self.thread.join(timeout=1.2)
         self.listener.close()
 
 
@@ -157,6 +164,7 @@ def run_window(backend, directory, *, smoke_report=None, update_trial=None):
     failed = threading.Event()
     def closing():
         if failed.is_set() or backend.can_close():
+            backend.begin_stop()
             return True
         # Close is cancelled even if native notification fails; never stop a cleanup.
         def notify():

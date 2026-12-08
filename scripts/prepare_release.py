@@ -15,12 +15,13 @@ import xml.etree.ElementTree as ET
 
 from check_release import inspect_archive
 from verify_install import verify_install
+from test_ui import test_files
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_TESTS = [
     'access', 'paths', 'windows_remote', 'qbit', 'transmission', 'cache', 'engine', 'server',
     'sites', 'site_profiles', 'qb_labels', 'connection_status', 'results', 'results_integration',
-    'treemap', 'settings_transfer', 'diagnostics', 'distribution', 'desktop', 'updates',
+    'treemap', 'settings_transfer', 'diagnostics', 'distribution', 'desktop', 'updates', 'test_isolation',
 ]
 
 
@@ -75,7 +76,7 @@ def prepare(output=None):
         run('Python regression tests', [str(python), '-m', 'pytest', '-q', *tests, '--junitxml', str(temp / 'python-tests.xml')])
         suite = ET.parse(temp / 'python-tests.xml').getroot().find('testsuite')
         steps[-1]['results'] = {key: int(suite.get(key, 0)) for key in ('tests', 'failures', 'errors', 'skipped')}
-        ui_tests = sorted(str(path) for path in (ROOT / 'tests').glob('*_ui.cjs'))
+        ui_tests = list(map(str, test_files(ROOT)))
         run('Frontend regression tests', ['node', '--test', '--test-reporter=dot', *ui_tests])
         run('Build source and wheel', ['uv', 'build', '--quiet', '--out-dir', str(package_dir)])
         wheel, = package_dir.glob('*.whl')

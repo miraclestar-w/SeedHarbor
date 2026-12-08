@@ -10,6 +10,8 @@ import zipfile
 
 import pytest
 
+from qbclean.credentials import KEY_FILE, STORE_FILE
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('release_check', ROOT / 'scripts/check_release.py')
 release_check = importlib.util.module_from_spec(spec)
@@ -40,6 +42,51 @@ def test_distribution_requires_runtime_assets_and_accepts_complete_wheel(tmp_pat
     assert release_check.inspect_archive(path) == len(release_check.RUNTIME)
 
 
+def test_ui_runner_discovers_future_suites_and_rejects_empty_collection(tmp_path, monkeypatch):
+    runner = load_script('test_ui', monkeypatch)
+    with pytest.raises(RuntimeError, match='No frontend'):
+        runner.test_files(tmp_path)
+    tests = tmp_path / 'tests'
+    tests.mkdir()
+    for name in ('test_existing_ui.cjs', 'test_future_ui.cjs', 'fixture.cjs'):
+        (tests / name).write_text('', encoding='utf-8')
+    assert [p.name for p in runner.test_files(tmp_path)] == ['test_existing_ui.cjs', 'test_future_ui.cjs']
+
+
+@pytest.mark.parametrize('value', [
+    b'-----BEGIN ' + b'OPENSSH PRIVATE KEY-----',
+    b'ghp_' + b'x' * 36,
+    b'github_pat_' + b'x' * 60,
+    b'https://tracker.invalid/announce?passkey=' + b'a' * 32,
+])
+def test_renamed_credentials_are_rejected_without_echoing_secret(tmp_path, value):
+    private = 'qbclean/data/innocent.txt'
+    with pytest.raises(ValueError, match='凭据特征') as error:
+        release_check.inspect_content(private, value)
+    assert value.decode() not in str(error.value)
+    wheel = tmp_path / 'sample.whl'
+    with zipfile.ZipFile(wheel, 'w') as archive:
+        for name in release_check.RUNTIME:
+            archive.writestr(name, '')
+        archive.writestr(private, value)
+    with pytest.raises(ValueError, match='凭据特征'):
+        release_check.inspect_archive(wheel)
+    source = tmp_path / 'sample.tar.gz'
+    with tarfile.open(source, 'w:gz') as archive:
+        member = tarfile.TarInfo('package/' + private)
+        member.size = len(value)
+        archive.addfile(member, io.BytesIO(value))
+    with pytest.raises(ValueError, match='凭据特征'):
+        release_check.inspect_archive(source)
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    target = tmp_path / private
+    target.parent.mkdir(parents=True)
+    target.write_bytes(value)
+    subprocess.run(['git', '-C', str(tmp_path), 'add', private], check=True)
+    with pytest.raises(ValueError, match='凭据特征'):
+        release_check.inspect_repository(tmp_path)
+
+
 def source_archive(path, *, omit=(), executable=True, extra=None):
     with tarfile.open(path, 'w:gz') as archive:
         for name in (release_check.RUNTIME | release_check.SOURCE) - set(omit):
@@ -48,6 +95,24 @@ def source_archive(path, *, omit=(), executable=True, extra=None):
             archive.addfile(item, io.BytesIO())
         if extra:
             archive.addfile(extra)
+
+
+@pytest.mark.parametrize('name', [KEY_FILE, STORE_FILE, KEY_FILE.upper(), STORE_FILE.upper(),
+                                f'.{KEY_FILE}.0123456789ab.tmp', f'.{STORE_FILE}.0123456789ab.tmp'])
+def test_distribution_rejects_credential_paths_and_archives(tmp_path, name):
+    private = 'qbclean/data/' + name
+    with pytest.raises(ValueError, match='私人数据'):
+        release_check.inspect_paths([private])
+    wheel = tmp_path / 'sample.whl'
+    with zipfile.ZipFile(wheel, 'w') as archive:
+        for path in release_check.RUNTIME | {private}:
+            archive.writestr(path, '')
+    with pytest.raises(ValueError, match='私人数据'):
+        release_check.inspect_archive(wheel)
+    source = tmp_path / 'seedharbor.tar.gz'
+    source_archive(source, extra=tarfile.TarInfo('seedharbor-0.1.0/' + private))
+    with pytest.raises(ValueError, match='私人数据'):
+        release_check.inspect_archive(source)
 
 
 def test_distribution_source_requires_first_use_docs_and_executable_launcher(tmp_path):
@@ -86,6 +151,15 @@ def test_repository_check_ignores_local_files_but_rejects_tracked_extras(tmp_pat
     (tmp_path / 'publishing-notes.txt').write_text('private notes')
     subprocess.run(['git', '-C', str(tmp_path), 'add', 'publishing-notes.txt'], check=True)
     with pytest.raises(ValueError, match='发布范围'):
+        release_check.inspect_repository(tmp_path)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Creating symlinks needs optional Windows privileges')
+def test_repository_rejects_symlinks_before_content_access(tmp_path):
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    (tmp_path / 'README.md').symlink_to(tmp_path / 'missing-private-source')
+    subprocess.run(['git', '-C', str(tmp_path), 'add', 'README.md'], check=True)
+    with pytest.raises(ValueError, match='符号链接'):
         release_check.inspect_repository(tmp_path)
 
 

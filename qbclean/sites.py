@@ -128,6 +128,18 @@ def observed_hosts(snapshot):
                   | {t["tracker_host"] for t in (snapshot or {}).get("torrents", []) if t.get("tracker_host")})
 
 
+def site_homepage(site_id):
+    site = BY_ID.get(site_id) or {}
+    for raw in site.get("urls", []):
+        url = str(raw).strip()
+        if not url:
+            continue
+        parsed = urlsplit(url)
+        if parsed.scheme in ("http", "https") and parsed.hostname and not parsed.username and not parsed.password:
+            return url
+    return ""
+
+
 def merge_rules(rules):
     """Intersection of allowed deletions: retain wins; exit requires unanimity."""
     if all(r == rules[0] for r in rules):

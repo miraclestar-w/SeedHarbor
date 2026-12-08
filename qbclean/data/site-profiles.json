@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-04",
+  "checked_at": "2026-12-08",
   "description": "站点参考分级结合公开导航与 PT-depiler 的资源类型。头部／12大采用热门与老牌名单；潜力采用新兴名单；新站注明公告年份。常规站表示已核对为常规综合或影音站，并非规模评级。特色、教育、海外按定位区分。你的手动分级优先，分级只影响展示、筛选和排序。",
   "groups": [
     {
@@ -1157,7 +1157,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "Web",
+        "9Kg"
+      ],
+      "anniversary": "02-01",
+      "founded": 2010
     },
     "ptd:chdbits": {
       "group": "head",
@@ -1165,7 +1173,14 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "压制"
+      ],
+      "anniversary": "09-25",
+      "founded": 2008
     },
     "ptd:hdchina": {
       "group": "head",
@@ -1173,7 +1188,14 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "压制"
+      ],
+      "anniversary": "07-01",
+      "founded": 2006
     },
     "ptd:audiences": {
       "group": "head",
@@ -1181,7 +1203,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "DIY",
+        "Web"
+      ],
+      "anniversary": "08-29",
+      "founded": 2021
     },
     "ptd:hhanclub": {
       "group": "head",
@@ -1189,7 +1219,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "Web",
+        "DIY"
+      ],
+      "anniversary": "07-09",
+      "founded": 2022
     },
     "ptd:hdsky": {
       "group": "head",
@@ -1197,7 +1235,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "压制",
+        "DIY"
+      ],
+      "anniversary": "11-01",
+      "founded": 2013
     },
     "ptd:pter": {
       "group": "head",
@@ -1205,7 +1251,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "游戏",
+        "原盘",
+        "压制"
+      ],
+      "anniversary": "05-01",
+      "founded": 2019
     },
     "ptd:springsunday": {
       "group": "head",
@@ -1213,7 +1267,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "压制",
+        "原盘",
+        "Web"
+      ],
+      "anniversary": "04-12",
+      "founded": 2012
     },
     "ptd:totheglory": {
       "group": "head",
@@ -1221,7 +1283,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "压制",
+        "游戏"
+      ],
+      "anniversary": "08-01",
+      "founded": 2009
     },
     "ptd:hdhome": {
       "group": "head",
@@ -1229,7 +1299,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "DIY",
+        "Web"
+      ],
+      "anniversary": "08-08",
+      "founded": 2015
     },
     "ptd:ourbits": {
       "group": "head",
@@ -1237,7 +1315,15 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "DIY",
+        "Web"
+      ],
+      "anniversary": "11-01",
+      "founded": 2016
     },
     "ptd:keepfrds": {
       "group": "head",
@@ -1245,7 +1331,14 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "压制",
+        "小体积",
+        "综合"
+      ],
+      "anniversary": "05-20",
+      "founded": 2012
     },
     "ptd:u2": {
       "group": "head",
@@ -1253,21 +1346,42 @@
       "sources": [
         "pthub",
         "pthub-guide"
-      ]
+      ],
+      "tags": [
+        "动漫",
+        "原盘"
+      ],
+      "anniversary": "05-12",
+      "founded": 2009
     },
     "ptd:ubits": {
       "group": "potential",
       "note": "公开导航列为新兴站；“潜力”为观察分组，不代表已认证的大站。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "Web"
+      ],
+      "anniversary": "06-06",
+      "founded": 2023
     },
     "ptd:hddolby": {
       "group": "potential",
       "note": "公开导航列为新兴站；“潜力”为观察分组，不代表已认证的大站。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "Web",
+        "杜比"
+      ],
+      "anniversary": "03-15",
+      "founded": 2020
     },
     "ptd:novahd": {
       "group": "new",
@@ -1302,55 +1416,102 @@
       "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
       "sources": [
         "specialty"
-      ]
+      ],
+      "tags": [
+        "音乐",
+        "无损"
+      ],
+      "anniversary": "06-01",
+      "founded": 2011
     },
     "ptd:dicmusic": {
       "group": "specialty",
       "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
       "sources": [
         "specialty"
-      ]
+      ],
+      "tags": [
+        "音乐",
+        "无损"
+      ],
+      "anniversary": "08-01",
+      "founded": 2019
     },
     "ptd:soulvoice": {
       "group": "specialty",
       "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
       "sources": [
         "specialty"
-      ]
+      ],
+      "tags": [
+        "有声",
+        "电子书",
+        "综合"
+      ],
+      "anniversary": "04-01",
+      "founded": 2019
     },
     "ptd:nicept": {
       "group": "specialty",
       "note": "以音乐、教育读物或特定内容为特色；特色与站点规模独立。",
       "sources": [
         "specialty"
-      ]
+      ],
+      "tags": [
+        "9Kg",
+        "综合"
+      ],
+      "anniversary": "05-01",
+      "founded": 2019
     },
     "ptd:tjupt": {
       "group": "education",
       "note": "公开导航的教育站分类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "教育",
+        "综合",
+        "动漫"
+      ],
+      "anniversary": "04-01",
+      "founded": 2010
     },
     "ptd:sjtu": {
       "group": "education",
       "note": "公开导航的教育站分类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "教育",
+        "综合"
+      ],
+      "anniversary": "05-01",
+      "founded": 2008
     },
     "ptd:nanyangpt": {
       "group": "education",
       "note": "公开导航的教育站分类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "教育",
+        "综合"
+      ],
+      "anniversary": "11-11",
+      "founded": 2013
     },
     "ptd:neu6": {
       "group": "education",
       "note": "公开导航的教育站分类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:mypt": {
@@ -1379,7 +1540,15 @@
       "note": "PThub 新兴站点明确指向 lemonhd.club；不与其他柠檬站域名混同。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "DIY",
+        "动漫"
+      ],
+      "anniversary": "02-14",
+      "founded": 2019
     },
     "ptd:pttime": {
       "group": "general",
@@ -1387,7 +1556,13 @@
       "sources": [
         "pthub",
         "ptd-pttime"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "9Kg"
+      ],
+      "anniversary": "09-01",
+      "founded": 2019
     },
     "ptd:hdtime": {
       "group": "general",
@@ -1395,7 +1570,13 @@
       "sources": [
         "pthub",
         "ptd-hdtime"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "Web"
+      ],
+      "anniversary": "05-01",
+      "founded": 2017
     },
     "ptd:hdarea": {
       "group": "general",
@@ -1403,7 +1584,13 @@
       "sources": [
         "pthub",
         "ptd-hdarea"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "Web"
+      ],
+      "anniversary": "06-01",
+      "founded": 2017
     },
     "ptd:piggo": {
       "group": "general",
@@ -1411,7 +1598,14 @@
       "sources": [
         "pthub",
         "ptd-piggo"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "儿童",
+        "Web"
+      ],
+      "anniversary": "10-01",
+      "founded": 2022
     },
     "ptd:cyanbug": {
       "group": "general",
@@ -1427,7 +1621,13 @@
       "sources": [
         "pthub",
         "ptd-carpt"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "Web"
+      ],
+      "anniversary": "10-01",
+      "founded": 2022
     },
     "ptd:hdkylin": {
       "group": "general",
@@ -1459,7 +1659,14 @@
       "sources": [
         "pthub",
         "ptd-pthome"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "Web"
+      ],
+      "anniversary": "12-12",
+      "founded": 2018
     },
     "ptd:ptcafe": {
       "group": "general",
@@ -1483,7 +1690,14 @@
       "sources": [
         "pthub",
         "ptd-hdatmos"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘",
+        "杜比"
+      ],
+      "anniversary": "09-01",
+      "founded": 2020
     },
     "ptd:fsm": {
       "group": "specialty",
@@ -1491,7 +1705,12 @@
       "sources": [
         "pthub",
         "ptd-fsm"
-      ]
+      ],
+      "tags": [
+        "9Kg"
+      ],
+      "anniversary": "09-01",
+      "founded": 2021
     },
     "ptd:52pt": {
       "group": "general",
@@ -1499,7 +1718,12 @@
       "sources": [
         "pthub",
         "ptd-52pt"
-      ]
+      ],
+      "tags": [
+        "综合"
+      ],
+      "anniversary": "05-01",
+      "founded": 2018
     },
     "ptd:1ptba": {
       "group": "general",
@@ -1523,7 +1747,13 @@
       "sources": [
         "pthub",
         "ptd-haidan"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "打包"
+      ],
+      "anniversary": "08-01",
+      "founded": 2019
     },
     "ptd:btschool": {
       "group": "general",
@@ -1531,7 +1761,13 @@
       "sources": [
         "pthub",
         "ptd-btschool"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "Web"
+      ],
+      "anniversary": "09-01",
+      "founded": 2018
     },
     "ptd:hdfans": {
       "group": "general",
@@ -1539,7 +1775,13 @@
       "sources": [
         "pthub",
         "ptd-hdfans"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘"
+      ],
+      "anniversary": "06-01",
+      "founded": 2020
     },
     "ptd:kufei": {
       "group": "general",
@@ -1643,7 +1885,14 @@
       "sources": [
         "pthub",
         "ptd-discfan"
-      ]
+      ],
+      "tags": [
+        "原盘",
+        "港台",
+        "老电影"
+      ],
+      "anniversary": "05-01",
+      "founded": 2019
     },
     "ptd:hdroute": {
       "group": "general",
@@ -1947,7 +2196,13 @@
       "sources": [
         "pthub",
         "ptd-hitpt"
-      ]
+      ],
+      "tags": [
+        "教育",
+        "综合"
+      ],
+      "anniversary": "06-07",
+      "founded": 2011
     },
     "ptd:hdbao": {
       "group": "general",
@@ -1963,7 +2218,13 @@
       "sources": [
         "pthub",
         "ptd-joyhd"
-      ]
+      ],
+      "tags": [
+        "综合",
+        "原盘"
+      ],
+      "anniversary": "05-01",
+      "founded": 2013
     },
     "ptd:ptfans": {
       "group": "general",
@@ -2002,55 +2263,103 @@
       "note": "公开导航收录于“教育站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "教育",
+        "综合"
+      ],
+      "anniversary": "09-20",
+      "founded": 2009
     },
     "ptd:hudbt": {
       "group": "education",
       "note": "公开导航收录于“教育站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "教育",
+        "综合"
+      ],
+      "anniversary": "10-01",
+      "founded": 2009
     },
     "ptd:hdbits": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "原盘",
+        "压制"
+      ],
+      "anniversary": "11-01",
+      "founded": 2005
     },
     "ptd:passthepopcorn": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "电影"
+      ],
+      "anniversary": "01-12",
+      "founded": 2009
     },
     "ptd:broadcasthenet": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "剧集"
+      ],
+      "anniversary": "11-01",
+      "founded": 2009
     },
     "ptd:beyondhd": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "原盘",
+        "压制"
+      ],
+      "anniversary": "06-01",
+      "founded": 2012
     },
     "ptd:redacted": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "音乐",
+        "无损"
+      ],
+      "anniversary": "11-26",
+      "founded": 2016
     },
     "ptd:empornium": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:blutopia": {
@@ -2058,13 +2367,23 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "原盘",
+        "Web"
+      ],
+      "anniversary": "06-01",
+      "founded": 2017
     },
     "ptd:cinematik": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:gazellegames": {
@@ -2072,13 +2391,22 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "游戏"
+      ],
+      "anniversary": "03-01",
+      "founded": 2010
     },
     "ptd:karagarga": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:animebytes": {
@@ -2086,13 +2414,22 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "动漫"
+      ],
+      "anniversary": "07-01",
+      "founded": 2009
     },
     "ptd:filelist": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:iptorrents": {
@@ -2100,6 +2437,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:torrentleech": {
@@ -2107,6 +2447,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:anthelion": {
@@ -2114,6 +2457,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:aither": {
@@ -2121,13 +2467,23 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "原盘",
+        "Web"
+      ],
+      "anniversary": "01-01",
+      "founded": 2020
     },
     "ptd:ianon": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:uhdbits": {
@@ -2135,6 +2491,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:pussytorrents": {
@@ -2142,6 +2501,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:speedapp": {
@@ -2149,6 +2511,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:sportscult": {
@@ -2156,6 +2521,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:teamhd": {
@@ -2163,6 +2531,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:happyfappy": {
@@ -2170,6 +2541,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:capybarabr": {
@@ -2177,6 +2551,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:oldtoonsworld": {
@@ -2184,6 +2561,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:brokenstones": {
@@ -2191,6 +2571,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:phoenixproject": {
@@ -2198,6 +2581,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:orpheus": {
@@ -2205,13 +2591,23 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "音乐",
+        "无损"
+      ],
+      "anniversary": "10-01",
+      "founded": 2018
     },
     "ptd:thegeeks": {
       "group": "overseas",
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:alpharatio": {
@@ -2219,6 +2615,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:desitorrents": {
@@ -2226,6 +2625,9 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
+      ],
+      "tags": [
+        "海外"
       ]
     },
     "ptd:avistaz": {
@@ -2233,7 +2635,13 @@
       "note": "公开导航收录于“海外站点”。按公开定位归类。",
       "sources": [
         "pthub"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "亚洲影视"
+      ],
+      "anniversary": "01-01",
+      "founded": 2008
     },
     "ptd:0dayfiles": {
       "group": "general",
@@ -2338,7 +2746,13 @@
       "note": "PT-depiler 标注：漫画、轻小说、Galgame、画集。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-azusa"
-      ]
+      ],
+      "tags": [
+        "动漫",
+        "二次元"
+      ],
+      "anniversary": "05-01",
+      "founded": 2021
     },
     "ptd:baconbits": {
       "group": "general",
@@ -2394,6 +2808,9 @@
       "note": "PT-depiler 标注：教育网、综合、影视。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-bitpt"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:bwtorrents": {
@@ -2457,7 +2874,13 @@
       "note": "PT-depiler 标注：电影、电视剧、外语。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-cinemaz"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "冷门电影"
+      ],
+      "anniversary": "01-01",
+      "founded": 2014
     },
     "ptd:clearjav": {
       "group": "specialty",
@@ -2590,6 +3013,9 @@
       "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-ecustpt"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:emuwarez": {
@@ -3038,6 +3464,9 @@
       "note": "PT-depiler 标注：教育网。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-nexushd"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:njtupt": {
@@ -3066,6 +3495,9 @@
       "note": "PT-depiler 标注：教育网、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-npupt"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:nwsuaf6": {
@@ -3073,6 +3505,9 @@
       "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-nwsuaf6"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:onlyencodes": {
@@ -3143,7 +3578,13 @@
       "note": "PT-depiler 标注：电影、高清。按资源类型归为常规站，不代表规模或活跃度。",
       "sources": [
         "ptd-privatehd"
-      ]
+      ],
+      "tags": [
+        "海外",
+        "高清影视"
+      ],
+      "anniversary": "01-01",
+      "founded": 2015
     },
     "ptd:pt99": {
       "group": "general",
@@ -3178,6 +3619,9 @@
       "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-qingyingpt"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:racing4everyone": {
@@ -3255,6 +3699,9 @@
       "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-rs"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:rutracker": {
@@ -3493,6 +3940,9 @@
       "note": "PT-depiler 标注：教育网、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-whupt"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:wihd": {
@@ -3514,6 +3964,9 @@
       "note": "PT-depiler 标注：教育网、影视、综合。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-xauat6"
+      ],
+      "tags": [
+        "教育"
       ]
     },
     "ptd:xdypt": {
@@ -3598,6 +4051,9 @@
       "note": "PT-depiler 标注：教育网、综合、影视。按资源定位归类，不代表站点规模。",
       "sources": [
         "ptd-zhixing"
+      ],
+      "tags": [
+        "教育"
       ]
     }
   }

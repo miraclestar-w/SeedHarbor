@@ -63,8 +63,13 @@ jobs:
           else
             gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SOURCE_COMMIT" >/dev/null
           fi
-          gh release create "v$VERSION" release/* --verify-tag --draft --prerelease \
-            --title "SeedHarbor $VERSION · 测试版" --notes-file release/RELEASE-NOTES.md
+          if [[ "$VERSION" == *rc* ]]; then
+            gh release create "v$VERSION" release/* --verify-tag --draft --prerelease \
+              --title "SeedHarbor $VERSION · 测试版" --notes-file release/RELEASE-NOTES.md
+          else
+            gh release create "v$VERSION" release/* --verify-tag --draft \
+              --title "SeedHarbor $VERSION" --notes-file release/RELEASE-NOTES.md
+          fi
       - name: Verify uploaded asset hashes and source tag
         run: |
           python - <<'PY'
@@ -82,9 +87,14 @@ jobs:
           ref = json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GH_REPO"]}/git/ref/tags/v{os.environ["VERSION"]}']))
           assert ref['object']['sha'] == os.environ['SOURCE_COMMIT']
           PY
-      - name: Publish verified prerelease
+      - name: Publish verified release
         if: ${{ inputs.publish }}
-        run: gh release edit "v$VERSION" --draft=false --prerelease
+        run: |
+          if [[ "$VERSION" == *rc* ]]; then
+            gh release edit "v$VERSION" --draft=false --prerelease
+          else
+            gh release edit "v$VERSION" --draft=false --prerelease=false --latest
+          fi
       - name: Record verified download
         run: |
           echo "Verified Release: https://github.com/$GH_REPO/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"

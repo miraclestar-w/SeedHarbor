@@ -1,5 +1,6 @@
 'use strict';
 let scopeInfo={roots:[],discovered:[],history:[]}, scopeDraft=null, scopeDirty=false;
+let scopeRevision=0,scopeSaving=false,scopeReadError='';
 function directoryKey(value){let p=value;const win=/^[a-z]:/i.test(p)||p.startsWith('\\\\')||/^\/\/[^/]+\/[^/]+/.test(p);if(win)p=p.replace(/\\/g,'/').toLowerCase();const unc=win&&/^\/\/[^/]+\/[^/]+/.test(p);p=(unc?'//':'')+(unc?p.slice(2):p).replace(/\/{2,}/g,'/');return p==='/'||/^[a-z]:\/$/i.test(p)?p:p.replace(/\/$/,'');}
 function scopePath(value){return directoryKey(value.trim());}
 const scopeUnique=values=>[...new Set(values.map(scopePath).filter(Boolean))];
@@ -27,8 +28,11 @@ function automaticScope(draft,discovered){
 }
 function resetScopeDraft(){
  scopeDraft={auto:policy.scan_roots==null,roots:scopeCompact(policy.scan_roots==null?(data?.roots||scopeInfo.roots):[...policy.scan_roots,...policy.extra_roots]),excludes:[...policy.exclude_paths],extraRoots:[...policy.extra_roots]};
- scopeDirty=false;renderScopeEditor();
+ $('#path-maps').value=policy.path_maps.map(x=>x.from+' = '+x.to).join('\n');
+ $('#site-aliases').value=Object.entries(policy.aliases).map(([a,b])=>a+' = '+b).join('\n');
+ scopeRevision++;scopeDirty=false;renderScopeEditor();
 }
+function markScopeDirty(){scopeRevision++;scopeDirty=true;}
 function renderScopeEditor(){
  if(!scopeDraft){resetScopeDraft();return;}
  if(!scopeDirty&&scopeDraft.auto)scopeDraft.roots=scopeCompact([...(data?.discovered_roots||scopeInfo.discovered),...policy.extra_roots],scopeDraft.excludes);
@@ -47,7 +51,7 @@ function addHistoryScope(path){
  if(historyScopeState(path,scopeDraft)==='excluded')throw Error('此目录在排除范围内，请先调整排除目录。');
  if(path==='/')throw Error('不能扫描整个根目录，请添加具体子目录。');
  if(scopeDraft.auto)scopeDraft.extraRoots=scopeUnique([...scopeDraft.extraRoots,path]);
- scopeDraft.roots=scopeCompact([...scopeDraft.roots,path],scopeDraft.excludes);scopeDirty=true;renderScopeEditor();
+ scopeDraft.roots=scopeCompact([...scopeDraft.roots,path],scopeDraft.excludes);markScopeDirty();renderScopeEditor();
 }
 function renderDirectoryHistory(){
  const rows=scopeInfo.history||[],query=$('#scope-history-search').value.trim().toLowerCase(),mode=$('#scope-history-filter').value;
@@ -61,9 +65,15 @@ function renderDirectoryHistory(){
 }
 function updateScopeHint(){
  $('#scope-mode-hint').textContent=scopeDraft.auto?'自动跟随当前任务的保存 / 临时目录，并保留手动补充目录。历史目录可从下方台账加入；编辑或移除后转为自定义。':'自定义范围：只扫描上面列出的目录，新下载目录不会自动加入。';
- $('#scope-save-hint').textContent=scopeDirty?'保存后自动统计新增范围，原有统计继续保留':'已保存 · 新增范围自动统计';
+ let hint=scopeDirty?'尚未保存 · 保存后自动统计新增范围，原有统计继续保留':'已保存 · 新增范围自动统计';
+ if(scopeSaving)hint+=' · 正在处理…';
+ if(scopeReadError)hint+=(scopeDirty?' · 上次提交已保存，':' · ')+'统计读取失败：'+scopeReadError;
+ $('#scope-save-hint').textContent=hint;
+ const submit=$('#scope-form button[type="submit"]');
+ submit.disabled=busy||policySaving||scopeSaving;
+ submit.textContent=scopeReadError&&!scopeDirty?'重试读取统计':'保存目录设置';
 }
-function editScopeRoots(){scopeDraft.auto=false;$('#scope-auto').checked=false;scopeDirty=true;}
+function editScopeRoots(){scopeDraft.auto=false;$('#scope-auto').checked=false;markScopeDirty();}
 function bindScopeEditor(){
  for(const [id,event] of [['scope-history-search','input'],['scope-history-filter','change']])on('#'+id,event,renderDirectoryHistory);
  on('#scope-history-search','keydown',e=>{if(e.key==='Enter')e.preventDefault();});
@@ -76,30 +86,46 @@ function bindScopeEditor(){
   if(e.target.closest('.directory-ledger'))return;
   const key=e.target.dataset.scopeKey;
   if(key){scopeDraft[key][Number(e.target.dataset.scopeIndex)]=e.target.value;if(key==='roots')editScopeRoots();}
-  scopeDirty=true;updateScopeHint();renderDirectoryHistory();
+  if(key!=='roots')markScopeDirty();updateScopeHint();renderDirectoryHistory();
  });
  on('#scope-form','click',e=>{
   const b=e.target.closest('[data-scope-remove]');if(!b)return;
   const key=b.dataset.scopeRemove;scopeDraft[key].splice(Number(b.dataset.scopeIndex),1);
-  if(key==='roots')editScopeRoots();scopeDirty=true;renderScopeEditor();
+  if(key==='roots')editScopeRoots();else markScopeDirty();renderScopeEditor();
  });
  on('#scope-add','click',()=>{editScopeRoots();scopeDraft.roots.push('');renderScopeEditor();$('#scope-root-list .scope-row:last-child input').focus();});
- on('#scope-exclude-add','click',()=>{scopeDraft.excludes.push('');scopeDirty=true;renderScopeEditor();$('#scope-exclude-list .scope-row:last-child input').focus();});
+ on('#scope-exclude-add','click',()=>{scopeDraft.excludes.push('');markScopeDirty();renderScopeEditor();$('#scope-exclude-list .scope-row:last-child input').focus();});
  on('#scope-import','click',()=>{
   const found=data?.discovered_roots||scopeInfo.discovered;if(!found.length){toast('尚未发现下载目录，请先同步下载器任务。');return;}
   editScopeRoots();scopeDraft.roots=scopeCompact([...scopeDraft.roots,...found],scopeDraft.excludes);renderScopeEditor();toast(`已合并当前任务目录，共 ${scopeDraft.roots.length} 个范围，保存后生效。`);
  });
- on('#scope-auto','change',e=>{scopeDraft.auto=e.target.checked;scopeDirty=true;if(scopeDraft.auto)scopeDraft=automaticScope(scopeDraft,data?.discovered_roots||scopeInfo.discovered);renderScopeEditor();});
- on('#scope-reset','click',()=>{resetScopeDraft();$('#path-maps').value=policy.path_maps.map(x=>x.from+' = '+x.to).join('\n');$('#site-aliases').value=Object.entries(policy.aliases).map(([a,b])=>a+' = '+b).join('\n');});
+ on('#scope-auto','change',e=>{scopeDraft.auto=e.target.checked;markScopeDirty();if(scopeDraft.auto)scopeDraft=automaticScope(scopeDraft,data?.discovered_roots||scopeInfo.discovered);renderScopeEditor();});
+ on('#scope-reset','click',resetScopeDraft);
  on('#scope-form','submit',async e=>{
-  e.preventDefault();
+  e.preventDefault();if(scopeSaving||policySaving||busy)return;
+  const retryRead=!scopeDirty&&Boolean(scopeReadError);
   const paths=values=>scopeUnique(values.map(s=>s.trim()).filter(Boolean));
   const pairs=id=>$(id).value.split('\n').map(s=>s.trim()).filter(Boolean).map(line=>{const i=line.indexOf('=');if(i<1||!line.slice(i+1).trim())throw Error('每一行请使用“来源 = 目标”的格式。');return [line.slice(0,i).trim(),line.slice(i+1).trim()];});
   const draft=structuredClone(policy);
   draft.scan_roots=scopeDraft.auto?null:paths(scopeDraft.roots);
   draft.extra_roots=scopeDraft.auto?paths(scopeDraft.extraRoots):[];
   draft.exclude_paths=paths(scopeDraft.excludes);draft.path_maps=pairs('#path-maps').map(([from,to])=>({from,to}));draft.aliases=Object.fromEntries(pairs('#site-aliases'));
-  const saved=await savePolicy(draft,true);scopeInfo=await api('scope');resetScopeDraft();
-  if(!saved.scope_job)toast(saved.scope_warning||'扫描范围已保存，已更新范围内统计。');
+  const revision=scopeRevision;
+  let saved=retryRead?{}:null;
+  scopeSaving=true;scopeReadError='';updateScopeHint();
+  try{
+   if(retryRead)await reload();
+   else await savePolicy(draft,true,result=>{
+    // Confirm the submitted version before reload can render or fail.
+    saved=result;
+    if(scopeRevision===revision)resetScopeDraft();
+    else {scopeDirty=true;updateScopeHint();}
+   });
+   if(!saved.scope_job)toast((saved.scope_warning||'扫描范围已保存，已更新范围内统计。')+(scopeDirty?' 当前修改尚未保存。':''));
+  }catch(error){
+   if(!saved){scopeDirty=true;throw error;}
+   scopeReadError=error.message||String(error);
+   toast('扫描范围已保存，但统计读取失败：'+scopeReadError+(scopeDirty?'；当前修改尚未保存。':''));
+  }finally{scopeSaving=false;updateScopeHint();}
  });
 }

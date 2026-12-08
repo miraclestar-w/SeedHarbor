@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
 import subprocess
 import tarfile
 import zipfile
@@ -32,10 +33,23 @@ SOURCE = DOCUMENTATION | {
     'uv.lock', 'requirements.lock', 'scripts/bootstrap.py',
     'start.sh', 'start.cmd', 'Dockerfile', 'compose.yaml', 'compose.image.yaml', '.env.example', '.dockerignore',
     'scripts/prepare_release.py', 'scripts/verify_install.py', 'scripts/smoke_container.py',
-    'scripts/check_release.py', 'tests/cleanup_lab.py', 'tests/test_cleanup_acceptance.py',
+    'scripts/check_release.py', 'scripts/test_ui.py', 'tests/cleanup_lab.py', 'tests/test_cleanup_acceptance.py',
     'scripts/build_desktop.py', 'scripts/desktop_entry.py', 'packaging/desktop.spec', 'docs/DESKTOP.md',
 }
 PRIVATE = {'.local', '.venv', '.venv-native', '.pytest_cache', '__pycache__', '.git', 'node_modules'}
+CREDENTIAL_FILES = {'credentials.enc', '.credentials.key'}
+SECRET_MARKERS = (
+    re.compile(rb'-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----'),
+    re.compile(rb'\bgh[pousr]_[A-Za-z0-9]{30,}\b'),
+    re.compile(rb'\bgithub_pat_[A-Za-z0-9_]{40,}\b'),
+    re.compile(rb'[?&]passkey=[A-Za-z0-9]{20,}\b'),
+)
+
+
+def inspect_content(name, data):
+    if any(pattern.search(data) for pattern in SECRET_MARKERS):
+        # Never echo the matching credential into CI output.
+        raise ValueError('包含凭据特征：' + name)
 
 
 def inspect_paths(names):
@@ -48,6 +62,9 @@ def inspect_paths(names):
                 base in {'id_rsa', 'id_ed25519', '.DS_Store', 'connection.json', 'snapshot.json',
                          'disk-cache.json', 'storage.json', 'last_report.json', 'history-archived-totals.json',
                          'settings-import.pending.json'} or
+                any(base.lower() == credential or
+                    base.lower().startswith('.' + credential + '.') and base.lower().endswith('.tmp')
+                    for credential in CREDENTIAL_FILES) or
                 base.lower() in {'agents.md', 'forum-post.md', 'publishing-kit.md'} or
                 base.endswith(('.pem', '.key', '.pyc', '.log')) or
                 base.startswith(('plan-', 'execution-')) and base.endswith('.json')):
@@ -66,6 +83,12 @@ def inspect_repository(root):
     for name in names:
         if name not in root_files and PurePosixPath(name).parts[0] not in roots:
             raise ValueError('文件不在项目发布范围中：' + name)
+    for name in names:
+        path = Path(root) / name
+        if path.is_symlink():
+            raise ValueError('公开文件不能引用工作区外内容或符号链接：' + name)
+        if path.is_file():
+            inspect_content(name, path.read_bytes())
     return len(names)
 
 
@@ -73,11 +96,18 @@ def inspect_archive(path):
     if path.suffix == '.whl':
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
+            for name in names:
+                if not name.endswith('/'):
+                    inspect_content(name, archive.read(name))
         raw_names = names
         required = RUNTIME
     elif path.name.endswith('.tar.gz'):
         with tarfile.open(path) as archive:
             members = archive.getmembers()
+            for member in members:
+                if member.isfile():
+                    with archive.extractfile(member) as stream:
+                        inspect_content(member.name, stream.read())
         if any(m.issym() or m.islnk() for m in members):
             raise ValueError('源码包中不应含符号链接或硬链接')
         raw_names = [m.name for m in members]

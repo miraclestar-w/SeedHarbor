@@ -8,7 +8,7 @@ from .qb_labels import build_labels, site_annotations, tracker_evidence
 from .cross_seed import reference_groups, multi_site_groups, resource_groups
 from .models import SiteRule
 from .releases import task_clues, resolve_clues
-from .sites import BY_ID, CATALOG, migrate_policy, observed_hosts, resolve_site, site_icon
+from .sites import BY_ID, CATALOG, migrate_policy, observed_hosts, resolve_site, site_homepage, site_icon
 from .paths import normalize as norm, within as under, is_root, relative, mapped as map_path
 
 GIB = 1024 ** 3
@@ -292,7 +292,8 @@ def analyze(snapshot, policy, observations=None, structure=None, release_mapping
         hosts = sorted(h for h, m in host_matches.items() if m["id"] == station)
         meta = metadata.get(station, {"name": station, "aka": [], "match": "unknown"})
         site_rows.append({"id": station, "name": meta["name"], "aka": meta["aka"],
-                          "icon": site_icon(station), "qb_annotations": site_annotations(members),
+                          "icon": site_icon(station), "homepage": site_homepage(station),
+                          "qb_annotations": site_annotations(members),
                           "label_evidence": [item for host in hosts for item in evidence.get(host, [])],
                           "recognized": all(host_matches[h]["match"] not in ("unknown", "ambiguous") for h in hosts) and bool(hosts),
                           "matches": [{"host": h, **host_matches[h]} for h in hosts],

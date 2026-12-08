@@ -35,6 +35,7 @@
     </section>
     <div id="overview-dashboard">
     <div id="stats" class="stats"></div>
+    <div id="upcoming-anniversaries" class="anniversary-strip hidden" aria-label="近期站庆提醒"></div>
     <article class="panel disk-capacity-panel"><div class="panel-head"><h2>磁盘容量</h2><button type="button" class="text-button" data-open-disk-map="">空间热力图 →</button><button id="storage-refresh" class="button small">更新容量</button></div><p id="storage-note" class="muted">按扫描目录所在磁盘 / 文件系统分别展示</p><div id="storage-volumes" class="storage-volumes"></div></article>
     <div class="overview-grid"><article class="panel"><div class="panel-head"><h2>站点分布</h2><button class="text-button" data-go="sites">管理站点 →</button></div><p class="muted">按文件占用排序 · 展示任务数与 tracker 数</p><div id="site-chart" class="overview-site-grid"></div></article><article class="panel overview-start"><div class="panel-head"><h2>开始整理</h2><span class="tag">先预览，再执行</span></div><div class="overview-shortcuts"><button data-go="crossseed"><span class="shortcut-icon"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#files"></use></svg></span><span><strong>筛选做种资源</strong><small>保留主力站，清理剩余资源</small></span><b>→</b></button><button data-go="disk" data-disk-target="files"><span class="shortcut-icon"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#hard-drive"></use></svg></span><span><strong>检查磁盘残留</strong><small>查看未关联任务的文件与种子</small></span><b>→</b></button><button data-go="sites"><span class="shortcut-icon"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#grid-2x2"></use></svg></span><span><strong>管理站点与保护</strong><small>确认 tracker 归属，设置站点规则</small></span><b>→</b></button></div><div id="readiness" class="info-box"></div></article></div>
     <article class="panel footprint"><div><h2>容量不等于可释放空间</h2><p>任务容量可能重复计入共享文件。完成磁盘扫描后，清理预览会按实际文件去重，并识别硬链接；文件系统快照和其他应用占用不在估算内。</p></div><button class="button secondary" data-go="disk" data-disk-target="files">查看磁盘残留 →</button></article>
@@ -129,7 +130,7 @@
           </div>
           <div class="connection-toolbar-meta">
             <button type="button" id="diagnostics-button" class="button secondary">连接诊断</button>
-            <span class="muted">密码只保存在内存</span>
+            <span class="muted">密码在本机加密保存</span>
           </div>
         </div>
         <form id="connection-form" novalidate>

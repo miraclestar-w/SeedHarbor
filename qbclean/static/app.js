@@ -38,7 +38,27 @@ function renderCache(){
  $('#refresh-button').textContent='↻ 同步 下载器变化';
  $('#disk-button').textContent=data?.disk_scanned?'核对 NAS 变化':'通过 SSH 扫描磁盘';
 }
+function anniversaryInfo(profile,now=new Date()){
+ const mmdd=String(profile?.anniversary||'').trim();
+ if(!/^\d{2}-\d{2}$/.test(mmdd))return null;
+ const [month,day]=mmdd.split('-').map(Number);
+ if(month<1||month>12||day<1||day>31)return null;
+ const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ let target=new Date(now.getFullYear(),month-1,day);
+ if(target<today)target=new Date(now.getFullYear()+1,month-1,day);
+ const days=Math.round((target-today)/86400000);
+ const founded=Number(profile?.founded)||0;
+ const years=founded>1990&&target.getFullYear()>founded?target.getFullYear()-founded:0;
+ return {mmdd,days,years,soon:days<=30,label:days===0?'今天站庆':`${days} 天后站庆`};
+}
+function safeHomepageUrl(url){return typeof url==='string'&&/^https?:\/\/[^\s"'<>]+$/i.test(url.trim())?url.trim():'';}
 function renderOverview(){renderSetup();const s=data?.summary,storage=resourceStorageSummary(data?.cross_seed?.resources||[],data?.disk_scanned,data?.files_complete);$('#stats').innerHTML=[['种子任务',s?number(s.tasks):'—','包含已启用下载器的全部任务','☷'],['已识别 PT 站点',s?number(data.site_catalog.recognized_sites):'—',s?`${data.site_catalog.total_hosts} 个域名 · ${data.site_catalog.unmatched_hosts.length} 个待确认`:'按 tracker 自动归并','▦'],['Tracker 地址',s?number(s.trackers):'—','按完整地址去重，隐藏密钥','↗'],['已扫描做种占用',storage.allocated==null?'待扫描':bytes(storage.allocated),storage.allocated==null?'读取明细并扫描后显示去重占用':`${number(storage.count)} 份资源 · 仅当前扫描范围`,'▱']].map(([label,value,note,icon])=>`<div class="stat"><div class="stat-label">${label}<i>${icon}</i></div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`).join('');$('#snapshot-time').textContent=data?`快照 ${new Date(data.captured_at*1000).toLocaleString('zh-CN')} · 所有操作先预览`:'连接下载器，先看清每一份占用。';$('#connection-status').textContent=data?`${(data.downloaders||[]).map(d=>d.id==='transmission'?'TR':'qB').join(' + ')} · ${number(s.tasks)} 个任务`:'等待读取下载器';$('#connection-status').title=data?.version||'';
+const annivBox=$('#upcoming-anniversaries');
+if(annivBox){
+ const upcoming=(data?.sites||[]).filter(visibleStorageSite).map(site=>({site,info:anniversaryInfo(stationProfile(site))})).filter(x=>x.info?.soon).sort((a,b)=>a.info.days-b.info.days);
+ annivBox.classList.toggle('hidden',!upcoming.length);
+ annivBox.innerHTML=upcoming.length?`<span class="anniv-title">🎂 近期站庆</span><div class="anniv-list">${upcoming.map(({site,info})=>`<button type="button" class="anniv-chip" data-site-detail="${esc(site.id)}">${siteIcon(site)}<strong>${esc(site.name)}</strong><span>${info.label}${info.years?` · ${info.years} 周年`:''}</span></button>`).join('')}</div>`:'';
+}
 const sites=(data?.sites||[]).filter(visibleStorageSite).sort((a,b)=>siteAmount(b)-siteAmount(a)).slice(0,6);$('#site-chart').innerHTML=sites.length?sites.map(s=>`<button class="overview-site" data-open-site="${esc(s.id)}"><div>${siteIcon(s)}<span>${esc(s.name)}</span></div><strong class="${capacityClass(siteAmount(s))}">${siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s))}</strong><small>${number(s.count)} 个任务 · ${number(s.tracker_count)} 个地址</small></button>`).join(''):'<div class="empty">刷新统计后显示站点占用。</div>';$('#readiness').textContent=!data?'待连接下载器':!data.files_complete?'已读取统计。下一步：扫描任务明细，建立完整的文件引用关系。':!data.disk_scanned?'任务明细已完整。可审核任务移除；可通过 SSH 核对所选文件后预览清理；目录扫描用于完整占用和残留统计。':'任务与磁盘清单已读取。在多站做种中筛选资源，再查看清理预览。';}
 function openMapping(id){
  const site=data.sites.find(s=>s.id===id);
@@ -87,22 +107,27 @@ function renderSites(refreshMetadata=true){
  const allSites=data?.sites||[],sites=allSites.filter(visibleStorageSite),c=data?.site_catalog;
  const sitesBadge=$('#sites-count');if(sitesBadge)sitesBadge.textContent=sites.length?number(sites.length):'';
  if(refreshMetadata){renderMapping();renderQbMetadata();}$('#cross-seed').checked=policy?.include_cross_seed||false;
- const pending=sites.filter(s=>!s.recognized),manual=sites.filter(s=>s.matches.some(m=>m.match==='manual'));
+ const pending=sites.filter(s=>!s.recognized),known=sites.filter(s=>s.recognized),manual=sites.filter(s=>s.matches.some(m=>m.match==='manual'));
+ const viewCounts={all:sites.length,known:known.length,pending:pending.length,manual:manual.length};
+ const viewLabels={all:'全部站点',known:'已识别',pending:'待确认',manual:'我确认的'};
+ for(const btn of $$('#site-view-tabs [data-site-view]')){const k=btn.dataset.siteView;if(viewLabels[k])btn.innerHTML=`${viewLabels[k]} <b class="tab-count">${number(viewCounts[k]||0)}</b>`;}
  $('#site-summary').innerHTML=[['已识别站点',c?.recognized_sites??'—'],['Tracker 地址',data?number(data.summary.trackers):'—'],['待确认域名',c?.unmatched_hosts.length??'—'],['已记住的手动映射',Object.keys(policy?.aliases||{}).length]].map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('');
  $('#pending-banner').classList.toggle('hidden',!pending.length);$('#pending-heading').textContent=`还有 ${pending.length} 个域名需要你确认`;
  const query=$('#site-search').value.trim().toLowerCase(),sort=$('#site-sort').value,profileGroup=$('#site-group').value;
- const filtered=sites.filter(s=>(profileGroup==='all'||stationProfile(s).group===profileGroup)&&(siteView==='all'||siteView==='known'&&s.recognized||siteView==='pending'&&!s.recognized||siteView==='manual'&&manual.includes(s))&&(!query||[s.name,...s.aka,...s.hosts,...(s.qb_annotations?.tags||[]).map(t=>t.name),...(s.qb_annotations?.categories||[]).map(t=>t.name)].some(t=>t.toLowerCase().includes(query)))).sort((a,b)=>compareStations(a,b,sort));
+ const filtered=sites.filter(s=>(profileGroup==='all'||stationProfile(s).group===profileGroup)&&(siteView==='all'||siteView==='known'&&s.recognized||siteView==='pending'&&!s.recognized||siteView==='manual'&&manual.includes(s))&&(!query||[s.name,...s.aka,...s.hosts,...(stationProfile(s).tags||[]),...(s.qb_annotations?.tags||[]).map(t=>t.name),...(s.qb_annotations?.categories||[]).map(t=>t.name)].some(t=>t.toLowerCase().includes(query)))).sort((a,b)=>compareStations(a,b,sort));
  $('#site-results').textContent=`${filtered.length} / ${sites.length} 个站点${allSites.length>sites.length?` · 已隐藏 ${allSites.length-sites.length} 个无任务站点`:''}`;
  $('#site-cards').innerHTML=filtered.length?filtered.map(s=>{
   const storage=s.storage,ratio=storage?.allocated>0?Math.max(0,Math.min(100,storage.exclusive/storage.allocated*100)):0;
-  return `<button type="button" class="station-card" data-site-card="${esc(s.id)}" data-site-detail="${esc(s.id)}" aria-label="查看 ${esc(s.name)}，关联占用 ${siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s))}"><span class="station-card-heading">${siteIcon(s)}<strong title="${esc([s.name,...s.aka].join(' · '))}">${esc(s.name)}</strong><span class="card-open" aria-hidden="true">↗</span></span><span class="station-card-caption">${profileBadge(s)}${!s.recognized?'<span class="warning-text">待确认</span>':''}</span><span class="station-card-space"><strong>${siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s))}</strong><small>${s.storage_coverage?.unmeasured?storageNote(s):'关联占用'}</small></span><span class="station-usage-bar ${storage?.allocated?'':'unscanned'}" role="img" aria-label="本站独占 ${occupancyText(siteAmount(s)==null?null:storage?.exclusive)}，跨站共享 ${occupancyText(siteAmount(s)==null?null:storage?.shared)}"><i data-exclusive-percent="${ratio}"></i></span><span class="station-usage-labels"><span>独占 <b>${occupancyText(siteAmount(s)==null?null:storage?.exclusive)}</b></span><span>共享 <b>${occupancyText(siteAmount(s)==null?null:storage?.shared)}</b></span></span><span class="station-card-counts"><span><b>${number(s.count)}</b> 任务</span><span><b>${number(s.tracker_count)}</b> Tracker 地址</span></span></button>`;
+  const prof=stationProfile(s),tags=(prof.tags||[]).slice(0,2),anniv=anniversaryInfo(prof);
+  return `<button type="button" class="station-card" data-site-card="${esc(s.id)}" data-site-detail="${esc(s.id)}" aria-label="查看 ${esc(s.name)}，关联占用 ${siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s))}"><span class="station-card-heading">${siteIcon(s)}<strong title="${esc([s.name,...s.aka].join(' · '))}">${esc(s.name)}</strong><span class="card-open" aria-hidden="true">↗</span></span><span class="station-card-caption">${profileBadge(s)}${tags.map(t=>`<span class="site-specialty-tag">${esc(t)}</span>`).join('')}${anniv?.soon?`<span class="site-anniv-tag">🎂 ${anniv.days===0?'今天':anniv.days+'天后'}</span>`:''}${!s.recognized?'<span class="warning-text">待确认</span>':''}</span><span class="station-card-space"><strong>${siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s))}</strong><small>${s.storage_coverage?.unmeasured?storageNote(s):'关联占用'}</small></span><span class="station-usage-bar ${storage?.allocated?'':'unscanned'}" role="img" aria-label="本站独占 ${occupancyText(siteAmount(s)==null?null:storage?.exclusive)}，跨站共享 ${occupancyText(siteAmount(s)==null?null:storage?.shared)}"><i data-exclusive-percent="${ratio}"></i></span><span class="station-usage-labels"><span>独占 <b>${occupancyText(siteAmount(s)==null?null:storage?.exclusive)}</b></span><span>共享 <b>${occupancyText(siteAmount(s)==null?null:storage?.shared)}</b></span></span><span class="station-card-counts"><span><b>${number(s.count)}</b> 任务</span><span><b>${number(s.tracker_count)}</b> Tracker 地址</span></span></button>`;
  }).join(''):'<div class="empty">当前筛选下没有站点。</div>';
  $$('#site-cards [data-exclusive-percent]').forEach(el=>{el.style.width=Math.max(0,Math.min(100,Number(el.dataset.exclusivePercent)||0))+'%';});
  renderSiteSaveState();
 }
 function openSiteDetails(id){
  const s=data.sites.find(s=>s.id===id);if(!s)return;const rule=policy.sites[id]||s.rule,ambiguous=stationTasks(id,data.tasks).filter(t=>t.sites.length>1).length;
- modal('站点详情',`<div class="station-detail-hero">${siteIcon(s)}<div><h3>${esc(s.name)}</h3>${profileBadge(s,true)}<span class="muted"><button class="station-task-link" data-site-tasks="${esc(s.id)}">${number(s.count)} 个任务 ↗</button> · ${number(s.tracker_count)} 个 Tracker 地址</span></div><div class="actions"><button class="text-button" data-site-trackers="${esc(s.id)}">批量改 Tracker ↗</button><button class="text-button" data-mapping="${esc(s.id)}">${s.recognized?'调整映射':'确认归属'} ↗</button></div></div><div class="station-detail-metrics"><div><span>关联占用</span><strong>${occupancyText(siteAmount(s))}</strong><small>${storageNote(s)}</small></div><div><span>本站累计上传</span><strong>${bytes(s.uploaded)}</strong><small>${ambiguous?'含多站 tracker 任务':'仅本站任务合计'}</small></div><div><span>独占 / 共享</span><strong class="station-detail-share"><i>${occupancyText(siteAmount(s)==null?null:s.storage?.exclusive)}</i><b>${occupancyText(siteAmount(s)==null?null:s.storage?.shared)}</b></strong><small>红色独占 · 绿色共享</small></div></div><dl class="station-detail-facts"><div><dt>站点标注</dt><dd>${esc((s.qb_annotations?.site_labels||[]).map(t=>t.name).join(' · ')||'无')}</dd></div><div><dt>用途 / 分类</dt><dd>${esc([...(s.qb_annotations?.purposes||[]),...(s.qb_annotations?.categories||[])].map(t=>t.name).join(' · ')||'无')}</dd></div><div><dt>Tracker 域名</dt><dd class="station-detail-hosts">${s.hosts.map(h=>`<code>${esc(h)}</code>`).join('')||'尚无域名'}</dd></div></dl><section class="station-detail-section"><form id="site-detail-policy"><label>默认保护<select id="site-detail-mode" ${busy||policySaving?'disabled':''}>${[['keep','完全保留'],['rules','按规则筛选'],['exit','整站清退']].map(([k,v])=>`<option value="${k}" ${rule.mode===k?'selected':''}>${v}</option>`).join('')}</select></label><button id="site-detail-save" type="submit" class="button primary" ${busy||policySaving?'disabled':''}>保存策略</button><button type="button" class="text-button" data-threshold="${esc(s.id)}">高级阈值 ↗</button></form><p class="muted">受保护任务仍可勾选，经二次确认清理。</p></section><p class="station-detail-note">按种子展示任务和文件，按目录设置统计去重占用；未统计不代表没有文件。各站共享占用不可相加。${ambiguous?` ${ambiguous} 个任务挂有多个站点 tracker，下载器未提供分站上传量，这部分无法精确归属。`:'上传仅累加本站任务，不含同文件在其他站的独立任务。'}</p>`, 'station-dialog');
+ const prof=stationProfile(s),tags=prof.tags||[],anniv=anniversaryInfo(prof),home=safeHomepageUrl(s.homepage);
+ modal('站点详情',`<div class="station-detail-hero">${siteIcon(s)}<div><h3>${esc(s.name)}</h3>${profileBadge(s,true)}<span class="muted"><button class="station-task-link" data-site-tasks="${esc(s.id)}">${number(s.count)} 个任务 ↗</button> · ${number(s.tracker_count)} 个 Tracker 地址</span></div><div class="actions">${home?`<a class="text-button" href="${esc(home)}" target="_blank" rel="noopener noreferrer">访问站点 ↗</a>`:''}<button class="text-button" data-site-trackers="${esc(s.id)}">批量改 Tracker ↗</button><button class="text-button" data-mapping="${esc(s.id)}">${s.recognized?'调整映射':'确认归属'} ↗</button></div></div><div class="station-detail-metrics"><div><span>关联占用</span><strong>${occupancyText(siteAmount(s))}</strong><small>${storageNote(s)}</small></div><div><span>本站累计上传</span><strong>${bytes(s.uploaded)}</strong><small>${ambiguous?'含多站 tracker 任务':'仅本站任务合计'}</small></div><div><span>独占 / 共享</span><strong class="station-detail-share"><i>${occupancyText(siteAmount(s)==null?null:s.storage?.exclusive)}</i><b>${occupancyText(siteAmount(s)==null?null:s.storage?.shared)}</b></strong><small>红色独占 · 绿色共享</small></div></div><dl class="station-detail-facts">${tags.length?`<div><dt>特色标签</dt><dd class="station-detail-tags">${tags.map(t=>`<span class="site-specialty-tag">${esc(t)}</span>`).join('')}</dd></div>`:''}${anniv?`<div><dt>站庆日期</dt><dd>${esc(prof.founded?`${prof.founded}-${anniv.mmdd}`:anniv.mmdd)}${anniv.soon?` · <span class="site-anniv-tag">🎂 ${anniv.label}${anniv.years?`（${anniv.years} 周年）`:''}</span>`:anniv.years?` · ${anniv.days} 天后（${anniv.years} 周年）`:''}</dd></div>`:''}<div><dt>站点标注</dt><dd>${esc((s.qb_annotations?.site_labels||[]).map(t=>t.name).join(' · ')||'无')}</dd></div><div><dt>用途 / 分类</dt><dd>${esc([...(s.qb_annotations?.purposes||[]),...(s.qb_annotations?.categories||[])].map(t=>t.name).join(' · ')||'无')}</dd></div><div><dt>Tracker 域名</dt><dd class="station-detail-hosts">${s.hosts.map(h=>`<code>${esc(h)}</code>`).join('')||'尚无域名'}</dd></div></dl><section class="station-detail-section"><form id="site-detail-policy"><label>默认保护<select id="site-detail-mode" ${busy||policySaving?'disabled':''}>${[['keep','完全保留'],['rules','按规则筛选'],['exit','整站清退']].map(([k,v])=>`<option value="${k}" ${rule.mode===k?'selected':''}>${v}</option>`).join('')}</select></label><button id="site-detail-save" type="submit" class="button primary" ${busy||policySaving?'disabled':''}>保存策略</button><button type="button" class="text-button" data-threshold="${esc(s.id)}">高级阈值 ↗</button></form><p class="muted">受保护任务仍可勾选，经二次确认清理。</p></section><p class="station-detail-note">按种子展示任务和文件，按目录设置统计去重占用；未统计不代表没有文件。各站共享占用不可相加。${ambiguous?` ${ambiguous} 个任务挂有多个站点 tracker，下载器未提供分站上传量，这部分无法精确归属。`:'上传仅累加本站任务，不含同文件在其他站的独立任务。'}</p>`, 'station-dialog');
  const save=dialogAction('#site-detail-policy',async session=>{if(policySaving)return;const draft=structuredClone(policy);draft.sites[id]={...structuredClone(rule),mode:$('#site-detail-mode').value};await savePolicy(draft);session.close();});
  on('#site-detail-policy','submit',e=>{e.preventDefault();return save();});
 }
@@ -131,6 +156,7 @@ function renderSiteSaveState(){
  $('#save-rules').disabled=busy||policySaving||!dirty;$('#reset-rules').disabled=busy||policySaving||!dirty;
  for(const el of $$('[data-rule],#cross-seed,#site-detail-save,#site-detail-mode'))el.disabled=busy||policySaving;
  for(const row of $$('#site-cards [data-site-card]'))row.classList.toggle('rule-dirty',changed.some(s=>s.id===row.dataset.siteCard));
+ if(scopeDraft)updateScopeHint();
 }
 function clearCleanupSelection(){selected.clear();orphans.clear();crossSelected.clear();activePlan=null;renderReadyPreview();}
 
@@ -167,7 +193,7 @@ async function reload(policyOnly=false){
  if(!request.current())return;
  const [profilesChanged,scope]=await Promise.all([loadStationProfiles(),api('scope'),loadStorage()]);
  if(!request.current())return;
- scopeInfo=scope;
+ scopeInfo=scope;scopeReadError='';
  if(next?.partial){const changes=new Map(next.task_updates.map(t=>[t.hash,t]));data={...base,sites:next.sites,site_catalog:next.site_catalog,summary:next.summary,cross_seed:next.cross_seed,cache:next.cache,revision:next.revision,etag:next.etag,tasks:base.tasks.map(t=>({...t,...changes.get(t.hash)}))};}
  else if(!next?.unchanged)data=next;
  if(next?.unchanged){renderCache();renderSettingsSummary();if(profilesChanged){renderSites();renderCrossSeed();}return;}
@@ -247,11 +273,16 @@ async function removeConnection(key){
 }
 
 function collectSiteModes(){for(const el of $$('[data-rule]')){const s=data.sites.find(s=>s.id===el.dataset.rule);policy.sites[s.id]={...(policy.sites[s.id]||structuredClone(s.rule)),mode:el.value};}policy.include_cross_seed=$('#cross-seed').checked;}
-async function savePolicy(draft=policy,scanScope=false){
+async function savePolicy(draft=policy,scanScope=false,onSaved){
  if(policySaving)throw Error('正在保存，请稍候');policySaving=true;renderSiteSaveState();
- try{const saved=await api(scanScope?'policy?scan_scope=true':'policy',draft);policy=saved.policy;savedSitePolicy=structuredClone(policy);$('#site-aliases').value=Object.entries(policy.aliases).map(([a,b])=>a+' = '+b).join('\n');clearCleanupSelection();renderSelection();
+ try{const saved=await api(scanScope?'policy?scan_scope=true':'policy',draft);policy=saved.policy;savedSitePolicy=structuredClone(policy);if(!scanScope&&!scopeDirty)$('#site-aliases').value=Object.entries(policy.aliases).map(([a,b])=>a+' = '+b).join('\n');onSaved?.(saved);clearCleanupSelection();renderSelection();
  if(saved.scope_job){lastJobId=saved.scope_job.id;setBusy(true);}
- try{await reload(!saved.paths_changed);}catch(e){notice('规则已保存，但列表更新失败，请刷新页面后继续：'+e.message);throw e;}
+ try{await reload(!saved.paths_changed);}catch(e){
+  // A committed scope job still needs progress tracking when its first read fails.
+  if(scanScope&&saved.scope_job)await poll();
+  if(!scanScope)notice('规则已保存，但列表更新失败，请刷新页面后继续：'+e.message);
+  throw e;
+ }
  if(saved.scope_job)await poll();else if(saved.paths_changed)maybeRefreshStorage();
  if(saved.scope_warning)notice(saved.scope_warning);
  if(!saved.paths_changed)toast('规则已保存；已清空旧选择，请按新规则重新勾选。');
