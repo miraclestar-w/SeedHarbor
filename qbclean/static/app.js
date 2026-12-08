@@ -85,6 +85,7 @@ const siteAmount=s=>measuredStorage(s);
 function renderMapping(){const c=data?.site_catalog,synced=catalogInfo?.synced_at?' · GitHub 同步 '+new Date(catalogInfo.synced_at*1000).toLocaleString('zh-CN'):'';$('#mapping-summary').textContent=c?`${c.total_hosts} 个 tracker 域名 · ${c.recognized_sites} 个已识别站点 · ${c.unmatched_hosts.length} 个域名待确认`:'';$('#mapping-source').textContent=c?`站点库 · ${c.entries} 站 · ${c.revision.slice(0,8)}${synced}`:(synced?synced.slice(3):'');}
 function renderSites(refreshMetadata=true){
  const allSites=data?.sites||[],sites=allSites.filter(visibleStorageSite),c=data?.site_catalog;
+ const sitesBadge=$('#sites-count');if(sitesBadge)sitesBadge.textContent=sites.length?number(sites.length):'';
  if(refreshMetadata){renderMapping();renderQbMetadata();}$('#cross-seed').checked=policy?.include_cross_seed||false;
  const pending=sites.filter(s=>!s.recognized),manual=sites.filter(s=>s.matches.some(m=>m.match==='manual'));
  $('#site-summary').innerHTML=[['已识别站点',c?.recognized_sites??'—'],['Tracker 地址',data?number(data.summary.trackers):'—'],['待确认域名',c?.unmatched_hosts.length??'—'],['已记住的手动映射',Object.keys(policy?.aliases||{}).length]].map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('');

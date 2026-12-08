@@ -360,8 +360,10 @@ function translateText(raw) {
 function translateNode(node, lang) {
   if (!node) return;
   if (node.nodeType === 3) {
-    const parentTag = node.parentElement?.tagName;
+    const parent = node.parentElement;
+    const parentTag = parent?.tagName;
     if (parentTag === 'SCRIPT' || parentTag === 'STYLE' || parentTag === 'CODE' || parentTag === 'PRE') return;
+    if (parent?.closest?.('[data-no-i18n]')) return;
     if (!originalText.has(node)) originalText.set(node, node.nodeValue);
     const source = originalText.get(node);
     const next = lang === 'en' ? translateText(source) : source;
@@ -369,7 +371,7 @@ function translateNode(node, lang) {
     return;
   }
   if (node.nodeType !== 1) return;
-  if (node.tagName === 'SCRIPT' || node.tagName === 'STYLE') return;
+  if (node.tagName === 'SCRIPT' || node.tagName === 'STYLE' || node.hasAttribute('data-no-i18n')) return;
   let saved = originalAttrs.get(node);
   if (!saved) {
     saved = {};
@@ -436,6 +438,18 @@ function setLang(next) {
 if (typeof document !== 'undefined') {
   const bootI18n = () => {
     if (currentLang === 'en') applyI18n(document.body);
+    else {
+      for (const btn of document.querySelectorAll('[data-lang-choice]')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.langChoice === currentLang));
+      }
+    }
+    const topbarLang = document.getElementById('topbar-lang-toggle');
+    if (topbarLang) {
+      topbarLang.addEventListener('click', event => {
+        const btn = event.target.closest?.('[data-lang-choice]');
+        if (btn) setLang(btn.dataset.langChoice);
+      });
+    }
     const toggle = document.getElementById('login-lang-toggle');
     if (toggle) {
       const updateToggle = () => { toggle.textContent = currentLang === 'en' ? '简体中文' : 'English'; };
