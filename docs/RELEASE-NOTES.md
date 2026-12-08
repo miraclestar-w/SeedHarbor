@@ -1,23 +1,22 @@
-# SeedHarbor 0.1.0rc4 · 测试版
+# SeedHarbor 0.1.0rc5 · 测试版
 
 泊种是按需使用的 qBittorrent、Transmission 与 NAS 做种整理工具：先选择保留站点，再按共享文件筛选资源，审核后清理。
 
 ## 本版更新
 
-- 右上角支持一键跳转已添加的 qBittorrent / Transmission WebUI，并新增“＋ 添加种子”弹窗（支持磁力链接、URL 与本地 `.torrent` 文件，指定保存目录、分类、标签及暂停状态）。
-- 新增批量增删/修改标签与分类、批量修改 Tracker（后端直接替换，不回传 passkey），以及批量移动种子与文件到其他目录（默认自动联动共用同一文件的全部辅种任务，防止其他站点红种）。
-- 所有弹窗支持点击弹窗外部关闭；发现新版本时在右上角自动显示高亮更新提示，更新检查支持 `ETag` 缓存减少 GitHub 匿名 API 限流。
-- 内置 14 条常见 PT 站点补充域名映射，支持通过“从 GitHub 同步映射与资料”在线热更新域名映射、站点分类、官种归属与图标。
+- 新增轻量级中英文界面切换：在右上角“外观”弹窗及登录页可一键切换简体中文 / English，切换偏好自动持久化保存。
+- 站点页“按标签匹配域名”与“从 GitHub 同步映射与资料”按钮移动至页面顶部操作栏，查找和使用更直观。
+- 统一重绘全站下拉选择框样式，去除原生控件违和感，支持深/浅双主题自定义箭头与悬停/聚焦反馈。
 
-**0.1.0rc2 / rc3 桌面版可直接通过“软件更新”升级到 0.1.0rc4。**
+**0.1.0rc2 / rc3 / rc4 桌面版可直接通过“软件更新”升级到 0.1.0rc5。**
 
 ## 下载哪个包
 
 | 设备 | 推荐下载 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc4/SeedHarbor-0.1.0rc4-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
-| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc4/SeedHarbor-0.1.0rc4-macos-x64.dmg) | 同上 |
-| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc4/SeedHarbor-0.1.0rc4-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
+| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc5/SeedHarbor-0.1.0rc5-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
+| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc5/SeedHarbor-0.1.0rc5-macos-x64.dmg) | 同上 |
+| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.1.0rc5/SeedHarbor-0.1.0rc5-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
 
 桌面包内置 Python。Windows 需要 WebView2 Runtime，必须保留 EXE 同目录的 `_internal` 文件夹。Mac ZIP 同时提供，供便携使用与自动更新；普通用户无需下载报告、锁文件、源码和 wheel。
 
@@ -25,7 +24,7 @@
 
 ## Docker / 源码
 
-镜像：`ghcr.io/miraclestar-w/seedharbor:0.1.0rc4`，支持 Linux amd64 / arm64。
+镜像：`ghcr.io/miraclestar-w/seedharbor:0.1.0rc5`，支持 Linux amd64 / arm64。
 
 下载仓库中的 `compose.image.yaml` 和 `.env.example`，将后者复制为 `.env`，设置自己的访问密码后运行：
 
@@ -36,7 +35,7 @@ docker compose -f compose.image.yaml up -d
 
 升级时更新镜像标签并再次运行上述命令，保留数据卷。NAS / 局域网访问方式见 [部署说明](https://github.com/miraclestar-w/SeedHarbor/blob/main/docs/DEPLOYMENT.md)。
 
-源码用户可下载 `seedharbor-0.1.0rc4.tar.gz`，使用 Python 3.11+ 运行 `start.sh` / `start.cmd`。首次安装依赖需要联网；已有 Python 环境也可使用 wheel 与 `requirements.lock`。
+源码用户可下载 `seedharbor-0.1.0rc5.tar.gz`，使用 Python 3.11+ 运行 `start.sh` / `start.cmd`。首次安装依赖需要联网；已有 Python 环境也可使用 wheel 与 `requirements.lock`。
 
 文件主机通过 SSH 管理，需要 Python 3.11+ 和目录访问权限。桌面内置 Python 不会替远程 NAS 安装 Python。
 

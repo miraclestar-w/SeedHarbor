@@ -114,7 +114,7 @@ class Access:
         return response
 
     def install(self, app, static, token_reader):
-        public = {'/login', '/auth/login', '/static/login.js', '/static/login.css',
+        public = {'/login', '/auth/login', '/static/login.js', '/static/login.css', '/static/i18n.js',
                   '/static/tokens.css', '/static/brand/logo-128.png', '/static/brand/favicon.ico'}
 
         @app.middleware('http')
