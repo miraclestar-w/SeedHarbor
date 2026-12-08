@@ -10,12 +10,15 @@ import threading
 import time
 import tomllib
 from urllib.parse import urlsplit
+import xml.etree.ElementTree as ET
 
 import httpx
 
 REPOSITORY = 'miraclestar-w/SeedHarbor'
 RELEASES_URL = f'https://github.com/{REPOSITORY}/releases'
 API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases'
+ATOM_URL = f'https://github.com/{REPOSITORY}/releases.atom'
+ATOM_NS = '{http://www.w3.org/2005/Atom}'
 MAX_ARCHIVE = 512 * 1024 * 1024
 VERSION_PATTERN = r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:rc(0|[1-9]\d*))?'
 
@@ -92,6 +95,140 @@ def select_release(rows, current, prereleases, system=None, arch=None):
     return max(candidates, key=lambda row: row[0])[1] if candidates else None
 
 
+def _fetch_verified_url(client, url, *, method='GET', limit=256 * 1024):
+    current = url
+    for _ in range(5):
+        if not allowed_download_url(current, url):
+            return None, 0
+        with client.stream(method, current) as response:
+            if response.status_code in (301, 302, 303, 307, 308):
+                location = response.headers.get('location')
+                if not location:
+                    return None, 0
+                current = str(response.url.join(location))
+                continue
+            if response.status_code != 200:
+                return None, 0
+            length = 0
+            try:
+                length = int(response.headers.get('content-length') or 0)
+            except ValueError:
+                length = 0
+            if method == 'HEAD':
+                return b'', length
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body) > limit:
+                    return None, 0
+            return bytes(body), length or len(body)
+    return None, 0
+
+
+def _parse_sha256sums(text):
+    hashes = {}
+    for line in text.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and re.fullmatch(r'[0-9a-fA-F]{64}', parts[0]):
+            hashes[parts[1].lstrip('*').strip()] = 'sha256:' + parts[0].lower()
+    return hashes
+
+
+def _parse_atom_versions(xml_bytes):
+    root = ET.fromstring(xml_bytes)
+    seen = {}
+    for entry in root.findall(f'{ATOM_NS}entry'):
+        tag = ''
+        for link in entry.findall(f'{ATOM_NS}link'):
+            href = link.attrib.get('href', '')
+            if '/releases/tag/' in href:
+                tag = href.rsplit('/releases/tag/', 1)[-1].strip()
+                break
+        if not tag:
+            ident = (entry.findtext(f'{ATOM_NS}id') or '').strip()
+            if '/' in ident:
+                tag = ident.rsplit('/', 1)[-1].strip()
+        version = tag.removeprefix('v')
+        if tag != 'v' + version:
+            continue
+        try:
+            key = version_key(version)
+        except ValueError:
+            continue
+        seen[version] = key
+    ordered = sorted(seen.items(), key=lambda item: item[1], reverse=True)
+    picked = []
+    for want_rc in (False, True):
+        for version, _ in ordered:
+            if ('rc' in version) == want_rc:
+                picked.append(version)
+                break
+    return picked
+
+
+def fetch_releases_via_atom(cache_path=None, system=None, arch=None):
+    system, arch = (system, arch) if system else platform_key()
+    cached = read_json(cache_path, {}) if cache_path else {}
+    headers = {'Accept': 'application/atom+xml', 'User-Agent': 'SeedHarbor-update'}
+    if (isinstance(cached, dict) and isinstance(cached.get('atom_etag'), str)
+            and isinstance(cached.get('atom_rows'), list)
+            and cached.get('atom_platform') == f'{system}-{arch}'):
+        headers['If-None-Match'] = cached['atom_etag']
+    with httpx.Client(timeout=httpx.Timeout(15, connect=5), follow_redirects=False,
+                      headers={'User-Agent': 'SeedHarbor-update'}) as client:
+        with client.stream('GET', ATOM_URL, headers=headers) as response:
+            if response.status_code == 304 and isinstance(cached.get('atom_rows'), list):
+                return cached['atom_rows']
+            response.raise_for_status()
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body) > 1024 * 1024:
+                    raise RuntimeError('发布订阅信息过大，已停止检查。')
+            etag = response.headers.get('etag')
+        versions = _parse_atom_versions(bytes(body))
+        rows = []
+        for version in versions:
+            tag = 'v' + version
+            assets = []
+            if system and arch:
+                name = f'SeedHarbor-{version}-{system}-{arch}.zip'
+                sums_url = f'{RELEASES_URL}/download/{tag}/SHA256SUMS'
+                sums_bytes, _ = _fetch_verified_url(client, sums_url, limit=256 * 1024)
+                digest = _parse_sha256sums(sums_bytes.decode('utf-8', 'replace')).get(name, '') if sums_bytes else ''
+                asset_url = f'{RELEASES_URL}/download/{tag}/{name}'
+                size = 0
+                if digest:
+                    _, size = _fetch_verified_url(client, asset_url, method='HEAD')
+                if digest and 0 < size <= MAX_ARCHIVE:
+                    assets.append({
+                        'name': name,
+                        'state': 'uploaded',
+                        'digest': digest,
+                        'browser_download_url': asset_url,
+                        'size': size,
+                    })
+            notes_url = f'{RELEASES_URL}/download/{tag}/RELEASE-NOTES.md'
+            notes_bytes, _ = _fetch_verified_url(client, notes_url, limit=64 * 1024)
+            notes = notes_bytes.decode('utf-8', 'replace')[:12000] if notes_bytes else ''
+            rows.append({
+                'id': f'atom:{tag}',
+                'tag_name': tag,
+                'draft': False,
+                'prerelease': 'rc' in version,
+                'body': notes,
+                'assets': assets,
+            })
+        if cache_path and etag:
+            try:
+                merged = dict(cached) if isinstance(cached, dict) else {}
+                merged.update({'atom_etag': etag, 'atom_rows': rows, 'atom_platform': f'{system}-{arch}'})
+                atomic_json(cache_path, merged)
+            except OSError:
+                pass
+        return rows
+
+
 def fetch_releases(cache_path=None):
     # Fixed HTTPS origin; no credentials, private query strings or arbitrary URL input.
     cached = read_json(cache_path, {}) if cache_path else {}
@@ -102,9 +239,14 @@ def fetch_releases(cache_path=None):
         with client.stream('GET', API_URL, params={'per_page': 100}, headers=headers) as response:
             if response.status_code == 304 and isinstance(cached.get('rows'), list):
                 return cached['rows']
-            if response.status_code == 403 and response.headers.get('x-ratelimit-remaining') == '0':
-                raise RuntimeError('当前网络访问 GitHub API 已达匿名速率上限（每小时 60 次），请稍后重试或直接打开发布页面。')
-            if response.status_code in (401, 403, 404):
+            if response.status_code == 403:
+                try:
+                    return fetch_releases_via_atom(cache_path=cache_path)
+                except Exception:
+                    if response.headers.get('x-ratelimit-remaining') == '0':
+                        raise RuntimeError('当前网络访问 GitHub API 已达匿名速率上限（每小时 60 次），请稍后重试或直接打开发布页面。') from None
+                    raise RuntimeError('暂时无法读取发布版本：仓库可能为私有、尚未开放访问，或 GitHub 请求受限。可稍后重试或打开发布页面。') from None
+            if response.status_code in (401, 404):
                 raise RuntimeError('暂时无法读取发布版本：仓库可能为私有、尚未开放访问，或 GitHub 请求受限。可稍后重试或打开发布页面。')
             response.raise_for_status()
             body = bytearray()
@@ -118,7 +260,9 @@ def fetch_releases(cache_path=None):
             etag = response.headers.get('etag')
             if cache_path and etag:
                 try:
-                    atomic_json(cache_path, {'etag': etag, 'rows': rows})
+                    merged = dict(cached) if isinstance(cached, dict) else {}
+                    merged.update({'etag': etag, 'rows': rows})
+                    atomic_json(cache_path, merged)
                 except OSError:
                     pass
             return rows

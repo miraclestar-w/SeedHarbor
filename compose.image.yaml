@@ -1,6 +1,6 @@
 services:
   seedharbor:
-    image: ghcr.io/miraclestar-w/seedharbor:0.1.0rc5
+    image: ghcr.io/miraclestar-w/seedharbor:0.1.0rc6
     ports:
       - "${SEEDHARBOR_BIND_IP:-127.0.0.1}:${SEEDHARBOR_PORT:-8765}:8765"
     environment:

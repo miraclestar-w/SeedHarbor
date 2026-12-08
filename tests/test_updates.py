@@ -248,3 +248,33 @@ def test_successful_startup_switches_only_after_ready(tmp_path, monkeypatch):
     assert u.read_json(data/'updates/current.json')['version'] == '0.2.0'
     assert not (data/'updates/pending.json').exists()
     assert u.read_json(data/'policy.json') == {'old':'kept'}
+
+
+def test_atom_and_sha256sums_parsers():
+    xml = b'''<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><id>tag:github.com,2008:Repository/1/v0.1.0rc5</id><link href="https://github.com/miraclestar-w/SeedHarbor/releases/tag/v0.1.0rc5"/></entry>
+      <entry><id>tag:github.com,2008:Repository/1/v0.1.0rc4</id><link href="https://github.com/miraclestar-w/SeedHarbor/releases/tag/v0.1.0rc4"/></entry>
+      <entry><id>tag:github.com,2008:Repository/1/v0.1.0</id><link href="https://github.com/miraclestar-w/SeedHarbor/releases/tag/v0.1.0"/></entry>
+      <entry><id>tag:github.com,2008:Repository/1/invalid</id><link href="https://github.com/miraclestar-w/SeedHarbor/releases/tag/invalid"/></entry>
+    </feed>'''
+    assert u._parse_atom_versions(xml) == ['0.1.0', '0.1.0rc5']
+    sums = f"{'a'*64}  SeedHarbor-0.1.0rc5-macos-x64.zip\nnot-a-hash  ignored.txt\n"
+    assert u._parse_sha256sums(sums) == {'SeedHarbor-0.1.0rc5-macos-x64.zip': 'sha256:' + 'a'*64}
+
+
+def test_fetch_releases_falls_back_to_atom_on_403(monkeypatch):
+    class FakeResponse:
+        status_code = 403
+        headers = {'x-ratelimit-remaining': '0'}
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    class FakeClient:
+        def __init__(self, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def stream(self, *a, **kw): return FakeResponse()
+    monkeypatch.setattr(u.httpx, 'Client', FakeClient)
+    expected = [{'id': 'atom:v0.1.0rc5', 'tag_name': 'v0.1.0rc5', 'draft': False, 'prerelease': True, 'assets': []}]
+    monkeypatch.setattr(u, 'fetch_releases_via_atom', lambda cache_path=None: expected)
+    assert u.fetch_releases() == expected

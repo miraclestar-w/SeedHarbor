@@ -7,7 +7,7 @@ from ..downloaders import source_manifest
 from ..models import Connection
 
 
-def create_router(*, current_state, idle_required, save, qb_factory, tr_factory, nas_factory, inspect_host_fn):
+def create_router(*, current_state, idle_required, save, save_credentials=None, qb_factory, tr_factory, nas_factory, inspect_host_fn):
     router = APIRouter()
 
     @router.post("/api/connection")
@@ -44,6 +44,8 @@ def create_router(*, current_state, idle_required, save, qb_factory, tr_factory,
             state.connection_status.reset()
             state.diagnostic_report = None
             save("connection.json", value.public())
+            if save_credentials:
+                save_credentials(value)
             state.plans.clear()
             if nas_changed:
                 state.disk_cache = None

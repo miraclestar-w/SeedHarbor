@@ -1,5 +1,5 @@
 'use strict';
-let updateInfo=null,updateTimer=null,updateCheckTimer=null,updateDialogRevision=0,updateActionPending=false;
+let updateInfo=null,updateTimer=null,updateCheckTimer=null,updatePollInterval=null,updateDialogRevision=0,updateActionPending=false;
 function updateView(info){
  const release=info?.release;
  return {available:info?.status==='available'&&Boolean(release),
@@ -76,7 +76,10 @@ function initUpdates(info){
  showUpdateStatus(info);
  on('#updates-button','click',openUpdates);on('#update-version','click',openUpdates);
  if($('#topbar-update-badge'))on('#topbar-update-badge','click',openUpdates);
- if(info?.auto_check)updateCheckTimer=setTimeout(()=>checkUpdates().catch(()=>{}),1200);
+ if(info?.auto_check){
+  updateCheckTimer=setTimeout(()=>checkUpdates().catch(()=>{}),1200);
+  if(!updatePollInterval)updatePollInterval=setInterval(()=>{if(updateInfo?.auto_check&&!updateActionPending&&!updateView(updateInfo).working&&!updateView(updateInfo).available)checkUpdates().catch(()=>{});},30*60*1000);
+ }
 }
 
 if(typeof module!=='undefined')module.exports={updateView};

@@ -755,3 +755,35 @@ def test_reconciliation_returns_record_identity_without_repeating_cleanup(contex
         time.sleep(.005)
     assert server.state.job['status'] == 'done'
     assert calls == ['reconcile', 'checkpoint', 'store', 'sync']
+
+
+def test_passwords_survive_restart_via_encrypted_store(context):
+    server, client, headers = context
+    payload = {
+        'qb_enabled': True, 'qb_url': 'http://nas:8080', 'qb_username': 'admin', 'qb_password': 'secret-qb',
+        'ssh_enabled': True, 'ssh_host': 'nas.local', 'ssh_port': 22, 'ssh_username': 'root', 'ssh_password': 'secret-ssh',
+    }
+    assert client.post('/api/connection', headers=headers, json=payload).status_code == 200
+    assert 'secret-qb' not in (server.DATA / 'connection.json').read_text()
+    assert 'secret-ssh' not in (server.DATA / 'connection.json').read_text()
+    enc = (server.DATA / 'credentials.enc').read_bytes()
+    assert b'secret-qb' not in enc and b'secret-ssh' not in enc
+
+    restarted = server.State()
+    assert restarted.connection.qb_password == 'secret-qb'
+    assert restarted.connection.ssh_password == 'secret-ssh'
+
+    # Removing NAS clears its saved password from the encrypted store.
+    assert client.post('/api/connection', headers=headers, json={
+        'qb_enabled': True, 'qb_url': 'http://nas:8080', 'qb_username': 'admin', 'qb_password': '',
+        'ssh_enabled': False,
+    }).status_code == 200
+    restarted_after = server.State()
+    assert restarted_after.connection.qb_password == 'secret-qb'
+    assert restarted_after.connection.ssh_password == ''
+
+    # Corrupted encrypted store degrades gracefully without crashing startup.
+    (server.DATA / 'credentials.enc').write_bytes(b'not-a-valid-fernet-token')
+    degraded = server.State()
+    assert degraded.connection.qb_password == ''
+    assert degraded.connection.ssh_password == ''

@@ -59,7 +59,7 @@ Task and disk data are cached locally and synchronized on demand. SeedHarbor doe
 
 ## Installation
 
-SeedHarbor is currently at **0.1.0rc5, a prerelease**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
+SeedHarbor is currently at **0.1.0rc6, a prerelease**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
 
 | Option | Platform | Start |
 | --- | --- | --- |

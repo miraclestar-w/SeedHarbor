@@ -30,6 +30,7 @@ from .ssh import NASClient, inspect_host
 from .sites import migrate_policy, resolve_site, BY_ID
 from .qb_labels import infer_host_aliases
 from . import catalog_sync
+from . import credentials
 from .media import annotate, TitleLookup, safe_query
 from .cache import merge_snapshot, merge_disk, after_cleanup
 from .remote import stat_signature
@@ -154,6 +155,13 @@ class State:
             (DATA / 'settings-import.pending.json').unlink(missing_ok=True)
         self.token = secrets.token_urlsafe(32)
         self.connection = Connection(**read("connection.json", {}))
+        saved_passwords = credentials.load_passwords(DATA)
+        if self.connection.qb_enabled and saved_passwords.get("qb_password"):
+            self.connection.qb_password = saved_passwords["qb_password"]
+        if self.connection.transmission_enabled and saved_passwords.get("transmission_password"):
+            self.connection.transmission_password = saved_passwords["transmission_password"]
+        if self.connection.ssh_enabled and saved_passwords.get("ssh_password"):
+            self.connection.ssh_password = saved_passwords["ssh_password"]
         self.policy = Policy(**read("policy.json", {}))
         self.snapshot = read("snapshot.json", None)
         self.disk_cache = read("disk-cache.json", None) or (self.snapshot or {}).get('disk')
@@ -1416,6 +1424,7 @@ app.include_router(history_routes.create_router(
     verify=lambda ident: verify_history(ident)))
 app.include_router(connection_routes.create_router(
     current_state=lambda: state, idle_required=idle_required, save=save,
+    save_credentials=lambda value: credentials.save_passwords(DATA, value),
     qb_factory=lambda: QBClient, tr_factory=lambda: TransmissionClient,
     nas_factory=nas_client, inspect_host_fn=lambda: inspect_host))
 app.include_router(catalog_routes.create_router(
