@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .engine import analyze, file_refs, make_plan, root_paths, discovered_roots, prepare_structure, preflight_tasks, mapped, norm, is_root, safe_state
-from .models import (BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, ColumnFilter, Connection, Execute, FilterPreset, MediaBatch,
+from .models import (BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, BonusRuleUpdate, ColumnFilter, Connection, Execute, FilterPreset, MediaBatch,
                      MediaConfirm, MediaSearch, Policy, ProfileGroupDefinition, ProfileGroupsUpdate, ReleaseGroupMapping,
                      ResourceFilterState, ResourceSites, Selection, SiteProfileUpdate, SiteRule, TableSort, Thresholds,
                      TorrentAdd, TorrentFileUpload)
@@ -30,6 +30,7 @@ from .ssh import NASClient, inspect_host
 from .sites import migrate_policy, resolve_site, BY_ID
 from .qb_labels import infer_host_aliases
 from . import catalog_sync
+from . import bonus as bonus_engine
 from . import credentials
 from .media import annotate, TitleLookup, safe_query
 from .cache import merge_snapshot, merge_disk, after_cleanup
@@ -172,6 +173,8 @@ class State:
         if self.snapshot and self.disk_cache:
             self.snapshot = scoped_snapshot(self.snapshot, self.policy, self.snapshot.get('disk') or self.disk_cache)
         self.observations = read("observations.json", {})
+        raw_bonus_rules = read("bonus-rules.json", {})
+        self.bonus_rules = raw_bonus_rules if isinstance(raw_bonus_rules, dict) else {}
         self.plans = {}
         self.job = None
         self.lock = threading.RLock()
@@ -697,6 +700,24 @@ def update_release_group(value: ReleaseGroupMapping):
     return {'ok': True}
 
 
+@app.post('/api/bonus/rules')
+def update_bonus_rule(value: BonusRuleUpdate):
+    with state.lock:
+        idle_required()
+        if value.reset:
+            state.bonus_rules.pop(value.site_id, None)
+        else:
+            cleaned = bonus_engine.sanitize_rule_override(value.rule)
+            if cleaned:
+                state.bonus_rules[value.site_id] = cleaned
+            else:
+                state.bonus_rules.pop(value.site_id, None)
+        save('bonus-rules.json', state.bonus_rules)
+        state.view_cache = None
+        state.view_revision = uuid.uuid4().hex
+        return {'ok': True, 'rule': bonus_engine.rule_for_site(value.site_id, state.bonus_rules)}
+
+
 def data():
     with state.lock:
         if not state.snapshot:
@@ -710,7 +731,7 @@ def data():
                 state.structure_cache = cached
                 state.media_view_cache = None
                 state.view_revision = uuid.uuid4().hex
-            view = analyze(state.snapshot, state.policy, state.observations, structure=cached[2], release_mappings=state.release_mappings)
+            view = analyze(state.snapshot, state.policy, state.observations, structure=cached[2], release_mappings=state.release_mappings, bonus_rules=state.bonus_rules)
             if state.media_view_cache is None:
                 annotate(view, state.media_cache, state.media_overrides)
                 state.view_revision = uuid.uuid4().hex
@@ -1101,7 +1122,7 @@ def reconcile_report(report):
     pending = report.get('pending_metadata', [])
     if pending:
         try:
-            rows = paths(pending)['results']
+            rows = cleanup_results.path_observations(paths(pending)['results']).values()
             updates = report.setdefault('disk_updates', {})
             for row in rows:
                 if row['path'] in pending and row.get('status') in ('present', 'missing'):
@@ -1243,10 +1264,10 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                 for batch in batches:
                     if task_fingerprint(qb.infos()) != expected:
                         raise ValueError("检测到新增、移动或变化的任务，已停止后续文件删除")
-                    affected = {(f['dev'], f['ino']) for f in batch if f.get('nlink', 1) > 1}
+                    affected = {(f['dev'], f['ino']) for f in batch}
                     peers = [f['path'] for f in (fresh.get('disk') or {}).get('files', [])
                              if (f.get('dev'), f.get('ino')) in affected and f['path'] not in report['deleted_files']]
-                    report['pending_metadata'] = peers
+                    report['pending_metadata'] = sorted(set(peers) | {f['path'] for f in batch})
                     op = operations.begin(report, 'files', [f['path'] for f in batch], checkpoint)
                     results = nas.run({"op": "delete", "files": batch, "roots": plan["roots"], "excludes": scan_excludes(fresh, state.policy),
                                        'retained_paths': replan['reference_paths'], **scope_options})
@@ -1258,9 +1279,12 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                             operations.confirm(report, op, r['path'], stat=r.get('stat'))
                         else:
                             report["skipped"].append({"path": r["path"], "reason": r["error"]})
+                            if r.get('recovery_path'):
+                                report.setdefault('recovery_paths', {})[r['path']] = r['recovery_path']
                     # A valid response terminates the batch on its first failure.
-                    op['pending'] = []
-                    report['pending_metadata'] = []
+                    op['pending'] = [r['path'] for r in results['results'] if r.get('recovery_path')]
+                    if all(r['ok'] for r in results['results']):
+                        report['pending_metadata'] = []
                     checkpoint()
                     done += len(results["results"])
                     progress(done, len(files), "删除审核过且未发生变化的文件")
@@ -1273,15 +1297,22 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                     op = operations.begin(report, 'directories', [d['path'] for d in plan['directories']], checkpoint)
                     results = nas.run({'op': 'rmdir', 'directories': plan['directories'], 'roots': plan['roots'], 'excludes': scan_excludes(fresh, state.policy), **scope_options})
                     returned = [r['path'] for r in results['results']]
-                    if len(set(returned)) != len(returned) or set(returned) != set(op['items']):
+                    recovery = [r for r in results['results'] if r.get('recovery_path')]
+                    if (len(set(returned)) != len(returned) or not set(returned) <= set(op['items'])
+                            or not recovery and set(returned) != set(op['items'])):
                         raise RuntimeError('NAS 空目录回执不完整，需核对本批结果')
                     for item in results['results']:
                         if item['ok']:
                             operations.confirm(report, op, item['path'])
                         else:
                             report['kept_directories'].append({'path': item['path'], 'reason': item['error']})
-                            if item['path'] in op['pending']:
+                            if item.get('recovery_path'):
+                                report.setdefault('recovery_paths', {})[item['path']] = item['recovery_path']
+                            elif item['path'] in op['pending']:
                                 op['pending'].remove(item['path'])
+                    if recovery:
+                        op['pending'] = [r['path'] for r in recovery]
+                        raise ValueError('空目录暂存操作未完成，已停止；请查看历史记录中的暂存位置')
                     if op['pending']:
                         raise RuntimeError('NAS 空目录回执不完整，需核对本批结果')
                     checkpoint()

@@ -2,6 +2,7 @@
 import ntpath
 import posixpath
 import re
+from bisect import bisect_left, bisect_right
 
 DRIVE = re.compile(r'^[A-Za-z]:')
 UNC = re.compile(r'^//[^/]+/[^/]+')
@@ -51,6 +52,36 @@ def within(path, root):
     if win:
         path, root = normalize(path), normalize(root)
     return path == root or path.startswith(root.rstrip('/') + '/')
+
+
+class PathIndex:
+    """Component-prefix index scoped to one snapshot; no filesystem access."""
+
+    @staticmethod
+    def key(path):
+        path = normalize(path)
+        return str(int(windows(path))) + ':' + path.rstrip('/') + '/'
+
+    def __init__(self, paths):
+        self.keys = sorted({self.key(path) for path in paths})
+        self.roots = []
+        for key in self.keys:
+            if not self.roots or not key.startswith(self.roots[-1]):
+                self.roots.append(key)
+
+    def covers(self, path):
+        if not self.roots:
+            return False
+        key = self.key(path)
+        index = bisect_right(self.roots, key) - 1
+        return index >= 0 and key.startswith(self.roots[index])
+
+    def has_descendant(self, path):
+        if not self.keys:
+            return False
+        key = self.key(path)
+        index = bisect_left(self.keys, key)
+        return index < len(self.keys) and self.keys[index].startswith(key)
 
 
 def is_root(path):

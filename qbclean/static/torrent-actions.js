@@ -326,9 +326,44 @@ function bindDialogBackdropClose() {
   }
 }
 
+async function openAutoTagSitesModal() {
+  if (busy) { toast('请等待当前操作结束。'); return; }
+  const preview = await api('torrents/auto-tag-sites', { dry_run: true });
+  if (!preview.tasks_to_tag) {
+    toast('所有已识别站点的任务均已带有对应站点标签，无需补打。');
+    return;
+  }
+  const items = Object.entries(preview.by_site || {}).slice(0, 30)
+    .map(([name, cnt]) => `<span class="tag">${esc(name)} · ${number(cnt)}</span>`).join(' ');
+  modal('按已识别站点补打标签', `
+    <p class="muted">将为 <strong>${number(preview.tasks_to_tag)}</strong> 条任务记录补打所属已识别站点名标签（涉及 ${number(preview.sites)} 个站点），仅追加不覆盖原有标签。</p>
+    <div class="qb-chips">${items}</div>
+    <p id="auto-tag-error" class="form-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="confirm-auto-tag-sites" class="button primary">确认写入下载器</button>
+    </div>
+  `, 'torrent-action-dialog');
+  const session = dialogSession();
+  on('#confirm-auto-tag-sites', 'click', async () => {
+    const btn = $('#confirm-auto-tag-sites');
+    btn.disabled = true;
+    try {
+      const res = await api('torrents/auto-tag-sites', { dry_run: false });
+      if (session.current()) session.close();
+      toast(`已为 ${number(res.sites)} 个站点补打标签（${number(res.tagged)} 次写入）。`);
+      await reload();
+    } catch (error) {
+      btn.disabled = false;
+      if (session.current()) $('#auto-tag-error').textContent = error.message;
+      else toast('补打标签失败：' + error.message);
+    }
+  });
+}
+
 function bindTorrentActions() {
   bindDialogBackdropClose();
   if ($('#add-torrent-button')) on('#add-torrent-button', 'click', openAddTorrentModal);
+  if ($('#auto-tag-sites-button')) on('#auto-tag-sites-button', 'click', openAutoTagSitesModal);
   if ($('#cross-batch-move')) on('#cross-batch-move', 'click', () => openBatchMoveModal({ resourceIds: [...crossSelected] }));
   if ($('#cross-batch-tags')) on('#cross-batch-tags', 'click', () => openBatchTagsModal({ resourceIds: [...crossSelected] }));
   if ($('#cross-batch-trackers')) on('#cross-batch-trackers', 'click', () => openBatchTrackersModal({ resourceIds: [...crossSelected] }));

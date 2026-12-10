@@ -9,10 +9,12 @@
  .sidebar .nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:4px 0;margin:0;font-size:10px;line-height:1.2;border-radius:7px;white-space:nowrap}
  .sidebar .nav>span{width:20px;height:20px;margin:0}.sidebar .ui-icon{width:18px;height:18px}
  .sidebar .nav b{display:none}
- .topbar{min-height:0;height:auto;gap:6px;padding:9px 0;margin-bottom:10px}
+ .topbar{min-height:0;height:auto;gap:6px;padding:9px 10px;margin:0 -10px 10px}
  .topbar-context{width:100%;justify-content:space-between;font-size:10px}
  .data-status{font-size:10px;padding:4px 6px}
- .connection-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .connection-strip{display:flex;flex-wrap:wrap;gap:5px}
+ .connection-strip .health-group:not(:has(> :not(.hidden))){display:none}
+ .connection-strip .lang-segmented{margin-left:auto;flex:none}
  .connection-strip .health-pill{font-size:10px;padding:5px 6px;gap:2px 4px;min-width:0;border-radius:6px}
  .page-heading{margin-bottom:10px}.page-heading h1{font-size:18px;line-height:1.35;letter-spacing:-.3px}
  .page-heading p{font-size:11px;line-height:1.5;margin-top:4px}

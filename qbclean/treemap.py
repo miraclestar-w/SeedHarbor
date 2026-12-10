@@ -3,6 +3,7 @@ from collections import defaultdict
 import posixpath
 
 from .paths import normalize, within
+from .storage import file_key
 
 
 def parent_path(path):
@@ -44,7 +45,7 @@ class DiskTree:
             node.update(size=max(0, row.get('size', 0)), file_count=1,
                         actual_allocated=max(0, row.get('allocated', row.get('size', 0))),
                         refs=sorted(set(row.get('refs', []))), nlink=row.get('nlink', 1))
-            key = (row['dev'], row['ino']) if row.get('dev') is not None and row.get('ino') else ('path', path)
+            key = file_key(row)
             groups[key].append(node)
         for entries in groups.values():
             owner = entries[0]  # Stable path order; one visible owner for each inode.

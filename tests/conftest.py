@@ -7,6 +7,11 @@ import tempfile
 import types
 
 import pytest
+from hypothesis import settings
+
+settings.register_profile('ci', max_examples=250, deadline=None, derandomize=True)
+settings.register_profile('stress', max_examples=2000, deadline=None)
+settings.load_profile(os.environ.get('HYPOTHESIS_PROFILE', 'ci'))
 
 
 _isolation_active = False

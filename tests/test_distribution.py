@@ -20,6 +20,7 @@ spec.loader.exec_module(release_check)
 
 @pytest.mark.parametrize('private', ['.local/snapshot.json', 'qbclean/static/.env',
                                    'qbclean/data/id_ed25519', 'qbclean/static/__pycache__/x.pyc',
+                                   '.hypothesis/examples/case',
                                    'qbclean/data/settings-import.pending.json'])
 def test_distribution_rejects_private_state_and_credentials(tmp_path, private):
     path = tmp_path / 'sample.whl'

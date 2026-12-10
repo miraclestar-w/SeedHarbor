@@ -1,5 +1,6 @@
 """Durable mutation journal. Reconciliation only observes; it never retries writes."""
 import time
+from .results import path_observations
 
 
 def pending(report):
@@ -19,6 +20,7 @@ def confirm(report, op, ident, *, stat=None, recovered=False):
         report[key].append(ident)
     if ident in op['pending']:
         op['pending'].remove(ident)
+    report.get('recovery_paths', {}).pop(ident, None)
     if stat and stat.get('after_unlink'):
         report.setdefault('inode_updates', []).append({k: stat[k] for k in ('dev', 'ino')} | stat['after_unlink'])
     if recovered:
@@ -34,13 +36,17 @@ def reconcile(report, task_reader, path_reader, checkpoint):
                 absent = set(op['pending']) - present
                 present &= set(op['pending'])
             else:
-                rows = path_reader(list(op['pending']))['results']
+                rows = list(path_observations(path_reader(list(op['pending']))['results']).values())
                 absent = {r['path'] for r in rows if r.get('status') == 'missing'} & set(op['pending'])
                 present = {r['path'] for r in rows if r.get('status') == 'present'} & set(op['pending'])
                 updates = report.setdefault('disk_updates', {})
                 for row in rows:
                     if row['path'] in present:
                         updates[row['path']] = row['file']
+                    if row['path'] in op['pending'] and row.get('status') == 'recovery':
+                        report.setdefault('recovery_paths', {})[row['path']] = row['recovery_path']
+                for ident in absent | present:
+                    report.get('recovery_paths', {}).pop(ident, None)
             for ident in sorted(absent):
                 confirm(report, op, ident, recovered=True)
             for ident in sorted(present):

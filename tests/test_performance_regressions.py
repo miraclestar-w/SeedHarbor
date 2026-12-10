@@ -141,6 +141,39 @@ def test_reference_expansion_cache_stays_local_and_respects_path_changes(monkeyp
     assert A in engine.file_refs(snapshot, Policy())[1]
 
 
+def test_preflight_path_queries_scale_with_distinct_roots_not_tasks_times_files(monkeypatch):
+    from qbclean import engine
+    from qbclean.paths import PathIndex
+    calls = []
+    original = PathIndex.has_descendant
+    def counted(index, path):
+        calls.append(path)
+        return original(index, path)
+    monkeypatch.setattr(PathIndex, 'has_descendant', counted)
+    for count in (200, 2000):
+        calls.clear()
+        snapshot = {'torrents': [{'hash': str(i), 'save_path': f'D:/data/{i % 20}'} for i in range(count)],
+                    'files': {str(i): [{'name': str(i)}] for i in range(count)},
+                    'disk': {'roots': ['D:/data'], 'files': []}}
+        plan = {'hashes': ['0'], 'files': [{'path': f'D:/data/0/{i}'} for i in range(count)]}
+        selected = engine.preflight_tasks(snapshot, Policy(), plan)
+        assert len(calls) == 20
+        assert {t['hash'] for t in selected} == {str(i) for i in range(count) if i % 20 == 0}
+
+
+def test_discovered_roots_maps_each_distinct_path_once(monkeypatch):
+    from qbclean import engine
+    original = engine.mapped
+    calls = []
+    def counted(path, policy):
+        calls.append(path)
+        return original(path, policy)
+    monkeypatch.setattr(engine, 'mapped', counted)
+    snapshot = {'torrents': [{'save_path': 'D:/media', 'download_path': 'D:/temporary'}] * 2000}
+    assert engine.discovered_roots(snapshot, Policy()) == ['d:/media', 'd:/temporary']
+    assert sorted(calls) == ['D:/media', 'D:/temporary']
+
+
 def test_task_detail_reuses_references_and_pages_all_declared_files(context, monkeypatch):
     server, client, headers = context
     snapshot = fixture_snapshot()

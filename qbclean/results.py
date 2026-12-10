@@ -2,6 +2,15 @@
 import time
 
 
+def path_observations(rows):
+    """Repeated paths make that observation ambiguous, regardless of row order."""
+    found = {}
+    for row in rows:
+        path = row['path']
+        found[path] = {'path': path, 'status': 'unknown'} if path in found else row
+    return found
+
+
 def space_summary(report):
     measurement = report.get('space') or {}
     before, after = measurement.get('before') or {}, measurement.get('after') or {}
@@ -35,7 +44,7 @@ def verification(report, task_reader, path_reader):
     paths = list(dict.fromkeys([*report.get('deleted_files', []), *report.get('removed_directories', [])]))
     if paths:
         try:
-            found = {r['path']: r for r in path_reader(paths)['results']}
+            found = path_observations(path_reader(paths)['results'])
             for kind, key in [('files', 'deleted_files'), ('directories', 'removed_directories')]:
                 for path in report.get(key, []):
                     row = found.get(path, {})

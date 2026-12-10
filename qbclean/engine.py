@@ -5,11 +5,13 @@ import posixpath
 import time
 
 from .qb_labels import build_labels, site_annotations, tracker_evidence
+from .bonus import analyze_site_bonus
 from .cross_seed import reference_groups, multi_site_groups, resource_groups
 from .models import SiteRule
+from .storage import allocations, file_key
 from .releases import task_clues, resolve_clues
 from .sites import BY_ID, CATALOG, migrate_policy, observed_hosts, resolve_site, site_homepage, site_icon
-from .paths import normalize as norm, within as under, is_root, relative, mapped as map_path
+from .paths import normalize as norm, within as under, is_root, relative, mapped as map_path, PathIndex
 
 GIB = 1024 ** 3
 DAY = 86400
@@ -67,12 +69,8 @@ def file_refs(snapshot, policy, inventory=None, *, evidence=False, path_cache=No
 
 
 def discovered_roots(snapshot, policy):
-    paths = set()
-    for t in snapshot["torrents"]:
-        for field in ("save_path", "download_path"):
-            if t.get(field):
-                paths.add(mapped(t[field], policy))
-    return sorted(paths)
+    paths = {t[field] for t in snapshot['torrents'] for field in ('save_path', 'download_path') if t.get(field)}
+    return sorted({mapped(path, policy) for path in paths})
 
 
 def root_paths(snapshot, policy):
@@ -112,11 +110,12 @@ def safe_state(t):
 def storage_coverage(snapshot, policy, inventory):
     """Distinguish an unmeasured reference from a measured zero; metadata only."""
     disk = snapshot.get('disk')
-    roots = (disk or {}).get('roots', root_paths(snapshot, policy))
+    roots = disk['roots'] if disk and 'roots' in disk else root_paths(snapshot, policy)
     excluded = set(policy.exclude_paths) | set((disk or {}).get('excludes', []))
     excluded.update(mapped(p, policy) for p in snapshot.get('protected_paths', []))
     unreadable = [(e.get('path') or '/') for e in (disk or {}).get('errors', [])]
     unreadable.extend((disk or {}).get('skipped', []))
+    root_index, excluded_index, unreadable_index = PathIndex(roots), PathIndex(excluded), PathIndex(unreadable)
     cache, result = {}, {}
     for task in snapshot['torrents']:
         paths = {path for path, _ in inventory.get(task['hash'], ())}
@@ -127,9 +126,9 @@ def storage_coverage(snapshot, policy, inventory):
         for path in paths:
             if path not in cache:
                 cache[path] = ('unscanned' if not disk else
-                               'excluded' if any(under(path, e) for e in excluded) else
-                               'outside' if not any(under(path, r) for r in roots) else
-                               'unreadable' if any(under(path, e) for e in unreadable) else '')
+                               'excluded' if excluded_index.covers(path) else
+                               'outside' if not root_index.covers(path) else
+                               'unreadable' if unreadable_index.covers(path) else '')
             reason = cache[path]
             if reason:
                 reasons.add(reason)
@@ -192,7 +191,7 @@ def prepare_structure(snapshot, policy):
             "cross_references": cross_references}
 
 
-def analyze(snapshot, policy, observations=None, structure=None, release_mappings=None):
+def analyze(snapshot, policy, observations=None, structure=None, release_mappings=None, bonus_rules=None):
     policy = migrate_policy(policy, snapshot)
     now = snapshot.get("captured_at", time.time())
     sites = task_sites(snapshot, policy)
@@ -206,10 +205,12 @@ def analyze(snapshot, policy, observations=None, structure=None, release_mapping
     complete = snapshot.get("files_complete", False) and not ref_errors
     cross_groups, cross_members = multi_site_groups(structure["cross_references"], sites, complete, bool(snapshot.get("disk")))
     evidence = tracker_evidence(host_tasks, structure["labels"])
+    default_rule = SiteRule(thresholds=policy.defaults)
     rows = []
     for t in snapshot["torrents"]:
         h = t["hash"]
-        rules = [policy.sites.get(s, SiteRule(thresholds=policy.defaults)) for s in sites[h]]
+        rules = [policy.sites.get(s, default_rule) for s in sites[h]]
+        safe = safe_state(t)
         protected = any(r.mode == "keep" for r in rules)
         reasons, groups, anomalies = [], [], []
         if t.get("state") == "missingFiles":
@@ -226,10 +227,10 @@ def analyze(snapshot, policy, observations=None, structure=None, release_mapping
                                   "host": tracker["host"], "message": msg})
         if anomalies:
             groups.append("anomaly")
-        eligible = not protected and safe_state(t) and (policy.include_cross_seed or h not in shared)
+        eligible = not protected and safe and (policy.include_cross_seed or h not in shared)
         if protected:
             reasons.append('本工具将 ' + ' / '.join(metadata.get(s, {}).get('name', s) for s, r in zip(sites[h], rules) if r.mode == 'keep') + ' 设置为完全保留')
-        if not safe_state(t):
+        if not safe:
             reasons.append("未完成或正在检查／移动；不允许清理")
         if h in shared and not policy.include_cross_seed:
             reasons.append("跨站共用文件，辅种清理开关已关闭")
@@ -281,8 +282,8 @@ def analyze(snapshot, policy, observations=None, structure=None, release_mapping
             eligible = False
         rows.append({**t, "sites": sites[h], "shared": h in shared, "protected": protected,
                      "release": resolve_clues(structure['release_clues'][h], release_mappings),
-                     "selectable": safe_state(t),
-                     "resource_eligible": not protected and safe_state(t) and (not filter_rules or old_enough),
+                     "selectable": safe,
+                     "resource_eligible": not protected and safe and (not filter_rules or old_enough),
                      "eligible": eligible, "groups": groups, "reasons": reasons, "anomalies": anomalies,
                      "age_days": age, "protection": protection, "qb_labels": structure["labels"][h], "cross_group": cross_members.get(h)})
     site_rows = []
@@ -291,8 +292,13 @@ def analyze(snapshot, policy, observations=None, structure=None, release_mapping
         trackers = [a for a in snapshot.get("trackers", []) if host_matches[a["host"]]["id"] == station]
         hosts = sorted(h for h, m in host_matches.items() if m["id"] == station)
         meta = metadata.get(station, {"name": station, "aka": [], "match": "unknown"})
+        bonus_summary, task_bonus = analyze_site_bonus(
+            station, hosts, members, details=snapshot.get("details"), custom_rules=bonus_rules, now=now)
+        for member in members:
+            member.setdefault("bonus", {})[station] = task_bonus.get(member["hash"])
         site_rows.append({"id": station, "name": meta["name"], "aka": meta["aka"],
                           "icon": site_icon(station), "homepage": site_homepage(station),
+                          "bonus": bonus_summary,
                           "qb_annotations": site_annotations(members),
                           "label_evidence": [item for host in hosts for item in evidence.get(host, [])],
                           "recognized": all(host_matches[h]["match"] not in ("unknown", "ambiguous") for h in hosts) and bool(hosts),
@@ -311,7 +317,7 @@ def analyze(snapshot, policy, observations=None, structure=None, release_mapping
                           "shared": sum(t["shared"] for t in members),
                           "anomalies": sum(bool(t["anomalies"]) for t in members),
                           "candidates": sum(t["eligible"] and bool(t["groups"]) for t in members),
-                          "rule": policy.sites.get(station, SiteRule(thresholds=policy.defaults)).model_dump()})
+                          "rule": policy.sites.get(station, default_rule).model_dump()})
     disk = snapshot.get("disk")
     disk_rows = [dict(f) for f in structure["disk_rows"]]
     storage = site_storage(disk_rows, sites) if disk else {}
@@ -361,7 +367,7 @@ def site_storage(files, task_stations):
     for f in files:
         if f.get("kind") != "file":
             continue
-        key = (f["dev"], f["ino"]) if f.get("dev") is not None and f.get("ino") is not None else f["path"]
+        key = file_key(f)
         group = inodes.setdefault(key, {"allocated": 0, "sites": set()})
         group["allocated"] = max(group["allocated"], f.get("allocated", f["size"]))
         for h in f["refs"]:
@@ -377,19 +383,11 @@ def site_storage(files, task_stations):
 
 
 def storage_estimate(files):
-    groups = collections.defaultdict(list)
-    for f in files:
-        key = (f["dev"], f["ino"]) if f.get("dev") is not None and f.get("ino") is not None else f["path"]
-        groups[key].append(f)
-    known, uncertain = 0, 0
-    for group in groups.values():
-        f = group[0]
-        if f.get("nlink", 1) <= len(group):
-            known += f.get("allocated", f["size"])
-        else:
-            uncertain += f.get("allocated", f["size"])
-    return {"estimated_reclaim": known, "retained_by_hardlinks": uncertain,
-            "logical_deleted": sum(f["size"] for f in files)}
+    result = dict(estimated_reclaim=0, retained_by_hardlinks=0, logical_deleted=0)
+    for group in allocations(files).values():
+        for key, value in group.stats().items():
+            result[key] += value
+    return result
 
 
 def emptied_directories(files, disk, refs, selected, roots):
@@ -416,9 +414,11 @@ def retained_unscanned_paths(disk, refs, retained):
     skipped = list(disk.get('skipped', [])) + list(disk.get('excludes', []))
     skipped.extend(e.get('path') or '/' for e in disk.get('errors', []))
     roots = disk.get('roots', [] if not disk else None)
+    skipped_index = PathIndex(skipped)
+    root_index = PathIndex(roots) if roots is not None else None
     return sorted(path for path, hashes in refs.items() if hashes & retained
-                  and (path in links or any(under(path, p) for p in skipped)
-                       or roots is not None and not any(under(path, root) for root in roots)))
+                  and (path in links or skipped_index.covers(path)
+                       or root_index is not None and not root_index.covers(path)))
 
 
 def protect_resolved_references(refs, paths, retained, resolver):
@@ -451,7 +451,7 @@ def preflight_tasks(snapshot, policy, plan):
     """
     if not plan['files']:
         return []
-    paths = [f['path'] for f in plan['files']]
+    paths = PathIndex(f['path'] for f in plan['files'])
     refs, errors = file_refs(snapshot, policy)
     if errors:
         raise ValueError('文件引用清单不完整，请先同步任务明细')
@@ -459,9 +459,18 @@ def preflight_tasks(snapshot, policy, plan):
     required = set(plan['hashes'])
     for path in ambiguous:
         required.update(refs[path])
+    affected_bases, base_cache = {}, {}
     for t in snapshot['torrents']:
-        bases = [mapped(t[field], policy) for field in ('save_path', 'download_path') if t.get(field)]
-        if not bases or any(under(path, base) for base in bases for path in paths):
+        bases = []
+        for field in ('save_path', 'download_path'):
+            if raw := t.get(field):
+                if raw not in base_cache:
+                    base_cache[raw] = mapped(raw, policy)
+                bases.append(base_cache[raw])
+        for base in bases:
+            if base not in affected_bases:
+                affected_bases[base] = paths.has_descendant(base)
+        if not bases or any(affected_bases[base] for base in bases):
             required.add(t['hash'])
     return [t for t in snapshot['torrents'] if t['hash'] in required]
 

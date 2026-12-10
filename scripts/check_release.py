@@ -10,7 +10,7 @@ import zipfile
 
 RUNTIME = {
     'qbclean/updates.py', 'qbclean/desktop_update.py', 'qbclean/static/updates.js',
-    'qbclean/treemap.py', 'qbclean/diagnostics.py', 'qbclean/settings_transfer.py',
+    'qbclean/treemap.py', 'qbclean/storage.py', 'qbclean/diagnostics.py', 'qbclean/settings_transfer.py',
     'qbclean/static/treemap.js', 'qbclean/static/settings-tools.js', 'qbclean/static/tools.css',
     'qbclean/server.py', 'qbclean/runtime.py', 'qbclean/desktop.py', 'qbclean/desktop_check.py', 'qbclean/remote.py', 'qbclean/remote_windows.py',
     'qbclean/api/__init__.py', 'qbclean/api/updates.py', 'qbclean/api/diagnostics.py', 'qbclean/api/history.py',
@@ -36,7 +36,7 @@ SOURCE = DOCUMENTATION | {
     'scripts/check_release.py', 'scripts/test_ui.py', 'tests/cleanup_lab.py', 'tests/test_cleanup_acceptance.py',
     'scripts/build_desktop.py', 'scripts/desktop_entry.py', 'packaging/desktop.spec', 'docs/DESKTOP.md',
 }
-PRIVATE = {'.local', '.venv', '.venv-native', '.pytest_cache', '__pycache__', '.git', 'node_modules'}
+PRIVATE = {'.local', '.venv', '.venv-native', '.pytest_cache', '.hypothesis', '__pycache__', '.git', 'node_modules'}
 CREDENTIAL_FILES = {'credentials.enc', '.credentials.key'}
 SECRET_MARKERS = (
     re.compile(rb'-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----'),

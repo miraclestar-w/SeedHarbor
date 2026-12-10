@@ -4,7 +4,7 @@ import base64
 from fastapi import APIRouter
 
 from ..engine import is_root, norm, safe_state
-from ..models import BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, TorrentAdd
+from ..models import AutoTagSites, BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, TorrentAdd
 
 
 def create_router(*, current_state, idle_required, data_view, store_snapshot,
@@ -203,5 +203,60 @@ def create_router(*, current_state, idle_required, data_view, store_snapshot,
                                 'refresh_reason': '已提交移动保存目录，请等待下载器移动完成后同步下载器变化。'})
         return {'ok': True, 'tasks': len(final_hashes), 'moved': moved,
                 'expanded_shared': len(final_hashes - base_hashes), 'location': target_dir}
+
+    @router.post('/api/torrents/auto-tag-sites')
+    def auto_tag_sites(req: AutoTagSites):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            view = data_view()
+            if not view:
+                raise ValueError('请先读取下载器任务列表')
+            config = state.connection.model_copy(deep=True)
+            site_names = {s['id']: s['name'] for s in view['sites'] if s.get('recognized') and s.get('name')}
+            qb_plan = {}
+            tr_plan = {}
+            by_site = {}
+            for t in view['tasks']:
+                existing = {x.strip().lower() for x in (t.get('qb_labels', {}).get('tags') or []) if isinstance(x, str)}
+                if isinstance(t.get('tags'), str):
+                    existing.update(x.strip().lower() for x in t['tags'].split(',') if x.strip())
+                elif isinstance(t.get('tags'), list):
+                    existing.update(str(x).strip().lower() for x in t['tags'] if str(x).strip())
+                for sid in t.get('sites', []):
+                    tag = site_names.get(sid)
+                    if not tag or tag.lower() in existing:
+                        continue
+                    by_site[tag] = by_site.get(tag, 0) + 1
+                    target = tr_plan if t['hash'].startswith('tr:') else qb_plan
+                    target.setdefault(tag, []).append(t['hash'])
+        total_ops = sum(by_site.values())
+        if req.dry_run or total_ops == 0:
+            return {'ok': True, 'dry_run': True, 'tasks_to_tag': total_ops,
+                    'sites': len(by_site), 'by_site': dict(sorted(by_site.items(), key=lambda kv: -kv[1]))}
+        tagged = 0
+        if qb_plan:
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('qBittorrent 未连接或未配置')
+            qb = qb_factory()(config)
+            try:
+                for tag, hashes in qb_plan.items():
+                    tagged += qb.update_tags(hashes, action='add', tags=[tag])['updated']
+            finally:
+                qb.close()
+        if tr_plan:
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                for tag, hashes in tr_plan.items():
+                    tagged += tr.update_tags(hashes, action='add', tags=[tag])['updated']
+            finally:
+                tr.close()
+        with state.lock:
+            if state.snapshot:
+                store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                'refresh_reason': '已按已识别站点补打标签，请同步下载器变化。'})
+        return {'ok': True, 'dry_run': False, 'tagged': tagged, 'sites': len(by_site), 'by_site': by_site}
 
     return router

@@ -81,7 +81,7 @@ class DesktopServer:
             self.server = uvicorn.Server(uvicorn.Config(server.app, host='127.0.0.1',
                 port=self.listener.getsockname()[1], workers=1, access_log=False,
                 proxy_headers=False, log_config=None, log_level='error',
-                loop='asyncio', http='h11', ws='none', timeout_graceful_shutdown=2,
+                loop='asyncio', http='h11', ws='none', timeout_graceful_shutdown=10,
                 timeout_keep_alive=2))
             self.ready.set()
             if not self.stopping.is_set():
@@ -116,10 +116,9 @@ class DesktopServer:
     def stop(self):
         self.begin_stop()
         if self.thread.ident:
-            self.thread.join(timeout=1.2)
-            if self.thread.is_alive() and self.server:
-                self.server.force_exit = True
-                self.thread.join(timeout=1.2)
+            # The native window is already closed. Keep the data lock until
+            # the server has drained; force_exit can skip lifespan cleanup.
+            self.thread.join()
         self.listener.close()
 
 

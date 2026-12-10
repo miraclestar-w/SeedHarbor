@@ -148,7 +148,9 @@ def win_record(path, handle):
 
 def protected(path, excludes):
     path = validate(path)
-    return (bool(set(path.split('/')) & WINDOWS_PROTECTED) or ntpath.basename(path).lower() in {p.lower() for p in SYSTEM_FILES}
+    return (bool(set(path.split('/')) & WINDOWS_PROTECTED)
+            or any(p.lower().startswith(STAGING_PREFIX) for p in path.split('/'))
+            or ntpath.basename(path).lower() in {p.lower() for p in SYSTEM_FILES}
             or path.endswith(('.parts', '.resume')) or any(within(path, p) for p in excludes))
 
 

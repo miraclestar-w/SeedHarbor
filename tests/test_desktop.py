@@ -88,3 +88,66 @@ def test_backend_starts_on_isolated_data_and_releases_port(tmp_path):
     assert result['static_resources'] >= 20
     assert result['busy_close_protection'] == 'passed'
     assert not (tmp_path / 'do-not-touch').exists()
+
+
+def test_shutdown_drains_inflight_response_and_lifespan_before_releasing_lock(tmp_path):
+    script = r'''
+import asyncio, json, sys, threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+import httpx
+from fastapi import FastAPI
+from qbclean import desktop
+from qbclean.runtime import DataLock
+directory = Path(sys.argv[1])
+desktop.configure_environment(directory)
+from qbclean import server
+entered, completed = threading.Event(), threading.Event()
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    assert completed.is_set(), 'response must finish before lifespan closes'
+    assert lock.file is not None
+    (directory / 'lifespan-complete').touch()
+app = FastAPI(lifespan=lifespan)
+@app.get('/drain')
+async def drain():
+    entered.set()
+    await asyncio.sleep(1.6)
+    completed.set()
+    return {'drained': True}
+server.app = app
+with DataLock(directory) as lock:
+    backend = desktop.DesktopServer(directory)
+    backend.start()
+    responses = []
+    def request():
+        responses.append(httpx.get(backend.url + '/drain', timeout=10, trust_env=False))
+    client = threading.Thread(target=request, daemon=True)
+    client.start()
+    assert entered.wait(5)
+    assert backend.can_close()
+    assert server.state.shutting_down
+    backend.begin_stop()
+    backend.stop()
+    client.join(5)
+    assert not backend.thread.is_alive()
+    assert responses and responses[0].status_code == 200
+    assert (directory / 'lifespan-complete').is_file()
+assert lock.file is None
+with DataLock(directory): pass
+print(json.dumps({'drained': True, 'lifespan': True}))
+'''
+    result = subprocess.run([sys.executable, '-c', script, str(tmp_path / 'data')],
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)['drained']
+
+
+def test_stop_before_start_is_idempotent_and_releases_listener(tmp_path):
+    backend = desktop.DesktopServer(tmp_path)
+    backend.begin_stop()
+    backend.stop()
+    backend.stop()
+    assert backend.stopping.is_set()
+    assert backend.listener.fileno() == -1

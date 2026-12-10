@@ -128,15 +128,31 @@ def observed_hosts(snapshot):
                   | {t["tracker_host"] for t in (snapshot or {}).get("torrents", []) if t.get("tracker_host")})
 
 
-def site_homepage(site_id):
-    site = BY_ID.get(site_id) or {}
-    for raw in site.get("urls", []):
-        url = str(raw).strip()
-        if not url:
-            continue
+def public_site_url(raw):
+    if not isinstance(raw, str):
+        return ""
+    url = raw.strip()
+    if not url or any(c.isspace() or ord(c) < 32 or ord(c) == 127 or c in '\\<>"\'' for c in url):
+        return ""
+    try:
         parsed = urlsplit(url)
-        if parsed.scheme in ("http", "https") and parsed.hostname and not parsed.username and not parsed.password:
+        if (parsed.scheme in ("http", "https") and parsed.hostname
+                and parsed.username is None and parsed.password is None
+                and not parsed.query and not parsed.fragment):
+            # Accessing port validates its numeric value and range.
+            _ = parsed.port
             return url
+    except ValueError:
+        pass
+    return ""
+
+
+def site_homepage(site_id):
+    urls = BY_ID.get(site_id, {}).get("urls", [])
+    if isinstance(urls, list):
+        for raw in urls:
+            if url := public_site_url(raw):
+                return url
     return ""
 
 

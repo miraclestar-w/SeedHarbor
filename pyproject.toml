@@ -1,6 +1,6 @@
 [project]
 name = "seedharbor"
-version = "0.1.0"
+version = "0.2.0"
 description = "SeedHarbor: review-first qBittorrent, Transmission and NAS cleanup"
 readme = "README.md"
 license = "MIT"
@@ -13,7 +13,10 @@ seedharbor = "qbclean.runtime:main"
 seedharbor-desktop = "qbclean.desktop:main"
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10"]
+test = [
+    "hypothesis>=6.150,<7",
+    "pytest>=8,<10",
+]
 desktop = ["pywebview==6.2.1; sys_platform == 'darwin' or sys_platform == 'win32'"]
 desktop-build = ["pyinstaller==6.22.3; sys_platform == 'darwin' or sys_platform == 'win32'", "pillow>=13,<14"]
 

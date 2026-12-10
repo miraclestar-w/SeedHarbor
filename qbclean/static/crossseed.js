@@ -31,7 +31,7 @@ function resourceFilterLabels(filters,query,kind,onlySelected,nameForSite){
  const labels=[],names={title:'名称',sites:'做种站点',task_count:'任务数',amount:'占用空间',uploaded:'累计上传',seed_days:'最短做种天数',idle_days:'无活动天数',upload_multiple:'上传回报',eligibility:'选择条件',tags:'标签',categories:'分类',clients:'下载器',release_origin:'官种归属',release_tags:'文件名标签'};
  const choices={'@matched':'已识别官种','@unmatched':'未识别官种','@mixed':'含多个原发布站',allowed:'可整份清理',protected:'受保护',blocked:'状态暂不支持',qb:'qBittorrent',transmission:'Transmission'};
  if(query.trim())labels.push({key:'@query',text:'搜索：'+query.trim()});
- if(normalizeResourceKind(kind)!=='all')labels.push({key:'@kind',text:({multi:'多站资源',single:'单站资源',reuse:'复用做种'})[normalizeResourceKind(kind)]});
+ if(normalizeResourceKind(kind)!=='all')labels.push({key:'@kind',text:({multi:'多站资源',single:'单站资源',reuse:'复用做种',anomaly:'异常 / 红种',nohl:'无外部硬链接'})[normalizeResourceKind(kind)]});
  if(onlySelected)labels.push({key:'@selected',text:'只看已选'});
  for(const [key,r]of Object.entries(filters)){
   const parts=[],format=n=>['amount','uploaded'].includes(key)?(Number(n)/1024**3).toLocaleString('zh-CN')+' GiB':String(n)+(['seed_days','idle_days'].includes(key)?' 天':key==='upload_multiple'?'×':'');
@@ -59,9 +59,9 @@ function setResourceFiltersOpen(open){
  $('#cross-more-filters').setAttribute('aria-expanded',String(open));
 }
 function invertChoices(universe,current){return new Set([...universe].filter(id=>!current.has(id)));}
-function normalizeResourceKind(kind){return ['full','partial'].includes(kind)?'reuse':['all','multi','single','reuse'].includes(kind)?kind:'all';}
+function normalizeResourceKind(kind){return ['full','partial'].includes(kind)?'reuse':['all','multi','single','reuse','anomaly','nohl'].includes(kind)?kind:'all';}
 function isReusedResource(g){return (g.task_count??g.hashes?.length??0)>1;}
-function matchesResourceKind(g,kind){kind=normalizeResourceKind(kind);return kind==='all'||(kind==='multi'?g.site_count>1:kind==='single'?g.site_count<=1:isReusedResource(g));}
+function matchesResourceKind(g,kind){kind=normalizeResourceKind(kind);return kind==='all'||(kind==='multi'?g.site_count>1:kind==='single'?g.site_count<=1:kind==='anomaly'?(g.anomaly_count||0)>0:kind==='nohl'?g.retained_by_hardlinks===0&&(g.estimated_reclaim||0)>0:isReusedResource(g));}
 function filterCrossResources(resources,keptSites,query='',groupId='',onlySelected=false,selection=new Set(),kind='all'){
  const text=query.trim().toLowerCase();
  return resources.filter(g=>!g.sites.some(s=>keptSites.has(s))&&(!groupId||g.id===groupId)
@@ -132,6 +132,30 @@ function resourceSelectionChanged(){
  refreshCrossSelectionRows();queueCrossSummary();
 }
 function queueCrossSummary(){cancelAnimationFrame(crossUiFrame);crossUiFrame=requestAnimationFrame(updateCrossSummary);}
+function selectedBonusImpactText(chosen){
+ const sites=data?.sites||[];if(!chosen.length||!sites.length)return '';
+ const removedA=new Map();
+ for(const g of chosen)for(const t of (g.members||[])){
+  const bMap=t.bonus;if(!bMap)continue;
+  for(const [sid,m]of Object.entries(bMap)){
+   if(m?.active&&m.a_value>0)removedA.set(sid,(removedA.get(sid)||0)+m.a_value);
+  }
+ }
+ if(!removedA.size)return '';
+ const parts=[];
+ for(const [sid,dropA]of removedA.entries()){
+  const s=sites.find(x=>x.id===sid),b=s?.bonus,r=b?.rule;
+  if(!b||!r||r.formula==='hdarea_v2')continue;
+  const b0=Number(r.b0)||50,l=Math.max(1,Number(r.l)||300),aShift=Number(r.a_shift)||0,bOff=Number(r.b_offset)||0;
+  const curA=Number(b.a_total)||0,nextA=Math.max(0,curA-dropA);
+  const calc=a=>a<=0?0:Math.max(0,b0*(2/Math.PI)*Math.atan(a/l-aShift)+bOff);
+  const delta=Math.max(0,calc(curA)-calc(nextA));
+  parts.push({name:s.name,delta});
+ }
+ parts.sort((a,b)=>b.delta-a.delta);
+ const shown=parts.slice(0,4).map(p=>`${p.name} -${p.delta.toFixed(2)}/h`);
+ return shown.length?`预计基础魔力影响：${shown.join(' · ')}${parts.length>4?` 等 ${parts.length} 站`:''}。`:'';
+}
 function updateCrossSummary(){
  const groups=crossResources(),rows=crossRows(),visible=new Set(rows.map(g=>g.id));
  const hidden=[...crossSelected].filter(id=>!visible.has(id)).length,chosen=groups.filter(g=>crossSelected.has(g.id)),complete=Boolean(data?.files_complete);
@@ -147,13 +171,15 @@ function updateCrossSummary(){
  $('#cross-preview-help').textContent=previewPending?'正在生成预览，顶部显示当前核对步骤…':'仅核对所选任务相关文件；未统计目录也可预览，二次确认后清理。';
  $('#cross-sites-visible').disabled=busy||!crossVisibleStations.length;
  renderCrossBenefit(chosen);
+ const bonusImpact=selectedBonusImpactText(chosen);
+ if(bonusImpact)$('#cross-benefit-note').textContent=bonusImpact+($('#cross-benefit-note').textContent?' ':'')+$('#cross-benefit-note').textContent;
  if(hidden)$('#cross-benefit-note').textContent=`注意：${hidden} 份已选资源在当前筛选外，仍包含在预览中。`+$('#cross-benefit-note').textContent;
  $('#cross-benefit-note').classList.toggle('warning-text',Boolean(hidden));
  $('#cross-cleanup').classList.toggle('hidden',!chosen.length);
  $('#cross-selection-empty').classList.toggle('hidden',Boolean(chosen.length));
  $('#page-crossseed').classList.toggle('has-resource-selection',Boolean(chosen.length));
  updateCleanupInset();
- $('#cross-focus-context').textContent=crossSites?.size?'保留站点：'+[...crossSites].map(siteName).join(' · '):'尚未选择保留站点 · 当前从全部资源中筛选';
+ const focusCtx=$('#cross-focus-context');if(focusCtx)focusCtx.textContent=crossSites?.size?'保留站点：'+[...crossSites].map(siteName).join(' · '):'尚未选择保留站点 · 当前从全部资源中筛选';
 }
 function updateCleanupInset(){
  const bar=$('#cross-cleanup');if(!bar||bar.classList.contains('hidden'))return;
@@ -345,7 +371,7 @@ function bindCrossSeed(){
  $('#cross-column-view').value=workbenchPreferences.columnView;
  on('#cross-column-view','change',e=>{workbenchPreferences.columnView=e.target.value;saveWorkbenchPreferences();applyResourceColumns();});
  on('#cross-filter-chips','click',e=>{const b=e.target.closest('[data-clear-resource-filter]');if(!b)return;const key=b.dataset.clearResourceFilter;if(key==='@query')$('#cross-task-search').value='';else if(key==='@kind')$('#cross-kind').value='all';else if(key==='@selected')$('#cross-only-selected').checked=false;else delete crossColumnFilters[key];applyCrossTableFilters();});
- on('#cross-focus','click',()=>{const focused=$('#page-crossseed').classList.toggle('focus-resources');$('#cross-focus').textContent=focused?'返回站点选择':'专注列表';$('#cross-focus').setAttribute('aria-pressed',String(focused));if(crossTableReady)crossTable.redraw(true);$('#cross-focus').scrollIntoView({block:'start'});});
+ if($('#cross-focus'))on('#cross-focus','click',()=>{const focused=$('#page-crossseed').classList.toggle('focus-resources');$('#cross-focus').textContent=focused?'返回站点选择':'专注列表';$('#cross-focus').setAttribute('aria-pressed',String(focused));if(crossTableReady)crossTable.redraw(true);$('#cross-focus').scrollIntoView({block:'start'});});
  for(const [id,field]of [['cross-tag-filter','tags'],['cross-category-filter','categories'],['cross-client-filter','clients'],['cross-release-filter','release_origin'],['cross-format-filter','release_tags']])on('#'+id,'change',e=>{if(e.target.value)crossColumnFilters[field]={values:[e.target.value]};else delete crossColumnFilters[field];applyCrossTableFilters();});
  on('#cross-site-search','input',()=>applyCrossTableFilters(true));
  on('#cross-reset-site-filters','click',()=>{crossSiteColumnFilters={};$('#cross-site-search').value='';$('#cross-site-group').value='all';applyCrossTableFilters(true);});

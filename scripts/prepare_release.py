@@ -22,6 +22,7 @@ WINDOWS_TESTS = [
     'access', 'paths', 'windows_remote', 'qbit', 'transmission', 'cache', 'engine', 'server',
     'sites', 'site_profiles', 'qb_labels', 'connection_status', 'results', 'results_integration',
     'treemap', 'settings_transfer', 'diagnostics', 'distribution', 'desktop', 'updates', 'test_isolation',
+    'properties', 'property_boundaries', 'property_native', 'bounded_invariants', 'performance_regressions',
 ]
 
 

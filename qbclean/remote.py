@@ -10,6 +10,8 @@ import time
 PROTECTED = {"BT_backup", "@Recycle", "#recycle", ".snapshot", ".snapshots", "@eaDir"}
 SYSTEM_FILES = {"qBittorrent.conf", "qBittorrent-data.conf", "qBittorrent.ini"}
 MAX_FILES = 300000
+STAGING_PREFIX = '.seedharbor-delete-'
+IDENTITY_FIELDS = ('dev', 'ino', 'size', 'mtime_ns', 'ctime_ns', 'mode', 'nlink')
 
 
 def torrent_hashes(path):
@@ -69,7 +71,8 @@ def validate(path):
 
 
 def protected(path, excludes):
-    return (bool(set(path.split("/")) & PROTECTED) or os.path.basename(path) in SYSTEM_FILES
+    return (bool(set(path.split("/")) & PROTECTED) or any(p.startswith(STAGING_PREFIX) for p in path.split('/'))
+            or os.path.basename(path) in SYSTEM_FILES
             or path.endswith((".parts", ".resume")) or any(within(path, x) for x in excludes))
 
 
@@ -256,6 +259,126 @@ def inspect_files(paths, roots, hard_excludes):
     return {'results': results, 'directories': list(directories.values())}
 
 
+def staging_name(name):
+    # A deterministic, exclusive guard lets a fresh read-only worker find an
+    # interrupted rename even when the original pathname has disappeared.
+    return STAGING_PREFIX + hashlib.sha256(os.fsencode(name)).hexdigest()
+
+
+class RecoveryRequired(ValueError):
+    def __init__(self, path):
+        self.recovery_path = os.path.join(os.path.dirname(path), staging_name(os.path.basename(path)))
+        super().__init__('暂存操作未完成，未计为已删除。请检查暂存目录：' + self.recovery_path
+                         + '；恢复 entry 后仅移除空暂存目录，再核对结果；不要直接删除暂存内容')
+
+
+def check_staging(parent, name, path):
+    try:
+        os.stat(staging_name(name), dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    raise RecoveryRequired(path)
+
+
+def restore_entry(stage, parent, name):
+    """Restore without replacing ANY newly created destination, including dirs."""
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    function, flag = ('renameatx_np', 4) if sys.platform == 'darwin' else ('renameat2', 1)
+    rename = getattr(libc, function, None)
+    if rename is not None:
+        rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+        rename.restype = ctypes.c_int
+        if rename(stage, b'entry', parent, os.fsencode(name), flag) == 0:
+            return
+        error = ctypes.get_errno()
+        if error not in (errno.ENOSYS, errno.EINVAL, errno.ENOTSUP):
+            raise OSError(error, os.strerror(error))
+    # Older libc/filesystems: link is also exclusive and does not follow a
+    # substituted symlink. Directories cannot use this fallback; retain them.
+    os.link('entry', name, src_dir_fd=stage, dst_dir_fd=parent, follow_symlinks=False)
+    os.fsync(parent)
+    os.unlink('entry', dir_fd=stage)
+
+
+def staged_remove(parent, name, current, *, directory=False):
+    """Detach the namespace entry, verify its identity, then remove it privately.
+
+    Other processes may change the public name; they must not tamper with the
+    private staging directory or write through existing handles while cleaning.
+    The caller's durable operation journal already records the original path.
+    """
+    fields = ('dev', 'ino', 'mode') if directory else IDENTITY_FIELDS
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | (os.O_DIRECTORY if directory else 0)
+    held = os.open(name, flags, dir_fd=parent)
+    stage = None
+    deleting = False
+    guard = staging_name(name)
+    try:
+        pinned = record(current['path'], os.fstat(held))
+        if any(pinned[k] != current[k] for k in fields):
+            raise ValueError('文件或目录在核对期间被替换，已停止')
+        try:
+            os.mkdir(guard, mode=0o700, dir_fd=parent)
+        except FileExistsError:
+            raise RecoveryRequired(current['path']) from None
+        try:
+            stage = os.open(guard, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            private = os.fstat(stage)
+            if private.st_uid != os.geteuid() or private.st_mode & 0o077:
+                raise ValueError('暂存目录不属于当前账号或权限不是私有，已停止')
+            os.fsync(parent)  # Persist the guard before changing the public name.
+            os.rename(name, 'entry', src_dir_fd=parent, dst_dir_fd=stage)
+            detached = record(current['path'], os.stat('entry', dir_fd=stage, follow_symlinks=False))
+            after_move = record(current['path'], os.fstat(held))
+            # Rename may change ctime. All other approved fields still match;
+            # the detached entry must also match the held inode, including ctime.
+            if (any(after_move[k] != pinned[k] for k in fields if k != 'ctime_ns')
+                    or any(detached[k] != after_move[k] for k in IDENTITY_FIELDS)):
+                raise ValueError('文件或目录在核对期间发生变化，已停止')
+            os.fsync(stage)
+            os.fsync(parent)
+            deleting = True
+            if directory:
+                os.rmdir('entry', dir_fd=stage)  # Never recursive, even after detaching.
+            else:
+                os.unlink('entry', dir_fd=stage)
+                after = os.fstat(held)
+                current['after_unlink'] = {'ctime_ns': after.st_ctime_ns, 'nlink': after.st_nlink}
+            os.fsync(stage)
+        except Exception as exc:
+            absent_after_delete = False
+            try:
+                if stage is None:
+                    raise RecoveryRequired(current['path'])
+                try:
+                    os.stat('entry', dir_fd=stage, follow_symlinks=False)
+                except FileNotFoundError:
+                    absent_after_delete = deleting
+                else:
+                    restore_entry(stage, parent, name)
+                os.fsync(stage)
+                os.fsync(parent)
+                os.rmdir(guard, dir_fd=parent)
+                os.fsync(parent)
+            except Exception:
+                raise RecoveryRequired(current['path']) from exc
+            if absent_after_delete:
+                # The syscall may have completed before a later I/O error. Only
+                # a fresh read may account for it; don't classify it as skipped.
+                raise RecoveryRequired(current['path']) from exc
+            raise
+        try:
+            os.rmdir(guard, dir_fd=parent)
+            os.fsync(parent)
+        except OSError as exc:
+            raise RecoveryRequired(current['path']) from exc
+    finally:
+        if stage is not None:
+            os.close(stage)
+        os.close(held)
+
+
 def checked_file(item, roots, excludes, remove=False, approved_paths=(), hard_excludes=()):
     path = validate(item["path"])
     if (not any(within(path, r) and path != r for r in roots) or protected(path, hard_excludes)
@@ -263,25 +386,14 @@ def checked_file(item, roots, excludes, remove=False, approved_paths=(), hard_ex
         raise ValueError("文件不在允许删除的扫描范围内")
     parent, name = open_parent(path)
     try:
+        check_staging(parent, name, path)
         current = record(path, os.stat(name, dir_fd=parent, follow_symlinks=False))
         if current["kind"] != "file":
             raise ValueError("只允许删除普通文件")
-        if any(current[k] != item.get(k) for k in ("dev", "ino", "size", "mtime_ns", "ctime_ns", "mode", "nlink")):
+        if any(current[k] != item.get(k) for k in IDENTITY_FIELDS):
             raise ValueError("文件自预览后发生变化，已跳过")
         if remove:
-            if current["nlink"] > 1:
-                held = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent)
-                try:
-                    held_stat = os.fstat(held)
-                    if (held_stat.st_dev, held_stat.st_ino) != (current["dev"], current["ino"]):
-                        raise ValueError("文件替换，已停止")
-                    os.unlink(name, dir_fd=parent)
-                    after = os.fstat(held)
-                    current["after_unlink"] = {"ctime_ns": after.st_ctime_ns, "nlink": after.st_nlink}
-                finally:
-                    os.close(held)
-            else:
-                os.unlink(name, dir_fd=parent)
+            staged_remove(parent, name, current)
         return current
     finally:
         os.close(parent)
@@ -294,11 +406,11 @@ def remove_empty_directory(item, roots, excludes, approved_paths=(), hard_exclud
         raise ValueError('禁止移除下载根目录、排除目录或范围外目录')
     parent, name = open_parent(path)
     try:
+        check_staging(parent, name, path)
         current = os.stat(name, dir_fd=parent, follow_symlinks=False)
         if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino, current.st_mode) != (item.get('dev'), item.get('ino'), item.get('mode')):
             raise ValueError('目录已变化或为符号链接，已保留')
-        # rmdir is atomic and fails if any file/directory remains. Never recurse.
-        os.rmdir(name, dir_fd=parent)
+        staged_remove(parent, name, record(path, current), directory=True)
     finally:
         os.close(parent)
 
@@ -311,15 +423,25 @@ def inspect_outcomes(paths):
             path = validate(path)
             parent, name = open_parent(path)
             try:
+                check_staging(parent, name, path)
                 item = record(path, os.stat(name, dir_fd=parent, follow_symlinks=False))
             finally:
                 os.close(parent)
             results.append({'path': path, 'status': 'present', 'file': item})
+        except RecoveryRequired as exc:
+            results.append({'path': path, 'status': 'recovery', 'recovery_path': exc.recovery_path, 'reason': str(exc)})
         except FileNotFoundError:
             results.append({'path': path, 'status': 'missing'})
         except (OSError, ValueError) as exc:
             results.append({'path': path, 'status': 'error', 'reason': type(exc).__name__})
     return {'results': results}
+
+
+def failure_result(item, exc):
+    row = {'path': item.get('path', ''), 'ok': False, 'error': str(exc)}
+    if isinstance(exc, RecoveryRequired):
+        row['recovery_path'] = exc.recovery_path
+    return row
 
 
 def filesystem_space(items, *, resample=False):
@@ -458,7 +580,9 @@ def dispatch(req):
                 remove_empty_directory(item, roots, excludes, approved_dirs, hard_excludes)
                 results.append({'path': item['path'], 'ok': True})
             except (OSError, ValueError) as exc:
-                results.append({'path': item.get('path', ''), 'ok': False, 'error': str(exc)})
+                results.append(failure_result(item, exc))
+                if isinstance(exc, RecoveryRequired):
+                    break
         return {'results': results}
     if op in ("check", "delete"):
         roots = [validate(p) for p in req["roots"]]
@@ -482,7 +606,7 @@ def dispatch(req):
                     own_link_changes[inode] = current["after_unlink"]
                 results.append({"path": item["path"], "ok": True, "stat": current})
             except (OSError, ValueError) as exc:
-                results.append({"path": item.get("path", ""), "ok": False, "error": str(exc)})
+                results.append(failure_result(item, exc))
                 if op == "delete":
                     break
         response = {"results": results}

@@ -10,10 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from assemble_release import assemble
 
 
-@pytest.fixture
-def artifacts(tmp_path):
+@pytest.fixture(params=['0.1.0rc2', '0.1.0'])
+def artifacts(tmp_path, request):
     root = tmp_path / 'artifacts'; root.mkdir()
-    version, commit = '0.1.0rc2', 'a' * 40
+    version, commit = request.param, 'a' * 40
     source = root / 'seedharbor-release-candidate'; source.mkdir()
     base = {'version':version,'commit':commit,'working_tree_clean':True,
             'status':'passed','checks':[{'status':'passed'}]}
@@ -39,7 +39,8 @@ def artifacts(tmp_path):
 
 def test_all_artifacts_verified_before_output_is_created(artifacts):
     root, output, commit=artifacts
-    assert assemble(root,output,commit)=='0.1.0rc2'
+    version = json.loads((root/'seedharbor-release-candidate/release-report.json').read_text())['version']
+    assert assemble(root,output,commit)==version
     assert len(list(output.iterdir()))==18
     assert len((output/'SHA256SUMS').read_text().splitlines())==17
     with pytest.raises(ValueError):assemble(root,output,commit)
@@ -59,4 +60,16 @@ def test_reject_incomplete_or_tampered_release_without_output(artifacts,change):
         else:r['checks']=r['checks'][:1]
         p.write_text(json.dumps(r))
     with pytest.raises(ValueError):assemble(root,output,commit)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize('version', ['0.1.0a1', '0.1.0b1', '0.1.0.dev1', '0.1.0.post1', '0.1.0-rc1'])
+def test_unsupported_versions_cannot_reach_stable_publish_branch(artifacts, version):
+    root, output, commit = artifacts
+    path = root/'seedharbor-release-candidate/release-report.json'
+    report = json.loads(path.read_text())
+    report['version'] = version
+    path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match='Invalid release version'):
+        assemble(root, output, commit)
     assert not output.exists()

@@ -542,6 +542,13 @@ test('an older lifetime statistics response cannot replace more recent totals',a
 function historyMutationHarness(){
  const h=harness();h.run(read('history.js'));h.run(`globalThis.report={summary:{status:'done',started:1,removed_tasks:1,deleted_files:1},planned:{tasks:1,files:1},raw:{},removed_tasks:[],deleted_files:[],removed_directories:[],skipped:[],kept_directories:[]};api=async()=>report;`);return h;
 }
+test('staged recovery paths stay visible, escaped and block deletion of their history',async()=>{
+ const h=historyMutationHarness();h.run(`report.summary.pending=1;report.recovery_paths={'/data/<original>':'/data/<staged>'};`);
+ await h.run("openHistoryDetail('record')");const html=h.node('#dialog-body').innerHTML;
+ assert.match(html,/暂存文件需要检查，未计为释放空间/);assert.match(html,/原路径已有内容时不要覆盖/);
+ assert.match(html,/&lt;original&gt;/);assert.match(html,/&lt;staged&gt;/);assert.doesNotMatch(html,/<staged>/);
+ assert.equal(h.node('#history-delete').disabled,true);
+});
 test('history deletion is submitted once, updates totals, and preserves a newer editor',async()=>{
  const h=historyMutationHarness();await h.run("openHistoryDetail('record')");h.handlers.get('#history-delete:click')({});
  h.run(`globalThis.finishDelete=null;globalThis.stats=0;globalThis.historyOpened=0;

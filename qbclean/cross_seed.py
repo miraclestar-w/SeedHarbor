@@ -2,6 +2,7 @@
 import collections
 import hashlib
 from .releases import combine_releases
+from .storage import Allocation, file_key
 
 
 def reference_groups(snapshot, refs, disk_rows, inventory=None):
@@ -42,28 +43,22 @@ def reference_groups(snapshot, refs, disk_rows, inventory=None):
                        "estimated_reclaim": 0, "retained_by_hardlinks": 0, "logical_deleted": 0})
         task_groups.update({h: ident for h in hashes})
     by_id = {g["id"]: g for g in groups}
-    seen = set()
     owned_links = {}
     for f in disk_rows:
         if f.get("kind") != "file":
             continue
         hashes = refs.get(f["path"], ())
         ids = {task_groups[h] for h in hashes if h in task_groups}
-        key = (f["dev"], f["ino"]) if f.get("dev") is not None and f.get("ino") is not None else f["path"]
+        key = file_key(f)
         for ident in ids:
-            entry = owned_links.setdefault((ident, key), {'paths': set(), 'allocated': 0, 'nlink': 1})
-            if f['path'] not in entry['paths']:
-                by_id[ident]['logical_deleted'] += f.get('size', 0)
-            entry['paths'].add(f['path'])
-            entry['allocated'] = max(entry['allocated'], f.get('allocated', f.get('size', 0)))
-            entry['nlink'] = max(entry['nlink'], f.get('nlink', 1))
-            if (ident, key) not in seen:
-                seen.add((ident, key))
-                by_id[ident]["allocated"] += f.get("allocated", f.get("size", 0))
-                by_id[ident]["disk_files"] += 1
+            if (ident, key) not in owned_links:
+                owned_links[ident, key] = Allocation()
+            owned_links[ident, key].add(f)
     for (ident, _), entry in owned_links.items():
-        field = 'estimated_reclaim' if entry['nlink'] <= len(entry['paths']) else 'retained_by_hardlinks'
-        by_id[ident][field] += entry['allocated']
+        by_id[ident]['allocated'] += entry.allocated
+        by_id[ident]['disk_files'] += 1
+        for field, amount in entry.stats().items():
+            by_id[ident][field] += amount
     classify_sharing(groups, inventory or {}, disk_rows)
     return {"groups": groups, "task_groups": task_groups}
 
@@ -135,5 +130,6 @@ def resource_groups(structure, rows, complete, disk_scanned):
                        'retained_by_hardlinks': group['retained_by_hardlinks'] if disk_scanned else None,
                        'eligible': all(t['resource_eligible'] for t in members),
                        'selectable': all(t['selectable'] for t in members),
+                       'anomaly_count': sum(1 for t in members if t.get('anomalies')),
                        'blocked_tasks': [t['hash'] for t in members if not t['resource_eligible']]})
     return sorted(result, key=lambda g: (-(g['allocated'] if g['allocated'] is not None else g['logical_size']), g['id']))

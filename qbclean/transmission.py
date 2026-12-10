@@ -41,7 +41,8 @@ class TransmissionClient(TorrentReader):
     fields = ['hashString', 'name', 'downloadDir', 'totalSize', 'sizeWhenDone', 'percentDone',
               'metadataPercentComplete', 'status', 'error', 'errorString', 'uploadedEver',
               'downloadedEver', 'uploadRatio', 'rateUpload', 'rateDownload', 'addedDate',
-              'doneDate', 'activityDate', 'secondsSeeding', 'labels', 'trackers', 'editDate']
+              'doneDate', 'activityDate', 'secondsSeeding', 'labels', 'trackers', 'editDate',
+              'dateCreated']
 
     def __init__(self, connection):
         self.connection = connection
@@ -157,6 +158,7 @@ class TransmissionClient(TorrentReader):
                 'ratio': 1e12 if row.get('upload_ratio') == -2 else row.get('upload_ratio', -1),
                 'upspeed': row.get('rate_upload', 0), 'dlspeed': row.get('rate_download', 0),
                 'added_on': row.get('added_date', 0), 'completion_on': row.get('done_date', 0),
+                'creation_date': row.get('date_created', 0),
                 'last_activity': row.get('activity_date', 0), 'seeding_time': row.get('seconds_seeding'),
                 'tags': row.get('labels', []), 'category': '', 'edit_date': row.get('edit_date', 0),
                 'tracker_host': next((tracker_host(t.get('announce', '')) for t in row.get('trackers', []) if tracker_host(t.get('announce', ''))), '')}

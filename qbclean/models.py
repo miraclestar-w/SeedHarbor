@@ -231,3 +231,13 @@ class BatchMoveLocation(BaseModel):
     location: str = Field(min_length=1, max_length=1000)
     include_shared: bool = True
     move_files: bool = True
+
+
+class BonusRuleUpdate(BaseModel):
+    site_id: str = Field(min_length=1, max_length=250)
+    rule: dict = Field(default_factory=dict)
+    reset: bool = False
+
+
+class AutoTagSites(BaseModel):
+    dry_run: bool = False

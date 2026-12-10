@@ -60,8 +60,7 @@ def _validate_json(name, data):
         if not isinstance(data.get('sites'), list):
             raise ValueError('pt-depiler.json 缺少有效的 sites 列表')
     elif name == 'site-profiles.json':
-        if not isinstance(data.get('groups'), list) or not isinstance(data.get('sites'), dict):
-            raise ValueError('site-profiles.json 缺少有效的 groups 或 sites 字段')
+        site_profiles.validate_profiles(data)
     elif name == 'release-groups.json':
         if not isinstance(data.get('sites'), list) or not isinstance(data.get('sources'), dict):
             raise ValueError('release-groups.json 缺少有效的 sites 或 sources 字段')
@@ -104,7 +103,11 @@ def apply_cached(data_dir):
         )
         qb_labels.reload_names()
     if isinstance(profiles, dict) and isinstance(profiles.get('groups'), list) and isinstance(profiles.get('sites'), dict):
-        site_profiles.reload_profiles(profiles)
+        try:
+            site_profiles.reload_profiles(profiles)
+        except ValueError:
+            # Keep the bundled/current catalog when an old cache is invalid.
+            pass
     if isinstance(rel_groups, dict) and isinstance(rel_groups.get('sites'), list) and isinstance(rel_groups.get('sources'), dict):
         releases.reload_releases(rel_groups)
 

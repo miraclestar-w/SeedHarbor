@@ -1,3 +1,5 @@
+import pytest
+
 from qbclean.engine import analyze, site_storage
 from qbclean.models import Policy, SiteRule, Thresholds
 from qbclean.sites import automatic_match, migrate_policy, resolve_site
@@ -123,3 +125,24 @@ def test_preferred_resource_sites_follow_alias_split_without_losing_protection()
     changed.aliases={'a.pt':'甲站','b.pt':'乙站'}
     result=migrate_policy(changed,fixture_snapshot(),previous)
     assert set(result.resource_keep_sites)=={'alias:甲站','alias:乙站'}
+
+
+@pytest.mark.parametrize('bad', [None, 123, {}, 'javascript:alert(1)', 'https://[broken/',
+    'https://demo.invalid:99999/', 'https://user:password@demo.invalid/',
+    'https://demo.invalid/?token=secret', 'https://demo.invalid/#secret',
+    'https://demo.invalid/\npath', 'https://demo.invalid\\@other.invalid/'])
+def test_homepage_ignores_unsafe_or_malformed_urls_and_uses_next_valid_entry(monkeypatch, bad):
+    from qbclean import sites
+    monkeypatch.setitem(sites.BY_ID, 'custom:test', {'urls': [bad, 'https://demo.invalid/']})
+    assert sites.site_homepage('custom:test') == 'https://demo.invalid/'
+
+
+def test_homepage_accepts_http_but_never_uses_tracker_urls_or_guessed_aliases(monkeypatch):
+    from qbclean import sites
+    monkeypatch.setitem(sites.BY_ID, 'custom:test', {'urls': ['http://demo.invalid:8080/']})
+    assert sites.site_homepage('custom:test') == 'http://demo.invalid:8080/'
+    monkeypatch.setitem(sites.BY_ID, 'custom:test', {'urls': 'https://demo.invalid/'})
+    assert sites.site_homepage('custom:test') == ''
+    monkeypatch.setitem(sites.BY_ID, 'custom:test', {'trackerUrls': ['https://tracker.invalid/announce']})
+    assert sites.site_homepage('custom:test') == ''
+    assert sites.site_homepage('alias:demo') == ''

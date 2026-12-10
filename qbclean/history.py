@@ -75,6 +75,7 @@ def detail(directory, ident, current=None, running=False):
             'reference_check': report.get('reference_check'), 'auto_sync': report.get('auto_sync'),
             'unresolved': [{'kind': op['kind'], 'items': op['pending']} for op in pending(report)],
             'pending_metadata': report.get('pending_metadata', []), 'reconciliation': report.get('reconciliation'),
+            'recovery_paths': report.get('recovery_paths', {}),
             'planned': {key: len(plan[key]) if key in plan else None for key in ('tasks', 'files', 'directories')},
             'space': space_summary(report), 'verification': report.get('verification'),
             'not_completed': {

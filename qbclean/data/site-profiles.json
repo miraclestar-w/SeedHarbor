@@ -1148,6 +1148,238 @@
     "ptd-zrpt": {
       "name": "PT-depiler · ZRPT 类型定义",
       "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/zrpt.ts"
+    },
+    "ptd-mteam": {
+      "name": "PT-depiler · mteam 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/mteam.ts"
+    },
+    "ptd-chdbits": {
+      "name": "PT-depiler · chdbits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/chdbits.ts"
+    },
+    "ptd-hdchina": {
+      "name": "PT-depiler · hdchina 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdchina.ts"
+    },
+    "ptd-audiences": {
+      "name": "PT-depiler · audiences 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/audiences.ts"
+    },
+    "ptd-hhanclub": {
+      "name": "PT-depiler · hhanclub 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hhanclub.ts"
+    },
+    "ptd-hdsky": {
+      "name": "PT-depiler · hdsky 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdsky.ts"
+    },
+    "ptd-pter": {
+      "name": "PT-depiler · pter 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pter.ts"
+    },
+    "ptd-springsunday": {
+      "name": "PT-depiler · springsunday 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/springsunday.ts"
+    },
+    "ptd-totheglory": {
+      "name": "PT-depiler · totheglory 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/totheglory.ts"
+    },
+    "ptd-hdhome": {
+      "name": "PT-depiler · hdhome 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdhome.ts"
+    },
+    "ptd-ourbits": {
+      "name": "PT-depiler · ourbits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ourbits.ts"
+    },
+    "ptd-keepfrds": {
+      "name": "PT-depiler · keepfrds 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/keepfrds.ts"
+    },
+    "ptd-u2": {
+      "name": "PT-depiler · u2 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/u2.ts"
+    },
+    "ptd-ubits": {
+      "name": "PT-depiler · ubits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ubits.ts"
+    },
+    "ptd-hddolby": {
+      "name": "PT-depiler · hddolby 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hddolby.ts"
+    },
+    "ptd-opencd": {
+      "name": "PT-depiler · opencd 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/opencd.ts"
+    },
+    "ptd-dicmusic": {
+      "name": "PT-depiler · dicmusic 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/dicmusic.ts"
+    },
+    "ptd-soulvoice": {
+      "name": "PT-depiler · soulvoice 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/soulvoice.ts"
+    },
+    "ptd-nicept": {
+      "name": "PT-depiler · nicept 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nicept.ts"
+    },
+    "ptd-tjupt": {
+      "name": "PT-depiler · tjupt 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/tjupt.ts"
+    },
+    "ptd-sjtu": {
+      "name": "PT-depiler · sjtu 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sjtu.ts"
+    },
+    "ptd-nanyangpt": {
+      "name": "PT-depiler · nanyangpt 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/nanyangpt.ts"
+    },
+    "ptd-neu6": {
+      "name": "PT-depiler · neu6 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/neu6.ts"
+    },
+    "ptd-lemonhd": {
+      "name": "PT-depiler · lemonhd 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/lemonhd.ts"
+    },
+    "ptd-byrbt": {
+      "name": "PT-depiler · byrbt 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/byrbt.ts"
+    },
+    "ptd-hudbt": {
+      "name": "PT-depiler · hudbt 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hudbt.ts"
+    },
+    "ptd-hdbits": {
+      "name": "PT-depiler · hdbits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/hdbits.ts"
+    },
+    "ptd-passthepopcorn": {
+      "name": "PT-depiler · passthepopcorn 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/passthepopcorn.ts"
+    },
+    "ptd-broadcasthenet": {
+      "name": "PT-depiler · broadcasthenet 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/broadcasthenet.ts"
+    },
+    "ptd-beyondhd": {
+      "name": "PT-depiler · beyondhd 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/beyondhd.ts"
+    },
+    "ptd-redacted": {
+      "name": "PT-depiler · redacted 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/redacted.ts"
+    },
+    "ptd-empornium": {
+      "name": "PT-depiler · empornium 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/empornium.ts"
+    },
+    "ptd-blutopia": {
+      "name": "PT-depiler · blutopia 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/blutopia.ts"
+    },
+    "ptd-cinematik": {
+      "name": "PT-depiler · cinematik 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/cinematik.ts"
+    },
+    "ptd-gazellegames": {
+      "name": "PT-depiler · gazellegames 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/gazellegames.ts"
+    },
+    "ptd-karagarga": {
+      "name": "PT-depiler · karagarga 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/karagarga.ts"
+    },
+    "ptd-animebytes": {
+      "name": "PT-depiler · animebytes 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/animebytes.ts"
+    },
+    "ptd-filelist": {
+      "name": "PT-depiler · filelist 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/filelist.ts"
+    },
+    "ptd-iptorrents": {
+      "name": "PT-depiler · iptorrents 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/iptorrents.ts"
+    },
+    "ptd-torrentleech": {
+      "name": "PT-depiler · torrentleech 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/torrentleech.ts"
+    },
+    "ptd-anthelion": {
+      "name": "PT-depiler · anthelion 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/anthelion.ts"
+    },
+    "ptd-aither": {
+      "name": "PT-depiler · aither 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/aither.ts"
+    },
+    "ptd-ianon": {
+      "name": "PT-depiler · ianon 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/ianon.ts"
+    },
+    "ptd-uhdbits": {
+      "name": "PT-depiler · uhdbits 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/uhdbits.ts"
+    },
+    "ptd-pussytorrents": {
+      "name": "PT-depiler · pussytorrents 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/pussytorrents.ts"
+    },
+    "ptd-speedapp": {
+      "name": "PT-depiler · speedapp 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/speedapp.ts"
+    },
+    "ptd-sportscult": {
+      "name": "PT-depiler · sportscult 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/sportscult.ts"
+    },
+    "ptd-teamhd": {
+      "name": "PT-depiler · teamhd 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/teamhd.ts"
+    },
+    "ptd-happyfappy": {
+      "name": "PT-depiler · happyfappy 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/happyfappy.ts"
+    },
+    "ptd-capybarabr": {
+      "name": "PT-depiler · capybarabr 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/capybarabr.ts"
+    },
+    "ptd-oldtoonsworld": {
+      "name": "PT-depiler · oldtoonsworld 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/oldtoonsworld.ts"
+    },
+    "ptd-brokenstones": {
+      "name": "PT-depiler · brokenstones 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/brokenstones.ts"
+    },
+    "ptd-phoenixproject": {
+      "name": "PT-depiler · phoenixproject 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/phoenixproject.ts"
+    },
+    "ptd-orpheus": {
+      "name": "PT-depiler · orpheus 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/orpheus.ts"
+    },
+    "ptd-thegeeks": {
+      "name": "PT-depiler · thegeeks 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/thegeeks.ts"
+    },
+    "ptd-alpharatio": {
+      "name": "PT-depiler · alpharatio 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/alpharatio.ts"
+    },
+    "ptd-desitorrents": {
+      "name": "PT-depiler · desitorrents 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/desitorrents.ts"
+    },
+    "ptd-avistaz": {
+      "name": "PT-depiler · avistaz 类型定义",
+      "url": "https://github.com/pt-plugins/PT-depiler/blob/2eb7738459ea74ba5ade19eb46818505be81b2f2/src/packages/site/definitions/avistaz.ts"
     }
   },
   "sites": {
@@ -1159,13 +1391,11 @@
         "pthub-guide"
       ],
       "tags": [
+        "影视",
         "综合",
-        "原盘",
-        "Web",
-        "9Kg"
+        "成人"
       ],
-      "anniversary": "02-01",
-      "founded": 2010
+      "tags_source": "ptd-mteam"
     },
     "ptd:chdbits": {
       "group": "head",
@@ -1175,12 +1405,10 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "压制"
+        "影视",
+        "综合"
       ],
-      "anniversary": "09-25",
-      "founded": 2008
+      "tags_source": "ptd-chdbits"
     },
     "ptd:hdchina": {
       "group": "head",
@@ -1190,12 +1418,12 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "压制"
+        "影视",
+        "音乐",
+        "纪录片",
+        "综合"
       ],
-      "anniversary": "07-01",
-      "founded": 2006
+      "tags_source": "ptd-hdchina"
     },
     "ptd:audiences": {
       "group": "head",
@@ -1206,12 +1434,14 @@
       ],
       "tags": [
         "综合",
-        "原盘",
-        "DIY",
-        "Web"
+        "影视",
+        "音乐",
+        "电子书",
+        "有声书",
+        "体育",
+        "游戏"
       ],
-      "anniversary": "08-29",
-      "founded": 2021
+      "tags_source": "ptd-audiences"
     },
     "ptd:hhanclub": {
       "group": "head",
@@ -1221,13 +1451,10 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "Web",
-        "DIY"
+        "电影",
+        "电视剧"
       ],
-      "anniversary": "07-09",
-      "founded": 2022
+      "tags_source": "ptd-hhanclub"
     },
     "ptd:hdsky": {
       "group": "head",
@@ -1237,13 +1464,11 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "压制",
-        "DIY"
+        "影视",
+        "纪录片",
+        "综合"
       ],
-      "anniversary": "11-01",
-      "founded": 2013
+      "tags_source": "ptd-hdsky"
     },
     "ptd:pter": {
       "group": "head",
@@ -1253,13 +1478,10 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "游戏",
-        "原盘",
-        "压制"
+        "影视",
+        "综合"
       ],
-      "anniversary": "05-01",
-      "founded": 2019
+      "tags_source": "ptd-pter"
     },
     "ptd:springsunday": {
       "group": "head",
@@ -1269,13 +1491,11 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "压制",
-        "原盘",
-        "Web"
+        "影视",
+        "音乐",
+        "综合"
       ],
-      "anniversary": "04-12",
-      "founded": 2012
+      "tags_source": "ptd-springsunday"
     },
     "ptd:totheglory": {
       "group": "head",
@@ -1285,13 +1505,12 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "压制",
-        "游戏"
+        "影视",
+        "音乐",
+        "游戏",
+        "综合"
       ],
-      "anniversary": "08-01",
-      "founded": 2009
+      "tags_source": "ptd-totheglory"
     },
     "ptd:hdhome": {
       "group": "head",
@@ -1301,13 +1520,10 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "DIY",
-        "Web"
+        "影视",
+        "综合"
       ],
-      "anniversary": "08-08",
-      "founded": 2015
+      "tags_source": "ptd-hdhome"
     },
     "ptd:ourbits": {
       "group": "head",
@@ -1317,13 +1533,12 @@
         "pthub-guide"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "DIY",
-        "Web"
+        "影视",
+        "动漫",
+        "纪录片",
+        "综艺"
       ],
-      "anniversary": "11-01",
-      "founded": 2016
+      "tags_source": "ptd-ourbits"
     },
     "ptd:keepfrds": {
       "group": "head",
@@ -1333,12 +1548,10 @@
         "pthub-guide"
       ],
       "tags": [
-        "压制",
-        "小体积",
+        "影视",
         "综合"
       ],
-      "anniversary": "05-20",
-      "founded": 2012
+      "tags_source": "ptd-keepfrds"
     },
     "ptd:u2": {
       "group": "head",
@@ -1348,11 +1561,10 @@
         "pthub-guide"
       ],
       "tags": [
-        "动漫",
-        "原盘"
+        "影视",
+        "动漫"
       ],
-      "anniversary": "05-12",
-      "founded": 2009
+      "tags_source": "ptd-u2"
     },
     "ptd:ubits": {
       "group": "potential",
@@ -1361,12 +1573,9 @@
         "pthub"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "Web"
+        "影视"
       ],
-      "anniversary": "06-06",
-      "founded": 2023
+      "tags_source": "ptd-ubits"
     },
     "ptd:hddolby": {
       "group": "potential",
@@ -1375,13 +1584,10 @@
         "pthub"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "Web",
-        "杜比"
+        "影视",
+        "综合"
       ],
-      "anniversary": "03-15",
-      "founded": 2020
+      "tags_source": "ptd-hddolby"
     },
     "ptd:novahd": {
       "group": "new",
@@ -1418,11 +1624,9 @@
         "specialty"
       ],
       "tags": [
-        "音乐",
-        "无损"
+        "音乐"
       ],
-      "anniversary": "06-01",
-      "founded": 2011
+      "tags_source": "ptd-opencd"
     },
     "ptd:dicmusic": {
       "group": "specialty",
@@ -1431,11 +1635,9 @@
         "specialty"
       ],
       "tags": [
-        "音乐",
-        "无损"
+        "音乐"
       ],
-      "anniversary": "08-01",
-      "founded": 2019
+      "tags_source": "ptd-dicmusic"
     },
     "ptd:soulvoice": {
       "group": "specialty",
@@ -1444,12 +1646,12 @@
         "specialty"
       ],
       "tags": [
-        "有声",
+        "影视",
+        "综合",
         "电子书",
-        "综合"
+        "有声书"
       ],
-      "anniversary": "04-01",
-      "founded": 2019
+      "tags_source": "ptd-soulvoice"
     },
     "ptd:nicept": {
       "group": "specialty",
@@ -1458,11 +1660,9 @@
         "specialty"
       ],
       "tags": [
-        "9Kg",
-        "综合"
+        "成人"
       ],
-      "anniversary": "05-01",
-      "founded": 2019
+      "tags_source": "ptd-nicept"
     },
     "ptd:tjupt": {
       "group": "education",
@@ -1471,12 +1671,11 @@
         "pthub"
       ],
       "tags": [
-        "教育",
-        "综合",
-        "动漫"
+        "教育网",
+        "影视",
+        "综合"
       ],
-      "anniversary": "04-01",
-      "founded": 2010
+      "tags_source": "ptd-tjupt"
     },
     "ptd:sjtu": {
       "group": "education",
@@ -1485,11 +1684,11 @@
         "pthub"
       ],
       "tags": [
-        "教育",
+        "教育网",
+        "影视",
         "综合"
       ],
-      "anniversary": "05-01",
-      "founded": 2008
+      "tags_source": "ptd-sjtu"
     },
     "ptd:nanyangpt": {
       "group": "education",
@@ -1498,11 +1697,11 @@
         "pthub"
       ],
       "tags": [
-        "教育",
+        "教育网",
+        "影视",
         "综合"
       ],
-      "anniversary": "11-11",
-      "founded": 2013
+      "tags_source": "ptd-nanyangpt"
     },
     "ptd:neu6": {
       "group": "education",
@@ -1511,8 +1710,10 @@
         "pthub"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "综合"
+      ],
+      "tags_source": "ptd-neu6"
     },
     "ptd:mypt": {
       "group": "new",
@@ -1542,13 +1743,9 @@
         "pthub"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "DIY",
-        "动漫"
+        "综合"
       ],
-      "anniversary": "02-14",
-      "founded": 2019
+      "tags_source": "ptd-lemonhd"
     },
     "ptd:pttime": {
       "group": "general",
@@ -1558,11 +1755,11 @@
         "ptd-pttime"
       ],
       "tags": [
+        "影视",
         "综合",
-        "9Kg"
+        "成人"
       ],
-      "anniversary": "09-01",
-      "founded": 2019
+      "tags_source": "ptd-pttime"
     },
     "ptd:hdtime": {
       "group": "general",
@@ -1572,11 +1769,10 @@
         "ptd-hdtime"
       ],
       "tags": [
-        "综合",
-        "Web"
+        "影视",
+        "综合"
       ],
-      "anniversary": "05-01",
-      "founded": 2017
+      "tags_source": "ptd-hdtime"
     },
     "ptd:hdarea": {
       "group": "general",
@@ -1586,11 +1782,10 @@
         "ptd-hdarea"
       ],
       "tags": [
-        "综合",
-        "Web"
+        "影视",
+        "综合"
       ],
-      "anniversary": "06-01",
-      "founded": 2017
+      "tags_source": "ptd-hdarea"
     },
     "ptd:piggo": {
       "group": "general",
@@ -1600,12 +1795,11 @@
         "ptd-piggo"
       ],
       "tags": [
+        "影视",
         "综合",
-        "儿童",
-        "Web"
+        "少儿"
       ],
-      "anniversary": "10-01",
-      "founded": 2022
+      "tags_source": "ptd-piggo"
     },
     "ptd:cyanbug": {
       "group": "general",
@@ -1623,11 +1817,10 @@
         "ptd-carpt"
       ],
       "tags": [
-        "综合",
-        "Web"
+        "影视",
+        "音乐"
       ],
-      "anniversary": "10-01",
-      "founded": 2022
+      "tags_source": "ptd-carpt"
     },
     "ptd:hdkylin": {
       "group": "general",
@@ -1661,12 +1854,10 @@
         "ptd-pthome"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "Web"
+        "影视",
+        "综合"
       ],
-      "anniversary": "12-12",
-      "founded": 2018
+      "tags_source": "ptd-pthome"
     },
     "ptd:ptcafe": {
       "group": "general",
@@ -1692,12 +1883,10 @@
         "ptd-hdatmos"
       ],
       "tags": [
-        "综合",
-        "原盘",
-        "杜比"
+        "影视",
+        "综合"
       ],
-      "anniversary": "09-01",
-      "founded": 2020
+      "tags_source": "ptd-hdatmos"
     },
     "ptd:fsm": {
       "group": "specialty",
@@ -1707,10 +1896,9 @@
         "ptd-fsm"
       ],
       "tags": [
-        "9Kg"
+        "成人"
       ],
-      "anniversary": "09-01",
-      "founded": 2021
+      "tags_source": "ptd-fsm"
     },
     "ptd:52pt": {
       "group": "general",
@@ -1720,10 +1908,11 @@
         "ptd-52pt"
       ],
       "tags": [
-        "综合"
+        "高清",
+        "电影",
+        "电视剧"
       ],
-      "anniversary": "05-01",
-      "founded": 2018
+      "tags_source": "ptd-52pt"
     },
     "ptd:1ptba": {
       "group": "general",
@@ -1749,11 +1938,12 @@
         "ptd-haidan"
       ],
       "tags": [
-        "综合",
-        "打包"
+        "电影",
+        "电视剧",
+        "影视",
+        "综合"
       ],
-      "anniversary": "08-01",
-      "founded": 2019
+      "tags_source": "ptd-haidan"
     },
     "ptd:btschool": {
       "group": "general",
@@ -1763,11 +1953,11 @@
         "ptd-btschool"
       ],
       "tags": [
+        "影视",
         "综合",
-        "Web"
+        "学习"
       ],
-      "anniversary": "09-01",
-      "founded": 2018
+      "tags_source": "ptd-btschool"
     },
     "ptd:hdfans": {
       "group": "general",
@@ -1778,10 +1968,9 @@
       ],
       "tags": [
         "综合",
-        "原盘"
+        "影视"
       ],
-      "anniversary": "06-01",
-      "founded": 2020
+      "tags_source": "ptd-hdfans"
     },
     "ptd:kufei": {
       "group": "general",
@@ -1887,12 +2076,10 @@
         "ptd-discfan"
       ],
       "tags": [
-        "原盘",
-        "港台",
-        "老电影"
+        "影视",
+        "综合"
       ],
-      "anniversary": "05-01",
-      "founded": 2019
+      "tags_source": "ptd-discfan"
     },
     "ptd:hdroute": {
       "group": "general",
@@ -2198,11 +2385,11 @@
         "ptd-hitpt"
       ],
       "tags": [
-        "教育",
+        "教育网",
+        "影视",
         "综合"
       ],
-      "anniversary": "06-07",
-      "founded": 2011
+      "tags_source": "ptd-hitpt"
     },
     "ptd:hdbao": {
       "group": "general",
@@ -2220,11 +2407,10 @@
         "ptd-joyhd"
       ],
       "tags": [
-        "综合",
-        "原盘"
+        "影视",
+        "综合"
       ],
-      "anniversary": "05-01",
-      "founded": 2013
+      "tags_source": "ptd-joyhd"
     },
     "ptd:ptfans": {
       "group": "general",
@@ -2265,11 +2451,11 @@
         "pthub"
       ],
       "tags": [
-        "教育",
+        "教育网",
+        "影视",
         "综合"
       ],
-      "anniversary": "09-20",
-      "founded": 2009
+      "tags_source": "ptd-byrbt"
     },
     "ptd:hudbt": {
       "group": "education",
@@ -2278,11 +2464,11 @@
         "pthub"
       ],
       "tags": [
-        "教育",
+        "教育网",
+        "影视",
         "综合"
       ],
-      "anniversary": "10-01",
-      "founded": 2009
+      "tags_source": "ptd-hudbt"
     },
     "ptd:hdbits": {
       "group": "overseas",
@@ -2291,12 +2477,10 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "原盘",
-        "压制"
+        "影视",
+        "综合"
       ],
-      "anniversary": "11-01",
-      "founded": 2005
+      "tags_source": "ptd-hdbits"
     },
     "ptd:passthepopcorn": {
       "group": "overseas",
@@ -2305,11 +2489,9 @@
         "pthub"
       ],
       "tags": [
-        "海外",
         "电影"
       ],
-      "anniversary": "01-12",
-      "founded": 2009
+      "tags_source": "ptd-passthepopcorn"
     },
     "ptd:broadcasthenet": {
       "group": "overseas",
@@ -2318,11 +2500,9 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "剧集"
+        "电视剧"
       ],
-      "anniversary": "11-01",
-      "founded": 2009
+      "tags_source": "ptd-broadcasthenet"
     },
     "ptd:beyondhd": {
       "group": "overseas",
@@ -2331,12 +2511,10 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "原盘",
-        "压制"
+        "电影",
+        "电视剧"
       ],
-      "anniversary": "06-01",
-      "founded": 2012
+      "tags_source": "ptd-beyondhd"
     },
     "ptd:redacted": {
       "group": "overseas",
@@ -2345,12 +2523,9 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "音乐",
-        "无损"
+        "音乐"
       ],
-      "anniversary": "11-26",
-      "founded": 2016
+      "tags_source": "ptd-redacted"
     },
     "ptd:empornium": {
       "group": "overseas",
@@ -2359,8 +2534,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "成人",
+        "XXX"
+      ],
+      "tags_source": "ptd-empornium"
     },
     "ptd:blutopia": {
       "group": "overseas",
@@ -2369,12 +2546,10 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "原盘",
-        "Web"
+        "影视",
+        "综合"
       ],
-      "anniversary": "06-01",
-      "founded": 2017
+      "tags_source": "ptd-blutopia"
     },
     "ptd:cinematik": {
       "group": "overseas",
@@ -2383,8 +2558,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "影视,原盘"
+      ],
+      "tags_source": "ptd-cinematik"
     },
     "ptd:gazellegames": {
       "group": "overseas",
@@ -2393,11 +2569,9 @@
         "pthub"
       ],
       "tags": [
-        "海外",
         "游戏"
       ],
-      "anniversary": "03-01",
-      "founded": 2010
+      "tags_source": "ptd-gazellegames"
     },
     "ptd:karagarga": {
       "group": "overseas",
@@ -2406,8 +2580,11 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "电影",
+        "音乐",
+        "文学"
+      ],
+      "tags_source": "ptd-karagarga"
     },
     "ptd:animebytes": {
       "group": "overseas",
@@ -2416,11 +2593,11 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "动漫"
+        "动漫",
+        "音乐",
+        "游戏"
       ],
-      "anniversary": "07-01",
-      "founded": 2009
+      "tags_source": "ptd-animebytes"
     },
     "ptd:filelist": {
       "group": "overseas",
@@ -2429,8 +2606,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-filelist"
     },
     "ptd:iptorrents": {
       "group": "overseas",
@@ -2439,8 +2618,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "综合"
+      ],
+      "tags_source": "ptd-iptorrents"
     },
     "ptd:torrentleech": {
       "group": "overseas",
@@ -2449,8 +2629,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "综合"
+      ],
+      "tags_source": "ptd-torrentleech"
     },
     "ptd:anthelion": {
       "group": "overseas",
@@ -2459,8 +2640,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "电影"
+      ],
+      "tags_source": "ptd-anthelion"
     },
     "ptd:aither": {
       "group": "overseas",
@@ -2469,12 +2651,9 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "原盘",
-        "Web"
+        "影视"
       ],
-      "anniversary": "01-01",
-      "founded": 2020
+      "tags_source": "ptd-aither"
     },
     "ptd:ianon": {
       "group": "overseas",
@@ -2483,8 +2662,11 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "Apple",
+        "macOS",
+        "软件"
+      ],
+      "tags_source": "ptd-ianon"
     },
     "ptd:uhdbits": {
       "group": "overseas",
@@ -2493,8 +2675,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "影视"
+      ],
+      "tags_source": "ptd-uhdbits"
     },
     "ptd:pussytorrents": {
       "group": "overseas",
@@ -2503,8 +2686,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "XXX"
+      ],
+      "tags_source": "ptd-pussytorrents"
     },
     "ptd:speedapp": {
       "group": "overseas",
@@ -2513,8 +2697,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-speedapp"
     },
     "ptd:sportscult": {
       "group": "overseas",
@@ -2523,8 +2709,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "运动"
+      ],
+      "tags_source": "ptd-sportscult"
     },
     "ptd:teamhd": {
       "group": "overseas",
@@ -2533,8 +2720,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "影视"
+      ],
+      "tags_source": "ptd-teamhd"
     },
     "ptd:happyfappy": {
       "group": "overseas",
@@ -2543,8 +2731,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "成人"
+      ],
+      "tags_source": "ptd-happyfappy"
     },
     "ptd:capybarabr": {
       "group": "overseas",
@@ -2553,8 +2742,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "巴西"
+      ],
+      "tags_source": "ptd-capybarabr"
     },
     "ptd:oldtoonsworld": {
       "group": "overseas",
@@ -2563,8 +2753,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "动画",
+        "电视剧"
+      ],
+      "tags_source": "ptd-oldtoonsworld"
     },
     "ptd:brokenstones": {
       "group": "overseas",
@@ -2573,8 +2765,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "软件",
+        "游戏"
+      ],
+      "tags_source": "ptd-brokenstones"
     },
     "ptd:phoenixproject": {
       "group": "overseas",
@@ -2583,8 +2777,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "软件",
+        "游戏"
+      ],
+      "tags_source": "ptd-phoenixproject"
     },
     "ptd:orpheus": {
       "group": "overseas",
@@ -2593,12 +2789,9 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "音乐",
-        "无损"
+        "音乐"
       ],
-      "anniversary": "10-01",
-      "founded": 2018
+      "tags_source": "ptd-orpheus"
     },
     "ptd:thegeeks": {
       "group": "overseas",
@@ -2607,8 +2800,9 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "学习"
+      ],
+      "tags_source": "ptd-thegeeks"
     },
     "ptd:alpharatio": {
       "group": "overseas",
@@ -2617,8 +2811,10 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "综合",
+        "0day"
+      ],
+      "tags_source": "ptd-alpharatio"
     },
     "ptd:desitorrents": {
       "group": "overseas",
@@ -2627,8 +2823,11 @@
         "pthub"
       ],
       "tags": [
-        "海外"
-      ]
+        "影视",
+        "综合",
+        "印度"
+      ],
+      "tags_source": "ptd-desitorrents"
     },
     "ptd:avistaz": {
       "group": "overseas",
@@ -2637,11 +2836,11 @@
         "pthub"
       ],
       "tags": [
-        "海外",
-        "亚洲影视"
+        "电影",
+        "电视剧",
+        "综合"
       ],
-      "anniversary": "01-01",
-      "founded": 2008
+      "tags_source": "ptd-avistaz"
     },
     "ptd:0dayfiles": {
       "group": "general",
@@ -2748,11 +2947,12 @@
         "ptd-azusa"
       ],
       "tags": [
-        "动漫",
-        "二次元"
+        "漫画",
+        "轻小说",
+        "Galgame",
+        "画集"
       ],
-      "anniversary": "05-01",
-      "founded": 2021
+      "tags_source": "ptd-azusa"
     },
     "ptd:baconbits": {
       "group": "general",
@@ -2810,8 +3010,11 @@
         "ptd-bitpt"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "综合",
+        "影视"
+      ],
+      "tags_source": "ptd-bitpt"
     },
     "ptd:bwtorrents": {
       "group": "general",
@@ -2876,11 +3079,11 @@
         "ptd-cinemaz"
       ],
       "tags": [
-        "海外",
-        "冷门电影"
+        "电影",
+        "电视剧",
+        "外语"
       ],
-      "anniversary": "01-01",
-      "founded": 2014
+      "tags_source": "ptd-cinemaz"
     },
     "ptd:clearjav": {
       "group": "specialty",
@@ -3015,8 +3218,11 @@
         "ptd-ecustpt"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-ecustpt"
     },
     "ptd:emuwarez": {
       "group": "general",
@@ -3466,8 +3672,9 @@
         "ptd-nexushd"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网"
+      ],
+      "tags_source": "ptd-nexushd"
     },
     "ptd:njtupt": {
       "group": "general",
@@ -3497,8 +3704,10 @@
         "ptd-npupt"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "综合"
+      ],
+      "tags_source": "ptd-npupt"
     },
     "ptd:nwsuaf6": {
       "group": "education",
@@ -3507,8 +3716,11 @@
         "ptd-nwsuaf6"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-nwsuaf6"
     },
     "ptd:onlyencodes": {
       "group": "general",
@@ -3580,11 +3792,10 @@
         "ptd-privatehd"
       ],
       "tags": [
-        "海外",
-        "高清影视"
+        "电影",
+        "高清"
       ],
-      "anniversary": "01-01",
-      "founded": 2015
+      "tags_source": "ptd-privatehd"
     },
     "ptd:pt99": {
       "group": "general",
@@ -3621,8 +3832,11 @@
         "ptd-qingyingpt"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-qingyingpt"
     },
     "ptd:racing4everyone": {
       "group": "general",
@@ -3701,8 +3915,11 @@
         "ptd-rs"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-rs"
     },
     "ptd:rutracker": {
       "group": "general",
@@ -3942,8 +4159,10 @@
         "ptd-whupt"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "综合"
+      ],
+      "tags_source": "ptd-whupt"
     },
     "ptd:wihd": {
       "group": "general",
@@ -3966,8 +4185,11 @@
         "ptd-xauat6"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "影视",
+        "综合"
+      ],
+      "tags_source": "ptd-xauat6"
     },
     "ptd:xdypt": {
       "group": "general",
@@ -4053,8 +4275,11 @@
         "ptd-zhixing"
       ],
       "tags": [
-        "教育"
-      ]
+        "教育网",
+        "综合",
+        "影视"
+      ],
+      "tags_source": "ptd-zhixing"
     }
   }
 }
