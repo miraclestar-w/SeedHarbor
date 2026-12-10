@@ -6,6 +6,7 @@
   let transferSelected = new Set();
   let transferContext = { hashes: [], resource_ids: [], site_id: '', label: '' };
   let transferIdleDays = 0;
+  let transferDirFilter = '';
   let transferView = 'ready';
   let transferSearchQuery = '';
   let transferSearchTimer = null;
@@ -254,10 +255,51 @@
     box.innerHTML = `${card('qB', 'qb', srcName, s)}<div class="transfer-client-arrow" aria-hidden="true">→</div>${card('TR', 'tr', dstName, t)}`;
   }
 
-  function getFilteredViewItems() {
-    if (!transferPreview) return [];
+  function _normPath(value) {
+    const text = String(value || '').trim().replace(/\\/g, '/');
+    if (text === '/') return '/';
+    return text.replace(/\/+$/, '');
+  }
+
+  function _matchesDirFilter(item, dirQ) {
+    if (!dirQ) return true;
+    const src = _normPath(item.source_path);
+    const dst = _normPath(item.target_path);
+    const matchOne = p => Boolean(p && (p === dirQ || (dirQ === '/' ? p.startsWith('/') : p.startsWith(dirQ + '/'))));
+    return matchOne(src) || matchOne(dst);
+  }
+
+  function _matchesIdleFilter(item, minIdleSec, nowTs) {
+    if (minIdleSec <= 0) return true;
+    const lastAct = Number(item.last_activity || 0);
+    if (!Number.isFinite(lastAct) || lastAct <= 0) return true;
+    return (nowTs - lastAct) >= minIdleSec;
+  }
+
+  function _isSkippedStatus(status) {
+    return status === 'skip_incomplete' || status === 'skip_transferred' || status === 'skip_dead';
+  }
+
+  function getBaseFilteredPools() {
+    if (!transferPreview) return { qb: [], trOnly: [] };
+    const dirQ = _normPath(transferDirFilter);
+    const minIdleSec = Math.max(0, Number(transferIdleDays || 0)) * 86400;
+    const nowTs = Date.now() / 1000;
     const qbItems = transferPreview.items || [];
-    const trOnly = transferPreview.transferred_items || [];
+    const trItems = transferPreview.transferred_items || [];
+    if (!dirQ && minIdleSec <= 0) {
+      return { qb: qbItems, trOnly: trItems };
+    }
+    const matchBase = i => _matchesDirFilter(i, dirQ) && _matchesIdleFilter(i, minIdleSec, nowTs);
+    return {
+      qb: qbItems.filter(matchBase),
+      trOnly: trItems.filter(matchBase),
+    };
+  }
+
+  function getFilteredViewItems(pools) {
+    if (!transferPreview) return [];
+    const { qb: qbItems, trOnly } = pools || getBaseFilteredPools();
     let pool = [];
     if (transferView === 'ready') {
       pool = qbItems.filter(i => i.status === 'ready');
@@ -267,7 +309,7 @@
         ...qbItems.filter(i => i.status === 'skip_exists'),
       ];
     } else if (transferView === 'skipped') {
-      pool = qbItems.filter(i => i.status === 'skip_incomplete' || i.status === 'skip_transferred');
+      pool = qbItems.filter(i => _isSkippedStatus(i.status));
     } else {
       pool = [...qbItems, ...trOnly];
     }
@@ -279,6 +321,29 @@
       }
       return i._search.includes(q);
     });
+  }
+
+  function renderTransferDirOptions() {
+    const dirSel = document.querySelector('#transfer-dir-filter');
+    if (!dirSel || !Array.isArray(transferPreview?.directories)) return;
+    const dirs = transferPreview.directories;
+    if (transferDirFilter && !dirs.includes(transferDirFilter)) {
+      transferDirFilter = '';
+    }
+    dirSel.innerHTML = '<option value="">目录：全部目录</option>' + dirs.map(d => `<option value="${_esc(d)}"${d === transferDirFilter ? ' selected' : ''}>${_esc(d)}</option>`).join('');
+    dirSel.value = transferDirFilter;
+  }
+
+  function pruneSelectedToCurrentFilters() {
+    if (!transferPreview) return;
+    const { qb } = getBaseFilteredPools();
+    const allowedReady = new Set();
+    for (const item of qb) {
+      if (item.status === 'ready') allowedReady.add(item.hash);
+    }
+    for (const h of Array.from(transferSelected)) {
+      if (!allowedReady.has(h)) transferSelected.delete(h);
+    }
   }
 
   function renderTransferPreview() {
@@ -293,39 +358,55 @@
     }
     renderClientStats();
     const c = transferPreview.counts || {};
-    const qbItems = transferPreview.items || [];
-    const trOnly = transferPreview.transferred_items || [];
-    const doneCount = trOnly.length + qbItems.filter(i => i.status === 'skip_exists').length;
-    const skipCount = qbItems.filter(i => i.status === 'skip_incomplete' || i.status === 'skip_transferred').length;
+    const pools = getBaseFilteredPools();
+    const qbItems = pools.qb;
+    const trOnly = pools.trOnly;
+    let readyCount = 0;
+    let readyBytes = 0;
+    let skipExistsCount = 0;
+    let skipCount = 0;
+    const staleLedgerHashes = [];
+    for (const item of qbItems) {
+      if (item.status === 'ready') {
+        readyCount += 1;
+        readyBytes += Number(item.size || 0);
+      } else if (item.status === 'skip_exists') {
+        skipExistsCount += 1;
+      } else if (_isSkippedStatus(item.status)) {
+        skipCount += 1;
+        if (item.status === 'skip_transferred') staleLedgerHashes.push(item.hash);
+      }
+    }
+    const doneCount = trOnly.length + skipExistsCount;
     const setTabCount = (id, val) => { const el = document.querySelector(id); if (el) el.textContent = String(val); };
-    setTabCount('#tr-tab-ready', c.ready || 0);
+    setTabCount('#tr-tab-ready', readyCount);
     setTabCount('#tr-tab-done', doneCount);
     setTabCount('#tr-tab-skipped', skipCount);
     setTabCount('#tr-tab-all', qbItems.length + trOnly.length);
 
-    const readySize = _bytes(transferPreview.ready_bytes || 0);
-    const visible = getFilteredViewItems();
-    const staleLedgerHashes = qbItems.filter(i => i.status === 'skip_transferred').map(i => i.hash);
+    const readySize = _bytes(readyBytes);
+    const visible = getFilteredViewItems(pools);
     const staleBtnHtml = transferView === 'skipped' && staleLedgerHashes.length
       ? `<button type="button" id="transfer-reset-all-ledger" class="button small">一键重置失效账本 (${staleLedgerHashes.length})</button>`
       : '';
     summaryEl.innerHTML = `
       <span class="transfer-pill tone-ok">当前视图显示 ${visible.length} 个</span>
-      <span class="muted">待转种 ${c.ready || 0} 个（${readySize}） · TR 总计 ${c.in_tr_total || 0} 个 · qB ${_esc(transferPreview.qb_version || '-')}</span>
+      <span class="muted">待转种 ${readyCount} 个（${readySize}） · TR 总计 ${c.in_tr_total || 0} 个 · qB ${_esc(transferPreview.qb_version || '-')}</span>
       ${staleBtnHtml}
     `;
     summaryEl.querySelector('#transfer-reset-all-ledger')?.addEventListener('click', () => resetTransferLedger(staleLedgerHashes));
-    const dirSel = document.querySelector('#transfer-dir-filter');
-    if (dirSel && Array.isArray(transferPreview.directories)) {
-      const prevDir = dirSel.value;
-      const dirs = transferPreview.directories;
-      dirSel.innerHTML = '<option value="">目录：全部目录</option>' + dirs.map(d => `<option value="${_esc(d)}"${d === prevDir ? ' selected' : ''}>${_esc(d)}</option>`).join('');
-    }
 
     if (warnEl) {
       const warns = transferPreview.warnings || [];
       warnEl.classList.toggle('hidden', !warns.length);
       warnEl.textContent = warns.join('；');
+    }
+
+    const selectAllEl = document.querySelector('#transfer-select-all');
+    const visibleReady = visible.filter(i => i.status === 'ready');
+    if (selectAllEl) {
+      selectAllEl.classList.toggle('hidden', !visibleReady.length);
+      selectAllEl.checked = visibleReady.length > 0 && visibleReady.every(i => transferSelected.has(i.hash));
     }
 
     if (!visible.length) {
@@ -340,13 +421,11 @@
       skip_exists: ['TR 已存在', 'tone-muted'],
       skip_incomplete: ['未就绪', 'tone-warn'],
       skip_transferred: ['已迁移', 'tone-muted'],
+      skip_dead: ['死种', 'tone-danger'],
     };
 
-    const selectAllEl = document.querySelector('#transfer-select-all');
-    if (selectAllEl) {
-      const hasAnyReady = visible.some(i => i.status === 'ready');
-      selectAllEl.classList.toggle('hidden', !hasAnyReady);
-    }
+    const srcId = document.querySelector('#transfer-source')?.value || 'qb';
+    const srcUrl = (transferEndpoints.sources || []).find(s => s.id === srcId)?.url || '';
 
     tbody.innerHTML = visible.slice(0, 300).map(item => {
       const canSelect = item.status === 'ready';
@@ -362,12 +441,10 @@
       const checkCell = canSelect
         ? `<input type="checkbox" class="transfer-row-check" data-hash="${_esc(item.hash)}" ${checked ? 'checked' : ''}>`
         : '';
-      const srcId = document.querySelector('#transfer-source')?.value || 'qb';
-      const srcUrl = (transferEndpoints.sources || []).find(s => s.id === srcId)?.url || '';
       let actionCell = `<span class="transfer-pill ${cls}">${label}</span>`;
       if (item.status === 'skip_transferred') {
         actionCell = `<button type="button" class="button small transfer-reset-one" data-hash="${_esc(item.hash)}">允许重转</button>`;
-      } else if (item.status === 'skip_incomplete' && srcUrl) {
+      } else if ((item.status === 'skip_incomplete' || item.status === 'skip_dead') && srcUrl) {
         actionCell = `<span class="transfer-pill ${cls}">${label}</span> <a class="text-button" href="${_esc(srcUrl)}" target="_blank" rel="noopener noreferrer">去 qB ↗</a>`;
       }
       return `
@@ -389,6 +466,9 @@
         const h = cb.dataset.hash;
         if (cb.checked) transferSelected.add(h);
         else transferSelected.delete(h);
+        if (selectAllEl) {
+          selectAllEl.checked = visibleReady.length > 0 && visibleReady.every(i => transferSelected.has(i.hash));
+        }
         updateExecuteButtonState();
       });
     });
@@ -481,8 +561,9 @@
     const dstId = document.querySelector('#transfer-target')?.value || 'transmission';
     if (!srcId || !dstId) return;
     const tagFilter = (document.querySelector('#transfer-tag-filter')?.value || '').trim();
-    const dirFilter = (document.querySelector('#transfer-dir-filter')?.value || '').trim();
     const skipTransferred = Boolean(document.querySelector('#transfer-skip-transferred')?.checked);
+    const skipDeadEl = document.querySelector('#transfer-skip-dead');
+    const skipDead = skipDeadEl ? Boolean(skipDeadEl.checked) : true;
     const btn = document.querySelector('#transfer-preview-btn');
     if (btn) { btn.disabled = true; btn.textContent = '刷新中…'; }
     try {
@@ -493,12 +574,15 @@
         resource_ids: transferContext.resource_ids,
         site_id: transferContext.site_id,
         tag_filter: tagFilter,
-        dir_filter: dirFilter,
-        min_idle_days: transferIdleDays,
+        dir_filter: '',
+        min_idle_days: 0,
         path_rules: collectPathRules(),
         skip_transferred: skipTransferred,
+        skip_dead: skipDead,
       });
-      transferSelected = new Set((transferPreview.items || []).filter(i => i.status === 'ready').map(i => i.hash));
+      renderTransferDirOptions();
+      const pools = getBaseFilteredPools();
+      transferSelected = new Set(pools.qb.filter(i => i.status === 'ready').map(i => i.hash));
       renderTransferPreview();
     } catch (err) {
       _toast(err.message || '读取转种列表失败', true);
@@ -636,11 +720,17 @@
     document.querySelector('#transfer-execute-btn')?.addEventListener('click', runTransferExecute);
     document.querySelector('#transfer-source')?.addEventListener('change', () => { renderTransferEndpoints(); runTransferPreview(); });
     document.querySelector('#transfer-target')?.addEventListener('change', () => { renderTransferEndpoints(); runTransferPreview(); });
-    document.querySelector('#transfer-dir-filter')?.addEventListener('change', runTransferPreview);
+    document.querySelector('#transfer-dir-filter')?.addEventListener('change', e => {
+      transferDirFilter = (e.target.value || '').trim();
+      pruneSelectedToCurrentFilters();
+      renderTransferPreview();
+    });
     document.querySelector('#transfer-skip-transferred')?.addEventListener('change', runTransferPreview);
+    document.querySelector('#transfer-skip-dead')?.addEventListener('change', runTransferPreview);
     document.querySelector('#transfer-idle-select')?.addEventListener('change', e => {
       transferIdleDays = Number(e.target.value || 0);
-      runTransferPreview();
+      pruneSelectedToCurrentFilters();
+      renderTransferPreview();
     });
     document.querySelector('#transfer-search-input')?.addEventListener('input', e => {
       transferSearchQuery = e.target.value || '';

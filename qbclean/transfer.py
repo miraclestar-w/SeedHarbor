@@ -12,11 +12,51 @@ from .models import Connection, TransferPathRule
 TR_STATUS_STOPPED = 0
 TR_STATUS_CHECK_WAIT = 1
 TR_STATUS_CHECK = 2
+STOP_GRACE_SEC = 5.0
 
 QB_BUSY_STATES = frozenset({
     'checkingUP', 'checkingDL', 'checkingResumeData', 'moving', 'allocating', 'metaDL',
     'downloading', 'stalledDL', 'queuedDL', 'forcedDL', 'pausedDL', 'stoppedDL',
 })
+
+DEAD_TRACKER_KEYWORDS = (
+    'not exist',
+    'not registered',
+    'unregistered',
+    'deleted',
+    'banned',
+    '种子不存在',
+    '种子已被删除',
+)
+
+
+def _match_dead_message(msg: str) -> bool:
+    low = str(msg or '').lower()
+    return bool(low) and any(kw in low for kw in DEAD_TRACKER_KEYWORDS)
+
+
+def _extract_dead_reason(row: dict) -> str:
+    if not isinstance(row, dict):
+        return ''
+    for anom in row.get('anomalies') or ():
+        if not isinstance(anom, dict):
+            continue
+        msg = str(anom.get('message') or '').strip()
+        if msg and _match_dead_message(msg):
+            return msg
+        if anom.get('type') == 'removed':
+            return msg or str(anom.get('label') or '站点返回种子不存在')
+    for tr_item in row.get('trackers') or ():
+        if not isinstance(tr_item, dict):
+            continue
+        msg = str(tr_item.get('message') or tr_item.get('msg') or '').strip()
+        if msg and _match_dead_message(msg):
+            return msg
+    for field in ('tracker_msg', 'tracker_message', 'tracker_error', 'error_string', 'msg', 'message'):
+        msg = str(row.get(field) or '').strip()
+        if msg and _match_dead_message(msg):
+            return msg
+    return ''
 
 
 def _bdecode_at(buf: bytes, idx: int):
@@ -216,6 +256,7 @@ def preview_transfer(
     min_idle_days: int = 0,
     data_view: dict | None = None,
     skip_transferred: bool = True,
+    skip_dead: bool = True,
 ) -> dict:
     src_conn = resolve_endpoint_connection(connection, source_id, 'qb')
     dst_conn = resolve_endpoint_connection(connection, target_id, 'transmission')
@@ -224,11 +265,21 @@ def preview_transfer(
     # Build optional filter set from hashes / resource_ids / site_id using current data_view.
     selected_hashes: set[str] | None = None
     site_name_by_hash: dict[str, str] = {}
+    dead_reason_by_hash: dict[str, str] = {}
     if data_view:
-        for t in data_view.get('torrents') or ():
-            raw_h = strip_client_prefix(t.get('hash', ''), source_id)
-            if raw_h and t.get('site_name'):
+        for t in (*(data_view.get('tasks') or ()), *(data_view.get('torrents') or ())):
+            th = str(t.get('hash', ''))
+            if not th or not _matches_source_ident(th, source_id):
+                continue
+            raw_h = strip_client_prefix(th, source_id)
+            if not raw_h:
+                continue
+            if raw_h not in site_name_by_hash and t.get('site_name'):
                 site_name_by_hash[raw_h] = t.get('site_name', '')
+            if raw_h not in dead_reason_by_hash:
+                dead_msg = _extract_dead_reason(t)
+                if dead_msg:
+                    dead_reason_by_hash[raw_h] = dead_msg
 
     if hashes or resource_ids or site_id:
         selected_hashes = set()
@@ -297,7 +348,7 @@ def preview_transfer(
     now_ts = time.time()
     min_idle_sec = max(0, int(min_idle_days or 0)) * 86400
     items = []
-    counts = {'total': 0, 'ready': 0, 'skip_exists': 0, 'skip_incomplete': 0, 'skip_transferred': 0}
+    counts = {'total': 0, 'ready': 0, 'skip_exists': 0, 'skip_incomplete': 0, 'skip_transferred': 0, 'skip_dead': 0}
     ready_bytes = 0
     seen_dirs = set()
 
@@ -317,7 +368,7 @@ def preview_transfer(
         norm_save = _norm_prefix(save_path)
         if dir_q and not (norm_save == dir_q or norm_save.startswith(dir_q + '/')):
             continue
-        last_act = float(task.get('last_activity') or task.get('completion_on') or task.get('added_on') or 0)
+        last_act = int(task.get('last_activity') or task.get('completion_on') or task.get('added_on') or 0)
         if min_idle_sec > 0 and last_act > 0 and (now_ts - last_act) < min_idle_sec:
             continue
 
@@ -337,6 +388,9 @@ def preview_transfer(
         elif progress < 0.9999 or state_name in QB_BUSY_STATES:
             status = 'skip_incomplete'
             reason = f'源任务未完成或正在忙碌（进度 {progress * 100:.1f}%，状态 {state_name or "-"}）'
+        elif skip_dead and raw_h in dead_reason_by_hash:
+            status = 'skip_dead'
+            reason = f'疑似红种/已被站点删除（{dead_reason_by_hash[raw_h][:80]}）'
 
         counts['total'] += 1
         counts[status] += 1
@@ -354,6 +408,7 @@ def preview_transfer(
             'category': category,
             'source_path': save_path,
             'target_path': target_path,
+            'last_activity': last_act,
             'status': status,
             'reason': reason,
         })
@@ -435,6 +490,8 @@ def execute_transfer(
     cancel_event=None,
     poll_interval: float = 0.4,
     stall_timeout: float = 600.0,
+    stop_grace_sec: float | None = None,
+    on_report=None,
 ) -> dict:
     src_conn = resolve_endpoint_connection(connection, source_id, 'qb')
     dst_conn = resolve_endpoint_connection(connection, target_id, 'transmission')
@@ -450,7 +507,25 @@ def execute_transfer(
     failed_tr_hashes = []
     paused_source_hashes = []
     cancelled = False
+    counts_before = None
+    counts_after = None
     summary = {'ok': 0, 'skip': 0, 'verify_failed': 0, 'error': 0, 'total': len(requested)}
+
+    def _build_report() -> dict:
+        return {
+            'source_id': source_id,
+            'target_id': target_id,
+            'switch_mode': switch_mode,
+            'started_at': started_at,
+            'finished_at': time.time(),
+            'cancelled': bool(cancelled or (cancel_event is not None and cancel_event.is_set())),
+            'summary': dict(summary),
+            'counts_before': counts_before,
+            'counts_after': counts_after,
+            'failed_tr_hashes': list(failed_tr_hashes),
+            'paused_source_hashes': list(paused_source_hashes),
+            'items': list(results),
+        }
 
     try:
         progress(0, len(requested), '正在连接源 qBittorrent 与目标 Transmission...')
@@ -499,6 +574,7 @@ def execute_transfer(
 
         done_count = summary['skip'] + summary['error']
         active: dict[str, dict] = {}
+        pending_switch: list[dict] = []
         window = max(1, min(4, int(verify_concurrency or 2)))
         ledger_dirty = 0
 
@@ -508,6 +584,106 @@ def execute_transfer(
                 save_ledger(ledger)
                 ledger_dirty = 0
 
+        def _record_switch_ok(item: dict):
+            nonlocal done_count, ledger_dirty
+            raw_h = item['hash']
+            ctx = item['ctx']
+            name = ctx['name']
+            if switch_mode == 'delete_source':
+                note = '校验 100%，已先停 qB 汇报下线并移除旧任务（保留文件），已启动 TR 做种'
+            else:
+                paused_source_hashes.append(raw_h)
+                note = '校验 100%，已暂停 qB 汇报下线并启动 TR 做种'
+            summary['ok'] += 1
+            entry = {
+                'hash': raw_h, 'name': name, 'status': 'ok',
+                'source_path': ctx['source_path'], 'target_path': ctx['target_path'],
+                'percent_done': 1.0, 'message': note, 'at': time.time(),
+            }
+            results.append(entry)
+            ledger[ledger_key(source_id, target_id, raw_h)] = {
+                'status': 'ok', 'name': name, 'source_path': ctx['source_path'],
+                'target_path': ctx['target_path'], 'at': entry['at'], 'switch_mode': switch_mode,
+            }
+            ledger_dirty += 1
+            _flush_ledger(False)
+            done_count += 1
+
+        def _record_switch_err(item: dict, exc: Exception):
+            nonlocal done_count
+            raw_h = item['hash']
+            ctx = item['ctx']
+            summary['error'] += 1
+            results.append({
+                'hash': raw_h, 'name': ctx['name'], 'status': 'error',
+                'source_path': ctx['source_path'], 'target_path': ctx['target_path'],
+                'percent_done': 1.0, 'message': f'校验已通过，但切换状态失败：{exc}',
+            })
+            done_count += 1
+
+        def _complete_pending_switches(force_wait: bool = False):
+            if not pending_switch:
+                return
+            if force_wait:
+                earliest = min(item['ready_at'] for item in pending_switch)
+                wait_s = earliest - time.time()
+                if wait_s > 0:
+                    time.sleep(wait_s)
+            now_t = time.time()
+            due = []
+            remaining = []
+            for item in pending_switch:
+                if now_t >= item['ready_at']:
+                    due.append(item)
+                else:
+                    remaining.append(item)
+            pending_switch[:] = remaining
+            if not due:
+                return
+
+            due_hashes = [item['hash'] for item in due]
+            tr_ids = ['tr:' + h for h in due_hashes]
+            if switch_mode == 'delete_source':
+                qb_deleted = False
+                try:
+                    qb.delete_tasks(due_hashes)
+                    qb_deleted = True
+                    tr.start_torrents(tr_ids)
+                except Exception as batch_exc:
+                    if len(due) == 1:
+                        _record_switch_err(due[0], batch_exc)
+                    else:
+                        for item in due:
+                            raw_h = item['hash']
+                            try:
+                                if not qb_deleted:
+                                    qb.delete_tasks([raw_h])
+                                tr.start_torrents(['tr:' + raw_h])
+                                _record_switch_ok(item)
+                            except Exception as exc:
+                                _record_switch_err(item, exc)
+                else:
+                    for item in due:
+                        _record_switch_ok(item)
+            else:
+                try:
+                    tr.start_torrents(tr_ids)
+                except Exception as batch_exc:
+                    if len(due) == 1:
+                        _record_switch_err(due[0], batch_exc)
+                    else:
+                        for item in due:
+                            raw_h = item['hash']
+                            try:
+                                tr.start_torrents(['tr:' + raw_h])
+                                _record_switch_ok(item)
+                            except Exception as exc:
+                                _record_switch_err(item, exc)
+                else:
+                    for item in due:
+                        _record_switch_ok(item)
+            progress(done_count, len(requested), f'已处理 {done_count}/{len(requested)} · 成功 {summary["ok"]} / 校验失败 {summary["verify_failed"]}')
+
         def _finish_verified(raw_h: str, ctx: dict, tr_row: dict):
             nonlocal done_count, ledger_dirty
             pct = float(tr_row.get('percent_done') or 0.0)
@@ -515,38 +691,39 @@ def execute_transfer(
             err_str = str(tr_row.get('error_string') or '').strip()
             name = ctx['name']
             if pct >= 0.9999 and err_code == 0:
-                try:
-                    if switch_mode == 'pause_source':
+                if switch_mode in ('pause_source', 'delete_source'):
+                    try:
+                        # Always pause qB FIRST so libtorrent cleanly sends event=stopped to the PT tracker,
+                        # then wait stop_grace_sec (non-blocking) before deleting qB task & starting TR.
                         qb.pause_tasks([raw_h])
-                        tr.start_torrents(['tr:' + raw_h])
-                        paused_source_hashes.append(raw_h)
-                        note = '校验 100%，已暂停 qB 原任务并启动 TR 做种'
-                    elif switch_mode == 'delete_source':
-                        qb.delete_tasks([raw_h])
-                        tr.start_torrents(['tr:' + raw_h])
-                        note = '校验 100%，已从 qB 移除任务（保留文件）并启动 TR 做种'
-                    else:
-                        note = '校验 100%，TR 保持暂停、qB 未改动（仅校验模式）'
-                    summary['ok'] += 1
-                    entry = {
-                        'hash': raw_h, 'name': name, 'status': 'ok',
-                        'source_path': ctx['source_path'], 'target_path': ctx['target_path'],
-                        'percent_done': 1.0, 'message': note, 'at': time.time(),
-                    }
-                    results.append(entry)
-                    ledger[ledger_key(source_id, target_id, raw_h)] = {
-                        'status': 'ok', 'name': name, 'source_path': ctx['source_path'],
-                        'target_path': ctx['target_path'], 'at': entry['at'], 'switch_mode': switch_mode,
-                    }
-                    ledger_dirty += 1
-                    _flush_ledger(False)
-                except Exception as exc:
-                    summary['error'] += 1
-                    results.append({
-                        'hash': raw_h, 'name': name, 'status': 'error',
-                        'source_path': ctx['source_path'], 'target_path': ctx['target_path'],
-                        'percent_done': pct, 'message': f'校验已通过，但切换状态失败：{exc}',
-                    })
+                        grace_val = STOP_GRACE_SEC if stop_grace_sec is None else stop_grace_sec
+                        grace = max(0.0, float(grace_val)) if poll_interval > 0 else 0.0
+                        pending_switch.append({'hash': raw_h, 'ctx': ctx, 'ready_at': time.time() + grace})
+                        if grace > 0:
+                            progress(done_count, len(requested), f'已暂停 qB 等待站点下线（{len(pending_switch)} 个待启 TR）：{name[:36]}')
+                    except Exception as exc:
+                        summary['error'] += 1
+                        done_count += 1
+                        results.append({
+                            'hash': raw_h, 'name': name, 'status': 'error',
+                            'source_path': ctx['source_path'], 'target_path': ctx['target_path'],
+                            'percent_done': pct, 'message': f'校验已通过，但暂停 qB 失败：{exc}',
+                        })
+                    return
+                # verify_only mode
+                summary['ok'] += 1
+                entry = {
+                    'hash': raw_h, 'name': name, 'status': 'ok',
+                    'source_path': ctx['source_path'], 'target_path': ctx['target_path'],
+                    'percent_done': 1.0, 'message': '校验 100%，TR 保持暂停、qB 未改动（仅校验模式）', 'at': time.time(),
+                }
+                results.append(entry)
+                ledger[ledger_key(source_id, target_id, raw_h)] = {
+                    'status': 'ok', 'name': name, 'source_path': ctx['source_path'],
+                    'target_path': ctx['target_path'], 'at': entry['at'], 'switch_mode': switch_mode,
+                }
+                ledger_dirty += 1
+                _flush_ledger(False)
             else:
                 summary['verify_failed'] += 1
                 failed_tr_hashes.append(raw_h)
@@ -566,10 +743,11 @@ def execute_transfer(
             progress(done_count, len(requested), f'已处理 {done_count}/{len(requested)} · 成功 {summary["ok"]} / 校验失败 {summary["verify_failed"]}')
 
         idx = 0
-        while idx < len(queue) or active:
+        while idx < len(queue) or active or pending_switch:
+            _complete_pending_switches(force_wait=False)
             if cancel_event is not None and cancel_event.is_set():
                 cancelled = True
-                if not active:
+                if not active and not pending_switch:
                     break
 
             # Fill verification window if not cancelled.
@@ -642,6 +820,8 @@ def execute_transfer(
                     progress(done_count, len(requested), f'处理失败：{name[:40]}')
 
             if not active:
+                if pending_switch:
+                    _complete_pending_switches(force_wait=True)
                 continue
 
             if poll_interval > 0:
@@ -697,6 +877,7 @@ def execute_transfer(
 
             for k in finished_keys:
                 active.pop(k, None)
+            _complete_pending_switches(force_wait=False)
 
             if active:
                 names = '、'.join(ctx['name'][:20] for ctx in list(active.values())[:2])
@@ -716,23 +897,15 @@ def execute_transfer(
                 tr.rpc('session-set', {'incomplete-dir-enabled': True})
             except Exception:
                 pass
+        if on_report is not None:
+            try:
+                on_report(_build_report())
+            except Exception:
+                pass
         qb.close()
         tr.close()
 
-    return {
-        'source_id': source_id,
-        'target_id': target_id,
-        'switch_mode': switch_mode,
-        'started_at': started_at,
-        'finished_at': time.time(),
-        'cancelled': cancelled,
-        'summary': summary,
-        'counts_before': counts_before if 'counts_before' in locals() else None,
-        'counts_after': counts_after if 'counts_after' in locals() else None,
-        'failed_tr_hashes': failed_tr_hashes,
-        'paused_source_hashes': paused_source_hashes,
-        'items': results,
-    }
+    return _build_report()
 
 
 def cleanup_failed_tr(*, connection: Connection, target_id: str, hashes: list[str], tr_factory) -> dict:

@@ -228,7 +228,7 @@ def test_transfer_preview_and_execute_verify_gate():
         connection=conn, source_id='qb', target_id='transmission',
         path_rules=rules, qb_factory=make_qb, tr_factory=make_tr,
     )
-    assert prev['counts'] == {'total': 4, 'ready': 2, 'skip_exists': 1, 'skip_incomplete': 1, 'skip_transferred': 0, 'in_tr_total': 1}
+    assert prev['counts'] == {'total': 4, 'ready': 2, 'skip_exists': 1, 'skip_incomplete': 1, 'skip_transferred': 0, 'skip_dead': 0, 'in_tr_total': 1}
     ready_paths = {i['hash']: i['target_path'] for i in prev['items'] if i['status'] == 'ready'}
     assert ready_paths[h_ok] == '/data/PT'
 
@@ -302,6 +302,7 @@ def test_server_notifications_and_transfer_routes(tmp_path, monkeypatch):
             {'hash': h_one, 'name': 'Demo.Movie', 'size': 5000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl', 'tags': 'pt', 'category': ''}
         ]))
         monkeypatch.setattr(server, 'TransmissionClient', lambda c: _FakeTR(c))
+        monkeypatch.setattr(transfer, 'STOP_GRACE_SEC', 0.0)
 
         ep = client.get('/api/transfer/endpoints', headers=headers)
         assert ep.status_code == 200
@@ -359,3 +360,273 @@ def test_server_notifications_and_transfer_routes(tmp_path, monkeypatch):
                 break
             time.sleep(0.02)
         assert j2['status'] == 'cancelled'
+
+
+def test_transfer_strict_per_item_stop_grace(monkeypatch):
+    """Fix 1: force_wait=True sleeps until min(ready_at) and NEVER bypasses ready_at for later items."""
+    h1 = '1' * 40
+    h2 = '2' * 40
+    clock = {'t': 100.0}
+    events = []
+
+    def fake_time():
+        return clock['t']
+
+    def fake_sleep(sec):
+        clock['t'] += float(sec)
+
+    monkeypatch.setattr(transfer.time, 'time', fake_time)
+    monkeypatch.setattr(transfer.time, 'sleep', fake_sleep)
+
+    qb_tasks = [
+        {'hash': h1, 'name': 'Movie.1', 'size': 1000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl'},
+        {'hash': h2, 'name': 'Movie.2', 'size': 2000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl'},
+    ]
+    conn = Connection(
+        qb_enabled=True, qb_url='http://127.0.0.1:8080',
+        transmission_enabled=True, transmission_url='http://127.0.0.1:9091/transmission/rpc',
+    )
+
+    class _ClockQB(_FakeQB):
+        def pause_tasks(self, hashes):
+            events.append(('pause', list(hashes), round(clock['t'], 2)))
+            super().pause_tasks(hashes)
+
+        def delete_tasks(self, hashes):
+            events.append(('delete', list(hashes), round(clock['t'], 2)))
+            super().delete_tasks(hashes)
+
+    class _StaggeredTR(_FakeTR):
+        def torrent_verify_states(self, hashes):
+            out = {}
+            for ident in hashes:
+                h = TransmissionClient.raw_hash(ident)
+                self._polls[h] = self._polls.get(h, 0) + 1
+                # h1 finishes on poll 1 (t=101.0), h2 finishes on poll 3 (t=103.0)
+                done_poll = 1 if h == h1 else 3
+                if self._polls[h] < done_poll:
+                    out[h] = {'hash_string': h, 'status': transfer.TR_STATUS_CHECK, 'percent_done': 0.5, 'recheck_progress': 0.5, 'error': 0, 'error_string': ''}
+                else:
+                    out[h] = {'hash_string': h, 'status': transfer.TR_STATUS_STOPPED, 'recheck_progress': 1.0, 'percent_done': 1.0, 'error': 0, 'error_string': ''}
+            return out
+
+        def start_torrents(self, hashes):
+            raw = [TransmissionClient.raw_hash(h) for h in hashes]
+            events.append(('start', raw, round(clock['t'], 2)))
+            super().start_torrents(hashes)
+
+    report = transfer.execute_transfer(
+        connection=conn, source_id='qb', target_id='transmission',
+        hashes=[h1, h2], path_rules=[], switch_mode='delete_source',
+        sync_tags=False, sync_category_as_label=False, extra_label='',
+        verify_concurrency=2, skip_transferred=False,
+        qb_factory=lambda c: _ClockQB(c, qb_tasks),
+        tr_factory=lambda c: _StaggeredTR(c),
+        ledger={}, save_ledger=lambda d: None,
+        progress=lambda d, t, m: None,
+        poll_interval=1.0, stop_grace_sec=5.0,
+    )
+    assert report['summary']['ok'] == 2
+    # h1 paused at 101.0 -> ready at 106.0; h2 paused at 103.0 -> ready at 108.0.
+    # Neither may be deleted/started before its own ready_at!
+    pause_times = {h: t for kind, hs, t in events if kind == 'pause' for h in hs}
+    delete_times = {h: t for kind, hs, t in events if kind == 'delete' for h in hs}
+    start_times = {h: t for kind, hs, t in events if kind == 'start' for h in hs}
+    assert delete_times[h1] - pause_times[h1] >= 5.0
+    assert delete_times[h2] - pause_times[h2] >= 5.0
+    assert start_times[h1] == 106.0
+    assert start_times[h2] == 108.0
+
+
+def test_transfer_batched_delete_and_start_with_fallback():
+    """Fix 2: Batched qb.delete_tasks + tr.start_torrents in both modes, plus per-item fallback on error."""
+    h1 = '3' * 40
+    h2 = '4' * 40
+    qb_tasks = [
+        {'hash': h1, 'name': 'Batch.1', 'size': 1000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl'},
+        {'hash': h2, 'name': 'Batch.2', 'size': 2000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl'},
+    ]
+    conn = Connection(
+        qb_enabled=True, qb_url='http://127.0.0.1:8080',
+        transmission_enabled=True, transmission_url='http://127.0.0.1:9091/transmission/rpc',
+    )
+
+    # 2a. delete_source happy path: 1 batched delete_tasks call + 1 batched start_torrents call
+    delete_calls = []
+    start_calls = []
+
+    class _BatchQB(_FakeQB):
+        def delete_tasks(self, hashes):
+            delete_calls.append(list(hashes))
+            super().delete_tasks(hashes)
+
+    class _BatchTR(_FakeTR):
+        def start_torrents(self, hashes):
+            start_calls.append(list(hashes))
+            super().start_torrents(hashes)
+
+    rep1 = transfer.execute_transfer(
+        connection=conn, source_id='qb', target_id='transmission',
+        hashes=[h1, h2], path_rules=[], switch_mode='delete_source',
+        sync_tags=False, sync_category_as_label=False, extra_label='',
+        verify_concurrency=2, skip_transferred=False,
+        qb_factory=lambda c: _BatchQB(c, qb_tasks),
+        tr_factory=lambda c: _BatchTR(c),
+        ledger={}, save_ledger=lambda d: None,
+        progress=lambda d, t, m: None, poll_interval=0.0,
+    )
+    assert rep1['summary']['ok'] == 2
+    assert delete_calls == [[h1, h2]]
+    assert start_calls == [['tr:' + h1, 'tr:' + h2]]
+
+    # 2b. pause_source happy path: 0 delete_tasks calls + 1 batched start_torrents call
+    delete_calls.clear()
+    start_calls.clear()
+    rep2 = transfer.execute_transfer(
+        connection=conn, source_id='qb', target_id='transmission',
+        hashes=[h1, h2], path_rules=[], switch_mode='pause_source',
+        sync_tags=False, sync_category_as_label=False, extra_label='',
+        verify_concurrency=2, skip_transferred=False,
+        qb_factory=lambda c: _BatchQB(c, qb_tasks),
+        tr_factory=lambda c: _BatchTR(c),
+        ledger={}, save_ledger=lambda d: None,
+        progress=lambda d, t, m: None, poll_interval=0.0,
+    )
+    assert rep2['summary']['ok'] == 2
+    assert delete_calls == []
+    assert start_calls == [['tr:' + h1, 'tr:' + h2]]
+    assert rep2['paused_source_hashes'] == [h1, h2]
+
+    # 2c. delete_source partial failure: batch qb.delete_tasks fails -> per-item fallback isolates h2
+    delete_calls.clear()
+    start_calls.clear()
+
+    class _PartialFailQB(_FakeQB):
+        def delete_tasks(self, hashes):
+            delete_calls.append(list(hashes))
+            if h2 in hashes:
+                raise RuntimeError('qb delete boom on h2')
+            super().delete_tasks(hashes)
+
+    rep3 = transfer.execute_transfer(
+        connection=conn, source_id='qb', target_id='transmission',
+        hashes=[h1, h2], path_rules=[], switch_mode='delete_source',
+        sync_tags=False, sync_category_as_label=False, extra_label='',
+        verify_concurrency=2, skip_transferred=False,
+        qb_factory=lambda c: _PartialFailQB(c, qb_tasks),
+        tr_factory=lambda c: _BatchTR(c),
+        ledger={}, save_ledger=lambda d: None,
+        progress=lambda d, t, m: None, poll_interval=0.0,
+    )
+    assert rep3['summary']['ok'] == 1
+    assert rep3['summary']['error'] == 1
+    assert delete_calls == [[h1, h2], [h1], [h2]]
+    assert start_calls == [['tr:' + h1]]
+
+
+def test_transfer_partial_history_persisted_on_crash(tmp_path, monkeypatch):
+    """Fix 3: Mid-run crash after >=1 ok item still persists transfer-last-report.json and transfer-history.json."""
+    monkeypatch.setenv('QBCLEAN_DATA', str(tmp_path))
+    import qbclean.server as server
+    server = importlib.reload(server)
+    _FakeHttpClient.sent.clear()
+    server.state.notifier = notifier.Notifier(client_factory=_FakeHttpClient)
+
+    h1 = '5' * 40
+    h2 = '6' * 40
+
+    class _CrashingTR(_FakeTR):
+        def __init__(self, conn):
+            super().__init__(conn)
+            self._verify_calls = 0
+
+        def torrent_verify_states(self, hashes):
+            self._verify_calls += 1
+            if self._verify_calls >= 3:
+                raise RuntimeError('simulated TR RPC disconnect mid-run')
+            return super().torrent_verify_states(hashes)
+
+    with TestClient(server.app) as client:
+        headers = {'X-Local-Token': server.state.token}
+        server.state.connection = Connection(
+            qb_enabled=True, qb_url='http://127.0.0.1:8080',
+            transmission_enabled=True, transmission_url='http://127.0.0.1:9091/transmission/rpc',
+        )
+        monkeypatch.setattr(server, 'QBClient', lambda c: _FakeQB(c, [
+            {'hash': h1, 'name': 'OK.First', 'size': 1000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl', 'tags': '', 'category': ''},
+            {'hash': h2, 'name': 'Crash.Second', 'size': 2000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl', 'tags': '', 'category': ''},
+        ]))
+        monkeypatch.setattr(server, 'TransmissionClient', lambda c: _CrashingTR(c))
+        monkeypatch.setattr(transfer, 'STOP_GRACE_SEC', 0.0)
+
+        ex = client.post('/api/transfer/execute', headers=headers, json={
+            'source_id': 'qb', 'target_id': 'transmission', 'hashes': [h1, h2],
+            'switch_mode': 'pause_source', 'verify_concurrency': 1,
+        })
+        assert ex.status_code == 200
+
+        for _ in range(60):
+            j = client.get('/api/job', headers=headers).json()
+            if j and j.get('status') != 'running':
+                break
+            time.sleep(0.05)
+
+        assert j['status'] == 'error'
+        assert (tmp_path / 'transfer-last-report.json').exists()
+        assert (tmp_path / 'transfer-history.json').exists()
+        assert server.state.transfer_report['summary']['ok'] == 1
+        assert len(server.state.transfer_history) == 1
+        assert server.state.transfer_history[0]['summary']['ok'] == 1
+
+
+def test_transfer_preview_last_activity_and_skip_dead():
+    """Fix 4: Preview exposes last_activity: int and marks dead torrents as skip_dead when skip_dead=True."""
+    h_ok = '7' * 40
+    h_dead_task = '8' * 40
+    h_dead_torrent = '9' * 40
+    h_fallback_ts = 'a' * 39 + '1'
+
+    qb_tasks = [
+        {'hash': h_ok, 'name': 'Alive.Movie', 'size': 1000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl', 'last_activity': 1700000100},
+        {'hash': h_dead_task, 'name': 'Dead.Unregistered', 'size': 2000, 'progress': 1.0, 'state': 'stalledUP', 'save_path': '/dl', 'completion_on': 1700000200},
+        {'hash': h_dead_torrent, 'name': 'Dead.Banned', 'size': 3000, 'progress': 1.0, 'state': 'stalledUP', 'save_path': '/dl', 'added_on': 1700000300},
+        {'hash': h_fallback_ts, 'name': 'NoTs.Movie', 'size': 4000, 'progress': 1.0, 'state': 'uploading', 'save_path': '/dl'},
+    ]
+    data_view = {
+        'tasks': [
+            {'hash': h_dead_task, 'anomalies': [{'type': 'removed', 'message': 'Unregistered torrent', 'label': '站点返回种子不存在'}]},
+        ],
+        'torrents': [
+            {'hash': h_dead_torrent, 'tracker_msg': 'Torrent has been banned from tracker'},
+        ],
+    }
+    conn = Connection(
+        qb_enabled=True, qb_url='http://127.0.0.1:8080',
+        transmission_enabled=True, transmission_url='http://127.0.0.1:9091/transmission/rpc',
+    )
+
+    prev = transfer.preview_transfer(
+        connection=conn, source_id='qb', target_id='transmission',
+        path_rules=[], qb_factory=lambda c: _FakeQB(c, qb_tasks), tr_factory=lambda c: _FakeTR(c),
+        data_view=data_view, skip_dead=True,
+    )
+    assert prev['counts']['ready'] == 2
+    assert prev['counts']['skip_dead'] == 2
+    by_h = {item['hash']: item for item in prev['items']}
+    assert by_h[h_ok]['last_activity'] == 1700000100 and isinstance(by_h[h_ok]['last_activity'], int)
+    assert by_h[h_dead_task]['last_activity'] == 1700000200
+    assert by_h[h_dead_torrent]['last_activity'] == 1700000300
+    assert by_h[h_fallback_ts]['last_activity'] == 0
+    assert by_h[h_dead_task]['status'] == 'skip_dead'
+    assert 'Unregistered torrent' in by_h[h_dead_task]['reason']
+    assert by_h[h_dead_torrent]['status'] == 'skip_dead'
+    assert 'banned' in by_h[h_dead_torrent]['reason'].lower()
+
+    # With skip_dead=False, dead torrents stay ready
+    prev_no_skip = transfer.preview_transfer(
+        connection=conn, source_id='qb', target_id='transmission',
+        path_rules=[], qb_factory=lambda c: _FakeQB(c, qb_tasks), tr_factory=lambda c: _FakeTR(c),
+        data_view=data_view, skip_dead=False,
+    )
+    assert prev_no_skip['counts']['ready'] == 4
+    assert prev_no_skip['counts']['skip_dead'] == 0

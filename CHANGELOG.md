@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.2.3 · 正式版（2026-12-10）
+
+- **彻底杜绝转种双客户端红种**：全自动转种改为「校验 100% → 先暂停 qB 发送 `event=stopped` 下线汇报 → 严格逐项非阻塞等待 5 秒 → 再批量移除 qB 旧任务并批量启动 TR」，在不拖慢并发校验速度的同时避免 PT Tracker 报 `more than 1 client`。
+- **转种列表 0 网络请求本地秒级筛选**：预演数据附带 `last_activity`，切换「30/90 天无上传」「目录」「视图 Tab」与「搜索」全部纯前端 O(N) 即时过滤，6,000+ 种子下筛选从 1.5s 降至 <15ms。
+- **跳过已知死种 & 异常中断不丢历史**：自动识别并跳过站方已删种的红种/死种（`Torrent not exists` / `unregistered` 等，高级设置可开关）；异常或中途取消时在 `finally` 强制落盘 `transfer-last-report.json` 与 `transfer-history.json`，确保已完成部分完整可追溯。
+
 ## 0.2.2 · 正式版（2026-12-10）
 
 - **qBittorrent → Transmission 一键安全转种工作区**：

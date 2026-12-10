@@ -51,6 +51,7 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
             min_idle_days=req.min_idle_days,
             data_view=view,
             skip_transferred=req.skip_transferred,
+            skip_dead=req.skip_dead,
         )
 
     @router.post('/api/transfer/execute')
@@ -68,6 +69,37 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                     save('transfer-ledger.json', state.transfer_ledger)
 
             def work(progress):
+                partial_report = None
+                persisted = False
+
+                def _capture_report(rep):
+                    nonlocal partial_report
+                    partial_report = rep
+
+                def _persist_report(rep):
+                    nonlocal persisted
+                    if persisted or not rep:
+                        return
+                    persisted = True
+                    with state.lock:
+                        state.transfer_report = rep
+                        save('transfer-last-report.json', rep)
+                        entry = {
+                            'id': f"tr-{int(rep.get('started_at', 0))}",
+                            'source_id': rep.get('source_id'),
+                            'target_id': rep.get('target_id'),
+                            'switch_mode': rep.get('switch_mode'),
+                            'started_at': rep.get('started_at'),
+                            'finished_at': rep.get('finished_at'),
+                            'cancelled': bool(rep.get('cancelled')),
+                            'summary': rep.get('summary') or {},
+                            'counts_before': rep.get('counts_before'),
+                            'counts_after': rep.get('counts_after'),
+                            'items': (rep.get('items') or [])[:100],
+                        }
+                        state.transfer_history = [entry, *state.transfer_history][:50]
+                        save('transfer-history.json', state.transfer_history)
+
                 try:
                     report = transfer_engine.execute_transfer(
                         connection=connection,
@@ -87,25 +119,9 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                         save_ledger=save_ledger,
                         progress=progress,
                         cancel_event=cancel_event,
+                        on_report=_capture_report,
                     )
-                    with state.lock:
-                        state.transfer_report = report
-                        save('transfer-last-report.json', report)
-                        entry = {
-                            'id': f"tr-{int(report.get('started_at', 0))}",
-                            'source_id': report.get('source_id'),
-                            'target_id': report.get('target_id'),
-                            'switch_mode': report.get('switch_mode'),
-                            'started_at': report.get('started_at'),
-                            'finished_at': report.get('finished_at'),
-                            'cancelled': bool(report.get('cancelled')),
-                            'summary': report.get('summary') or {},
-                            'counts_before': report.get('counts_before'),
-                            'counts_after': report.get('counts_after'),
-                            'items': (report.get('items') or [])[:100],
-                        }
-                        state.transfer_history = [entry, *state.transfer_history][:50]
-                        save('transfer-history.json', state.transfer_history)
+                    _persist_report(report)
                     s = report['summary']
                     has_fail = (s.get('verify_failed', 0) + s.get('error', 0)) > 0
                     title = 'SeedHarbor 转种完成（有失败项）' if has_fail else 'SeedHarbor 转种迁移完成'
@@ -116,6 +132,8 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                     )
                     state.notifier.dispatch(state.notifications, 'transfer', title=title, body=body, is_error=has_fail)
                 finally:
+                    if not persisted and partial_report and (partial_report.get('summary') or {}).get('ok', 0) > 0:
+                        _persist_report(partial_report)
                     with state.lock:
                         if state.transfer_cancel is cancel_event:
                             state.transfer_cancel = None

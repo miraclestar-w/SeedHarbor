@@ -362,6 +362,7 @@ class TransferPreviewRequest(BaseModel):
     min_idle_days: int = Field(default=0, ge=0, le=3650)
     path_rules: list[TransferPathRule] = Field(default_factory=list, max_length=32)
     skip_transferred: bool = True
+    skip_dead: bool = True
 
 
 class TransferExecuteRequest(BaseModel):
