@@ -315,6 +315,8 @@ function bindDialogBackdropClose() {
   for (const dlg of $$('dialog')) {
     let downOutside = false;
     const isOutside = e => {
+      if (e.clientX === 0 && e.clientY === 0) return false;
+      if (dlg.contains(document.activeElement) && document.activeElement?.tagName === 'SELECT') return false;
       const rect = dlg.getBoundingClientRect();
       return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
     };

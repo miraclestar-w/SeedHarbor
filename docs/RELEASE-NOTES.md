@@ -1,22 +1,22 @@
-# SeedHarbor 0.2.0 · 正式版
+# SeedHarbor 0.2.1 · 正式版
 
 泊种（SeedHarbor）是面向 PT 玩家与 NAS 用户的 qBittorrent、Transmission 与 NAS 做种整理工具：统一管理多下载器任务与文件引用，先选择保留站点，再按共享文件去重筛选、审核并安全清理。
 
 ## 本版更新
 
-- **PT 魔力性价比分析（纯本地、零站点 Cookie）**：内置 M-Team、CHDBits、HDHome、HHanClub、HDSky、Audiences、HDArea v2 及 NexusPHP 通用公式；站点详情展示预计时魔、`B - A` 饱和曲线、官种统计与自定义公式编辑，任务列表支持按每 GiB 魔力性价比排序（极佳 / 金种 / 良种 / 低效）并展示单种删除损益。
-- **红种专清、无硬链接筛选与一键站点打标**：多站做种支持一键筛出「异常 / 红种资源」与「无外部硬链接（真可腾盘）」；底部清理预览栏自动汇总整批删除对各站的预计基础魔力影响；站点页支持预览确认后一键按已识别站点补打下载器标签。
-- **全站 UI 精简与底层安全加固**：精简冗余横幅与低频按钮，清晰区分底部「管理操作」与「清理预览」；底层升级 POSIX 私有暂存删文件防并发替换、目录索引加速与硬链接口径统一。
+- **「保留站精简」智能腾盘**：当清退非保留站后空间仍不足时，可针对已选保留站内部按 4 维综合保留价值打分（支持自定义权重与快捷预设），自动算出「最佳停手点」与建议清理列表，实时展示腾盘量、所选站/全站减少做种量与各站魔力影响。
+- **多下载器与多 SSH 主机**：支持同时添加多台 qBittorrent / Transmission 下载器统一去重，以及保存多台 NAS / SSH 主机随时测试或切换主扫描主机（密码全部本地加密保存）。
+- **全新精简界面、10 组重点色与 `⌘K` 命令面板**：顶栏合并连接胶囊并右对齐，新增侧栏折叠、右侧毛玻璃抽屉、总览 Hero + 全站每小时魔力看板、横向磁盘卡片、10 组可选重点色与性能模式开关。
 
-**`0.1.0` 及 `0.1.0rc2–rc7` 桌面版均可直接通过右上角“软件更新”一键升级到 `0.2.0`。**
+**`0.2.0` 与 `0.1.0` 桌面版均可直接通过右上角“软件更新”一键升级到 `0.2.1`。**
 
 ## 下载哪个包
 
 | 设备 | 推荐下载 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.0/SeedHarbor-0.2.0-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
-| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.0/SeedHarbor-0.2.0-macos-x64.dmg) | 同上 |
-| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.0/SeedHarbor-0.2.0-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
+| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.1/SeedHarbor-0.2.1-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
+| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.1/SeedHarbor-0.2.1-macos-x64.dmg) | 同上 |
+| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.1/SeedHarbor-0.2.1-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
 
 桌面包内置 Python。Windows 需要 WebView2 Runtime，必须保留 EXE 同目录的 `_internal` 文件夹。Mac ZIP 同时提供，供便携使用与自动更新；普通用户无需下载报告、锁文件、源码和 wheel。
 
@@ -24,7 +24,7 @@
 
 ## Docker / 源码
 
-镜像：`ghcr.io/miraclestar-w/seedharbor:0.2.0`，支持 Linux amd64 / arm64。
+镜像：`ghcr.io/miraclestar-w/seedharbor:0.2.1`，支持 Linux amd64 / arm64。
 
 下载仓库中的 `compose.image.yaml` 和 `.env.example`，将后者复制为 `.env`，设置自己的访问密码后运行：
 

@@ -126,9 +126,9 @@ function drawTree(){
   if(nested)for(const n of layoutTreemap(readableTreeItems(b.item.preview,b.w-10,b.h-b.header-6,b.item.path,treeDetailed),b.w-10,b.h-b.header-6))treeBoxes.push({...n,x:n.x+b.x+5,y:n.y+b.y+b.header,nested:true});
  }
  for(const b of treeBoxes){
-  const x=b.x+1.5,y=b.y+1.5,w=Math.max(0,b.w-3),h=Math.max(0,b.h-3);if(w<1||h<1)continue;
+  const x=b.x+2.5,y=b.y+2.5,w=Math.max(0,b.w-5),h=Math.max(0,b.h-5);if(w<1||h<1)continue;
   ctx.fillStyle=color(b.header?'--tree-parent':b.item.aggregate?'--tree-aggregate':'--tree-'+treeKind(b.item));
-  ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(4,w/2,h/2));ctx.fill();
+  ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(7,w/2,h/2));ctx.fill();
   ctx.strokeStyle=color('--tree-border');ctx.lineWidth=1;ctx.stroke();
   if(w<54||h<38)continue;
   ctx.save();ctx.beginPath();ctx.rect(x+7,y+5,w-14,h-10);ctx.clip();ctx.textBaseline='top';

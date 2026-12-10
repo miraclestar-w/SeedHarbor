@@ -13,19 +13,69 @@ def source_manifest(connection):
         result['qb'] = [connection.qb_url, connection.qb_username]
     if connection.transmission_enabled:
         result['transmission'] = [rpc_url(connection.transmission_url), connection.transmission_username]
+    for dl in getattr(connection, 'extra_downloaders', ()) or ():
+        if dl.enabled and dl.url:
+            url = rpc_url(dl.url) if dl.kind == 'transmission' else dl.url
+            result[dl.id] = [url, dl.username]
     return result
+
+
+class _PrefixedClient(TorrentReader):
+    """Wraps an extra downloader instance so its hashes never collide with primary clients."""
+
+    def __init__(self, inner, prefix: str):
+        self.inner = inner
+        self.prefix = prefix
+
+    def _wrap(self, raw_hash: str) -> str:
+        return f'{self.prefix}:{raw_hash}'
+
+    def _unwrap(self, ident: str) -> str:
+        head = self.prefix + ':'
+        if not ident.startswith(head):
+            raise ValueError('任务标识与下载器不匹配')
+        return ident[len(head):]
+
+    def close(self):
+        return self.inner.close()
+
+    def overview(self):
+        part = self.inner.overview()
+        part['torrents'] = [{**t, 'hash': self._wrap(t['hash'])} for t in part['torrents']]
+        part['trackers'] = [{**tr, 'hashes': [self._wrap(h) for h in tr['hashes']]} for tr in part.get('trackers', [])]
+        return part
+
+    def infos(self):
+        return [{**t, 'hash': self._wrap(t['hash'])} for t in self.inner.infos()]
+
+    def files(self, ident):
+        return self.inner.files(self._unwrap(ident))
+
+    def trackers(self, ident):
+        return self.inner.trackers(self._unwrap(ident))
+
+    def delete_tasks(self, hashes):
+        return self.inner.delete_tasks([self._unwrap(h) for h in hashes])
 
 
 class DownloaderFleet(TorrentReader):
     def __init__(self, connection, qb_factory=QBClient, transmission_factory=TransmissionClient):
         self.connection = connection
         self.clients = {}
+        self.client_names = {'qb': 'qBittorrent', 'transmission': 'Transmission'}
         self.confirmed_removed = set()
         try:
             if connection.qb_enabled:
                 self.clients['qb'] = qb_factory(connection)
             if connection.transmission_enabled:
                 self.clients['transmission'] = transmission_factory(connection)
+            for dl in getattr(connection, 'extra_downloaders', ()) or ():
+                if not dl.enabled or not dl.url or dl.id in self.clients or dl.id in ('qb', 'transmission'):
+                    continue
+                inner = transmission_factory(dl.as_connection()) if dl.kind == 'transmission' else qb_factory(dl.as_connection())
+                self.clients[dl.id] = _PrefixedClient(inner, dl.id)
+                default_label = 'Transmission' if dl.kind == 'transmission' else 'qBittorrent'
+                self.client_names[dl.id] = dl.name.strip() or f'{default_label} ({dl.id})'
         except Exception:
             self.close()
             raise
@@ -35,6 +85,13 @@ class DownloaderFleet(TorrentReader):
             client.close()
 
     def target(self, ident):
+        if ':' in ident:
+            prefix, rest = ident.split(':', 1)
+            if prefix in self.clients and prefix not in ('qb', 'transmission'):
+                raw = rest[3:] if rest.startswith('tr:') else rest
+                if not re.fullmatch(r'(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})', raw):
+                    raise ValueError('任务标识或下载器已变化，请重新同步')
+                return prefix, self.clients[prefix]
         key = 'transmission' if ident.startswith('tr:') else 'qb'
         raw = ident[3:] if key == 'transmission' else ident
         if not re.fullmatch(r'(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})', raw) or key not in self.clients:
@@ -50,7 +107,7 @@ class DownloaderFleet(TorrentReader):
                   'demo': False, 'downloaders': [], 'protected_paths': [], 'sources': source_manifest(self.connection)}
         trackers, tags = {}, set()
         for key, part in parts:
-            name = 'qBittorrent' if key == 'qb' else 'Transmission'
+            name = self.client_names.get(key, 'qBittorrent' if key == 'qb' else 'Transmission')
             result['torrents'].extend({**task, 'client_id': key, 'downloader': name} for task in part['torrents'])
             result['downloaders'].append({'id': key, 'name': name, 'version': part['version'], 'tasks': len(part['torrents'])})
             result['protected_paths'].extend(part.get('protected_paths', []))

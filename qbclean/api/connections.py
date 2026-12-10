@@ -37,6 +37,37 @@ def create_router(*, current_state, idle_required, save, save_credentials=None, 
                     value.ssh_fingerprint = state.connection.ssh_fingerprint
                 if (value.ssh_host, value.ssh_port, value.ssh_username) == (state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username) and not value.ssh_password:
                     value.ssh_password = state.connection.ssh_password
+            old_extra_dl = {d.id: d for d in state.connection.extra_downloaders}
+            seen_dl_ids = {'qb', 'transmission'}
+            for dl in value.extra_downloaders:
+                if dl.id in seen_dl_ids:
+                    raise ValueError(f'下载器标识重复或保留：{dl.id}')
+                seen_dl_ids.add(dl.id)
+                if dl.enabled and not dl.url:
+                    raise ValueError(f'请填写下载器「{dl.name or dl.id}」的管理地址')
+                prev = old_extra_dl.get(dl.id)
+                if not dl.enabled:
+                    dl.password = ''
+                elif prev and dl.url == prev.url and dl.username == prev.username and not dl.password:
+                    dl.password = prev.password
+            old_extra_ssh = {h.id: h for h in state.connection.extra_ssh_hosts}
+            seen_ssh_ids = {'nas'}
+            for host in value.extra_ssh_hosts:
+                if host.id in seen_ssh_ids:
+                    raise ValueError(f'SSH 主机标识重复或保留：{host.id}')
+                seen_ssh_ids.add(host.id)
+                prev = old_extra_ssh.get(host.id)
+                if not host.enabled:
+                    host.password = ''
+                    host.fingerprint = ''
+                else:
+                    if prev and (host.host, host.port) != (prev.host, prev.port):
+                        if host.fingerprint == prev.fingerprint:
+                            host.fingerprint = ''
+                    elif prev and not host.fingerprint and prev.fingerprint:
+                        host.fingerprint = prev.fingerprint
+                    if prev and (host.host, host.port, host.username) == (prev.host, prev.port, prev.username) and not host.password:
+                        host.password = prev.password
             old_sources, new_sources = source_manifest(state.connection), source_manifest(value)
             nas_changed = (value.ssh_enabled, value.ssh_host, value.ssh_port, value.ssh_username) != (state.connection.ssh_enabled, state.connection.ssh_host, state.connection.ssh_port, state.connection.ssh_username)
             changed_sources = {key for key in old_sources.keys() | new_sources.keys() if old_sources.get(key) != new_sources.get(key)}
@@ -112,16 +143,42 @@ def create_router(*, current_state, idle_required, save, save_credentials=None, 
             return {"ok": True, "connection": state.connection.public()}
 
     @router.post("/api/ssh/test")
-    def ssh_test():
+    def ssh_test(host_id: str | None = None):
         state = current_state()
         with state.lock:
             idle_required()
-            config = state.connection.model_copy(deep=True)
+            if host_id:
+                match = next((h for h in state.connection.extra_ssh_hosts if h.id == host_id), None)
+                if not match:
+                    raise HTTPException(404, "未找到指定的 SSH 主机")
+                config = match.as_connection()
+            else:
+                config = state.connection.model_copy(deep=True)
         try:
             with nas_factory(config) as nas:
                 result = nas.run({"op": "probe"})
             return {**result, "fingerprint": config.ssh_fingerprint or state.connection.ssh_fingerprint}
         except Exception as exc:
             raise HTTPException(400, str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"SSH 连接失败：{type(exc).__name__}。请检查地址、用户名和密码。") from None
+
+    @router.post("/api/connection/test-extra")
+    def test_extra_downloader(payload: dict):
+        state = current_state()
+        dl_id = str(payload.get('id') or '').strip()
+        with state.lock:
+            match = next((d for d in state.connection.extra_downloaders if d.id == dl_id), None)
+            if not match:
+                raise HTTPException(404, "未找到指定的扩展下载器，请先点击保存")
+            cfg = match.as_connection()
+            kind = match.kind
+        try:
+            factory = tr_factory() if kind == 'transmission' else qb_factory()
+            with factory(cfg) as client:
+                if hasattr(client, 'login'):
+                    client.login()
+                ver = client.version() if hasattr(client, 'version') else 'OK'
+            return {"ok": True, "id": dl_id, "version": str(ver)}
+        except Exception as exc:
+            raise HTTPException(400, str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"连接失败：{type(exc).__name__}") from None
 
     return router

@@ -179,6 +179,7 @@ function updateCrossSummary(){
  $('#cross-selection-empty').classList.toggle('hidden',Boolean(chosen.length));
  $('#page-crossseed').classList.toggle('has-resource-selection',Boolean(chosen.length));
  updateCleanupInset();
+ if(typeof updateCrossTabBadges==='function')updateCrossTabBadges();
  const focusCtx=$('#cross-focus-context');if(focusCtx)focusCtx.textContent=crossSites?.size?'保留站点：'+[...crossSites].map(siteName).join(' · '):'尚未选择保留站点 · 当前从全部资源中筛选';
 }
 function updateCleanupInset(){
@@ -314,9 +315,13 @@ function renderCrossSeed(){
  $('#cross-readiness').textContent=data?.cache?.needs_refresh?(data.cache.refresh_reason||'数据需要更新，请同步下载器变化后继续审核。'):!complete?'先读取任务文件清单，才能按实际共用文件去重。':'勾选保留站点后立即排除其全部资源；完全被覆盖的站点自动隐藏。剩下的资源不与保留站点共用文件。';
  $('#cross-readiness').classList.toggle('hidden',complete&&!data?.cache?.needs_refresh);
  $('#cross-stats').innerHTML=[['去重资源',complete?number(groups.length):'待读取'],['其中多站资源',complete?number(groups.filter(g=>g.site_count>1).length):'—'],['已由选定站点保留',complete?number(groups.length-available.length):'—'],['剩余待筛选资源',complete?number(available.length):'—']].map(([name,value])=>`<div><span>${name}</span><strong>${value}</strong></div>`).join('');
- $('#cross-kept-sites').innerHTML=kept.size?[...kept].map(id=>{const site=data?.sites.find(s=>s.id===id);return `<span class="kept-site-chip">${site?siteIcon(site):''}<span>${esc(site?.name||id)}</span><button type="button" data-unkeep-site="${esc(id)}" aria-label="撤销保留 ${esc(site?.name||id)}">×</button></span>`;}).join(''):'<span class="muted">尚未选择，当前列出全部资源</span><button type="button" class="button small" data-open-site-picker>选择保留站点</button>';
+ $('#cross-kept-sites').innerHTML=kept.size?[...kept].map(id=>{const site=data?.sites.find(s=>s.id===id);return `<button type="button" class="kept-site-chip" data-unkeep-site="${esc(id)}" title="点击取消保留 ${esc(site?.name||id)}" aria-label="撤销保留 ${esc(site?.name||id)}">${site?siteIcon(site):''}<span>${esc(site?.name||id)}</span></button>`;}).join(''):'<span class="muted">尚未选择，当前列出全部资源</span><button type="button" class="button small" data-open-site-picker>选择保留站点</button>';
  $('.cross-kept-area').classList.toggle('is-empty',!kept.size);
  $('#cross-site-count').textContent=`已保留 ${kept.size} 个站点 · ${pool.sites.length} 个站点仍有待筛选资源`;
+ const pickerDetails=$('.cross-picker-options');
+ if(pickerDetails&&complete&&pool.sites.length===0&&pickerDetails.open){pickerDetails.open=false;}
+ const pickerSub=$('#cross-picker-subtitle');
+ if(pickerSub&&complete&&pool.sites.length===0)pickerSub.textContent='全部站点已加入保留范围';
  $('#cross-site-remainder').textContent=`${complete?`已隐藏 ${pool.covered} 个已被保留站点完全覆盖的站点。`:''}关联占用随保留选择实时更新；不同站点共享部分不可相加。Tracker 为该站全部地址数。${pool.sites.some(s=>s.unmeasured)?' 未统计不等于零；* 表示部分目录未统计，仅显示已统计占用。':''}`;
  const saved=new Set(policy?.resource_keep_sites||[]),dirty=saved.size!==kept.size||[...kept].some(s=>!saved.has(s));
  $('#cross-save-sites').disabled=busy||!dirty;$('#cross-site-memory').textContent=dirty?'筛选已生效；可记住这些站点，下次自动沿用。':'已记住保留站点。';
@@ -330,6 +335,7 @@ function renderCrossSeed(){
  }
  updateCrossSummary();
  renderCrossTools();
+ if(typeof renderKeepOptimizer==='function')renderKeepOptimizer();
 }
 function sharingDetail(g){
  const reused=isReusedResource(g);
@@ -394,4 +400,6 @@ function bindCrossSeed(){
  on('#cross-clear-sticky','click',()=>{if(busy)return;crossSelected.clear();resourceSelectionChanged();});
  on('#cross-clear-hidden','click',()=>{if(busy)return;const visible=new Set(crossRows().map(g=>g.id));crossSelected=new Set([...crossSelected].filter(id=>visible.has(id)));resourceSelectionChanged();});
  on('#cross-preview-tasks','click',()=>previewSelection(false,resourceSelection()));on('#cross-preview-files','click',()=>previewSelection(true,resourceSelection()));
+ document.addEventListener('click',e=>{for(const m of $$('details.action-menu[open]')){if(!m.contains(e.target)||e.target.closest('.action-menu-list button'))m.open=false;}});
+ if(typeof initKeepOptimizerEvents==='function')initKeepOptimizerEvents();
 }

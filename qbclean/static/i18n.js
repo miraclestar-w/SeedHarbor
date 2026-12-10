@@ -308,6 +308,58 @@ const ZH_TO_EN = {
   '改标签': 'Tags',
   '改 Tracker': 'Trackers',
   '预览：仅删任务': 'Preview: Tasks Only',
+  '清退非保留站': 'Clean Unselected Sites',
+  '保留站精简': 'Optimize Kept Sites',
+  '保留站综合性价比评估': 'Kept-Site Value & Cleanup Advisor',
+  '仅评估所选保留站内的综合价值，忽略未勾选站点': 'Evaluates value strictly across selected kept sites; unselected sites are ignored',
+  '自动最佳状态': 'Auto Optimal',
+  '按目标腾盘': 'Target Space',
+  '魔力跌幅护栏': 'Bonus Drop Guardrail',
+  '≤ 3%（保守）': '≤ 3% (Conservative)',
+  '≤ 5%（推荐）': '≤ 5% (Recommended)',
+  '≤ 10%（激进腾盘）': '≤ 10% (Aggressive)',
+  '目标腾盘 (GiB)': 'Target Reclaim (GiB)',
+  '保护稀缺官种（≤3人）': 'Protect rare official (≤3 seeders)',
+  '建议清理': 'Recommended to Clean',
+  '预计腾出空间': 'Est. Space Reclaimed',
+  '预计减少做种量': 'Est. Seeding Reduction',
+  '所选站魔力影响': 'Kept-Site Bonus Impact',
+  '一键勾选建议清理': 'Select Recommended',
+  '清空勾选': 'Clear Selection',
+  '全部所选站资源': 'All Kept-Site Resources',
+  '仅看最佳建议清理': 'Recommended Only',
+  '低效 / 可按需清理': 'Low / Borderline Value',
+  '仅看建议保留': 'Recommended to Keep',
+  '仅看已勾选': 'Selected Only',
+  '资源与评估理由': 'Resource & Reasons',
+  '所选站覆盖': 'Kept Sites',
+  '保留价值（越高越留）': 'Keep Value (Higher = Keep)',
+  '魔力性价比': 'Bonus Efficiency',
+  '所选站上传 / 静默': 'Upload / Idle',
+  '可腾空间': 'Reclaimable',
+  '评分依据与阈值说明': 'Scoring & Thresholds',
+  '站点工具 ▾': 'Site Tools ▾',
+  '批量选择 ▾': 'Select ▾',
+  '更多操作 ▾': 'More Actions ▾',
+  '评估范围（保留站）': 'Scope (Kept Sites)',
+  '已勾选清理': 'Selected to Clean',
+  '沿用已记住的保留站': 'Use Saved Kept Sites',
+  '展开站点选择器': 'Open Site Picker',
+  '推荐清理': 'Recommended',
+  '几乎无损': 'Negligible',
+  '保留站精简预览': 'Kept-Site Cleanup Preview',
+  '可安全释放空间': 'Safely Reclaimable',
+  '开始清理 →': 'Start Cleanup →',
+  '每小时魔力': 'Hourly Bonus',
+  '站点占用 Top 6': 'Top 6 Sites by Size',
+  '清理': 'Cleanup',
+  '站点': 'Sites',
+  '空间': 'Space',
+  '设置': 'Settings',
+  '磁盘残留': 'Orphan Files',
+  '外观与性能': 'Appearance & Performance',
+  '打开外观预览': 'Open Appearance',
+  '性能模式（关闭顶栏、侧栏与抽屉的毛玻璃特效，在 Intel Mac 上滚动更流畅）': 'Performance Mode (disable glass blur for smoother scrolling on Intel Mac)',
   '预览：删任务与文件': 'Preview: Tasks & Files',
   '按站点补打标签': 'Auto-Tag by Site',
   '按已识别站点补打标签': 'Auto-Tag Torrents by Recognized Site',
@@ -481,28 +533,42 @@ function applyI18n(root = document.body) {
   }
   translateNode(root, currentLang);
   if (currentLang === 'en' && typeof MutationObserver === 'function') {
-    i18nObserver = new MutationObserver(mutations => {
-      if (currentLang !== 'en') return;
+    let pendingNodes = new Set(), rafId = 0;
+    const flush = () => {
+      rafId = 0;
+      if (currentLang !== 'en' || !i18nObserver) return;
+      const batch = [...pendingNodes];
+      pendingNodes.clear();
       i18nObserver.disconnect();
       try {
-        for (const m of mutations) {
-          if (m.type === 'characterData') {
-            originalText.set(m.target, m.target.nodeValue);
-            translateNode(m.target, 'en');
-          } else {
-            for (const added of m.addedNodes) translateNode(added, 'en');
-          }
-        }
+        for (const target of batch) translateNode(target, 'en');
       } finally {
         if (currentLang === 'en' && i18nObserver) {
           i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
         }
       }
+    };
+    i18nObserver = new MutationObserver(mutations => {
+      if (currentLang !== 'en') return;
+      for (const m of mutations) {
+        if (m.type === 'characterData') {
+          originalText.set(m.target, m.target.nodeValue);
+          pendingNodes.add(m.target);
+        } else {
+          for (const added of m.addedNodes) pendingNodes.add(added);
+        }
+      }
+      if (!rafId && pendingNodes.size) rafId = requestAnimationFrame(flush);
     });
     i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   for (const btn of document.querySelectorAll('[data-lang-choice]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.langChoice === currentLang));
+  }
+  const singleBtn = document.getElementById('topbar-lang-toggle');
+  if (singleBtn && singleBtn.tagName === 'BUTTON') {
+    singleBtn.textContent = currentLang === 'en' ? 'EN' : '中';
+    singleBtn.setAttribute('aria-pressed', String(currentLang === 'en'));
   }
 }
 
@@ -528,10 +594,15 @@ if (typeof document !== 'undefined') {
     }
     const topbarLang = document.getElementById('topbar-lang-toggle');
     if (topbarLang) {
-      topbarLang.addEventListener('click', event => {
-        const btn = event.target.closest?.('[data-lang-choice]');
-        if (btn) setLang(btn.dataset.langChoice);
-      });
+      if (topbarLang.tagName === 'BUTTON') {
+        topbarLang.textContent = currentLang === 'en' ? 'EN' : '中';
+        topbarLang.addEventListener('click', () => setLang(currentLang === 'en' ? 'zh-CN' : 'en'));
+      } else {
+        topbarLang.addEventListener('click', event => {
+          const btn = event.target.closest?.('[data-lang-choice]');
+          if (btn) setLang(btn.dataset.langChoice);
+        });
+      }
     }
     const toggle = document.getElementById('login-lang-toggle');
     if (toggle) {

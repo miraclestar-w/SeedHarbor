@@ -3,6 +3,57 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+class ExtraDownloader(BaseModel):
+    id: str = Field(pattern=r'^[a-z0-9][a-z0-9_-]{1,31}$')
+    kind: Literal['qb', 'transmission'] = 'qb'
+    name: str = Field(default='', max_length=64)
+    enabled: bool = True
+    url: str = ''
+    username: str = ''
+    password: str = Field(default='', repr=False)
+
+    @field_validator('url')
+    @classmethod
+    def url_valid(cls, value):
+        value = value.strip()
+        if not value:
+            return value
+        p = urlsplit(value)
+        if p.scheme not in ('http', 'https') or not p.hostname or p.username or p.password or p.query or p.fragment:
+            raise ValueError('请输入不含密码、查询参数的 HTTP(S) 管理地址')
+        return value.rstrip('/')
+
+    def public(self):
+        return self.model_dump(exclude={'password'})
+
+    def as_connection(self):
+        if self.kind == 'transmission':
+            return Connection(transmission_enabled=True, transmission_url=self.url,
+                              transmission_username=self.username, transmission_password=self.password)
+        return Connection(qb_enabled=True, qb_url=self.url, qb_username=self.username, qb_password=self.password)
+
+
+class ExtraSshHost(BaseModel):
+    id: str = Field(pattern=r'^[a-z0-9][a-z0-9_-]{1,31}$')
+    name: str = Field(default='', max_length=64)
+    enabled: bool = True
+    host: str = ''
+    port: int = Field(default=22, ge=1, le=65535)
+    username: str = ''
+    password: str = Field(default='', repr=False)
+    key: str = ''
+    fingerprint: str = ''
+    python: Literal['auto', 'python3', 'python', 'py -3'] = 'auto'
+
+    def public(self):
+        return self.model_dump(exclude={'password'})
+
+    def as_connection(self):
+        return Connection(ssh_enabled=True, ssh_host=self.host, ssh_port=self.port,
+                          ssh_username=self.username, ssh_password=self.password,
+                          ssh_key=self.key, ssh_fingerprint=self.fingerprint, ssh_python=self.python)
+
+
 class Connection(BaseModel):
     qb_enabled: bool = False
     qb_url: str = ""
@@ -20,6 +71,8 @@ class Connection(BaseModel):
     ssh_key: str = ""
     ssh_fingerprint: str = ""
     ssh_python: Literal['auto', 'python3', 'python', 'py -3'] = 'auto'
+    extra_downloaders: list[ExtraDownloader] = Field(default_factory=list, max_length=16)
+    extra_ssh_hosts: list[ExtraSshHost] = Field(default_factory=list, max_length=16)
 
     @model_validator(mode='before')
     @classmethod
@@ -47,7 +100,10 @@ class Connection(BaseModel):
         return value.rstrip("/")
 
     def public(self):
-        return self.model_dump(exclude={"qb_password", "transmission_password", "ssh_password"})
+        data = self.model_dump(exclude={"qb_password", "transmission_password", "ssh_password"})
+        data['extra_downloaders'] = [d.public() for d in self.extra_downloaders]
+        data['extra_ssh_hosts'] = [h.public() for h in self.extra_ssh_hosts]
+        return data
 
 
 class Thresholds(BaseModel):

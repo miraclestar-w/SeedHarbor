@@ -64,9 +64,10 @@ def load_passwords(data_dir: Path) -> dict[str, str]:
     if not isinstance(payload, dict):
         return {}
     return {
-        field: payload[field]
-        for field in SECRET_FIELDS
-        if isinstance(payload.get(field), str) and payload[field]
+        k: v
+        for k, v in payload.items()
+        if (k in SECRET_FIELDS or k.startswith('extra_dl:') or k.startswith('extra_ssh:'))
+        and isinstance(v, str) and v
     }
 
 
@@ -79,6 +80,12 @@ def save_passwords(data_dir: Path, connection) -> None:
         payload['transmission_password'] = connection.transmission_password
     if getattr(connection, 'ssh_enabled', False) and getattr(connection, 'ssh_password', ''):
         payload['ssh_password'] = connection.ssh_password
+    for dl in getattr(connection, 'extra_downloaders', ()) or ():
+        if dl.enabled and dl.password:
+            payload[f'extra_dl:{dl.id}'] = dl.password
+    for host in getattr(connection, 'extra_ssh_hosts', ()) or ():
+        if host.enabled and host.password:
+            payload[f'extra_ssh:{host.id}'] = host.password
     if not payload:
         store_path.unlink(missing_ok=True)
         return

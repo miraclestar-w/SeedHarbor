@@ -107,6 +107,16 @@ function renderConnectionHealth(){
   const status=$('#settings-'+name+'-status');if(status){status.textContent=d.label+(v?.checked_at&&v.status!=='disabled'?' · '+time:'');status.className='settings-status '+d.state;}
  }
  $('#health-empty')?.classList.toggle('hidden',any);
+ const cap=$('#connection-capsule-summary');
+ if(cap){
+  const addedList=['qb','transmission','nas'].filter(isServiceAdded);
+  const states=addedList.map(k=>connectionDisplay(connectionHealth?.[k]).state);
+  if(!addedList.length){cap.textContent='未添加连接 ▾';cap.dataset.state='unchecked';}
+  else if(connectionCheckPending){cap.textContent='检查中… ▾';cap.dataset.state='checking';}
+  else if(states.some(s=>s==='offline')){cap.textContent='连接异常 ▾';cap.dataset.state='offline';}
+  else if(states.every(s=>s==='online')){cap.textContent=`${addedList.length} 台在线 ▾`;cap.dataset.state='online';}
+  else{cap.textContent=`连接状态 (${addedList.length}) ▾`;cap.dataset.state='stale';}
+ }
  const hasDownloader=(typeof downloaderWebUiUrl==='function')&&(Boolean(downloaderWebUiUrl('qb'))||Boolean(downloaderWebUiUrl('transmission')));
  const addBtn=$('#add-torrent-button');if(addBtn){addBtn.classList.toggle('hidden',!hasDownloader);addBtn.disabled=busy;}
  for(const key of ['qb','transmission']){
@@ -141,8 +151,19 @@ async function checkConnections(force=false,service=''){
  maybeRefreshStorage();
 }
 function startConnectionHealth(){
- const request=latestRequest('connection-health');api('connection/status').then(v=>{if(!request.current())return;connectionHealth=v;renderConnectionHealth();return checkConnections();}).catch(()=>{});
+ const request=latestRequest('connection-health');
+ api('connection/status').then(v=>{
+  if(!request.current())return;
+  connectionHealth=v;
+  renderConnectionHealth();
+  const needsLive=['qb','transmission','nas'].some(k=>isServiceAdded(k)&&(!v?.[k]||v[k].status==='unchecked'));
+  return checkConnections(needsLive);
+ }).catch(()=>checkConnections(true));
  clearInterval(connectionTimer);connectionTimer=setInterval(()=>{renderConnectionHealth();checkConnections();},60000);
+ if(!window._shVisHealthBound){
+  window._shVisHealthBound=true;
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnections();});
+ }
 }
 function bindWorkspace(){
  on('#storage-refresh','click',()=>refreshStorage(true));

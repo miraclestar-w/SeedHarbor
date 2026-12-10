@@ -163,6 +163,12 @@ class State:
             self.connection.transmission_password = saved_passwords["transmission_password"]
         if self.connection.ssh_enabled and saved_passwords.get("ssh_password"):
             self.connection.ssh_password = saved_passwords["ssh_password"]
+        for dl in self.connection.extra_downloaders:
+            if dl.enabled and saved_passwords.get(f"extra_dl:{dl.id}"):
+                dl.password = saved_passwords[f"extra_dl:{dl.id}"]
+        for host in self.connection.extra_ssh_hosts:
+            if host.enabled and saved_passwords.get(f"extra_ssh:{host.id}"):
+                host.password = saved_passwords[f"extra_ssh:{host.id}"]
         self.policy = Policy(**read("policy.json", {}))
         self.snapshot = read("snapshot.json", None)
         self.disk_cache = read("disk-cache.json", None) or (self.snapshot or {}).get('disk')
@@ -1254,19 +1260,23 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                     inode_groups[(f["dev"], f["ino"])].append(f)
                 batches, batch = [], []
                 for inode_files in inode_groups.values():
-                    if batch and len(batch) + len(inode_files) > 16:
+                    if batch and len(batch) + len(inode_files) > 128:
                         batches.append(batch)
                         batch = []
                     batch.extend(inode_files)
                 if batch:
                     batches.append(batch)
+                disk_by_inode = collections.defaultdict(list)
+                for f in (fresh.get('disk') or {}).get('files', []):
+                    if f.get('dev') is not None and f.get('ino') is not None:
+                        disk_by_inode[(f['dev'], f['ino'])].append(f['path'])
+                deleted_set = set(report['deleted_files'])
                 done = 0
                 for batch in batches:
                     if task_fingerprint(qb.infos()) != expected:
                         raise ValueError("检测到新增、移动或变化的任务，已停止后续文件删除")
                     affected = {(f['dev'], f['ino']) for f in batch}
-                    peers = [f['path'] for f in (fresh.get('disk') or {}).get('files', [])
-                             if (f.get('dev'), f.get('ino')) in affected and f['path'] not in report['deleted_files']]
+                    peers = [p for key in affected for p in disk_by_inode.get(key, ()) if p not in deleted_set]
                     report['pending_metadata'] = sorted(set(peers) | {f['path'] for f in batch})
                     op = operations.begin(report, 'files', [f['path'] for f in batch], checkpoint)
                     results = nas.run({"op": "delete", "files": batch, "roots": plan["roots"], "excludes": scan_excludes(fresh, state.policy),
@@ -1277,6 +1287,7 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                     for r in results["results"]:
                         if r["ok"]:
                             operations.confirm(report, op, r['path'], stat=r.get('stat'))
+                            deleted_set.add(r['path'])
                         else:
                             report["skipped"].append({"path": r["path"], "reason": r["error"]})
                             if r.get('recovery_path'):
