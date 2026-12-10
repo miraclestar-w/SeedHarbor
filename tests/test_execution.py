@@ -275,6 +275,7 @@ def test_protected_cleanup_allows_retained_download_progress_through_every_batch
             assert all(f['path'] != '/data/b.mkv' for f in request['files'])
             if shared: assert all(f['path'] != '/data/a.mkv' for f in request['files'])
             return {'results': [{'ok': True, 'path': f['path']} for f in request['files']]}
+    monkeypatch.setattr(server, 'DELETE_BATCH_SIZE', 16)
     monkeypatch.setattr(server, 'QBClient', ActiveQB)
     monkeypatch.setattr(server, 'NASClient', NAS)
     p = server.plan(Selection(hashes=[A], delete_task_files=True, allow_protected=True))
@@ -329,6 +330,7 @@ def test_retained_download_completing_between_batches_stops_next_file_deletion(e
             operations.append(request['op'])
             if request['op'] == 'delete': clients[0].current[0]['progress'] = 1
             return {'results': [{'ok': True, 'path': f['path']} for f in request['files']]}
+    monkeypatch.setattr(server, 'DELETE_BATCH_SIZE', 16)
     monkeypatch.setattr(server, 'QBClient', ActiveQB)
     monkeypatch.setattr(server, 'NASClient', NAS)
     with pytest.raises(ValueError, match='停止后续文件删除'):

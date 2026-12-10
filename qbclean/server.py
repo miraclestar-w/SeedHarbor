@@ -58,6 +58,7 @@ STATIC = Path(__file__).parent / "static"
 
 _DEFAULT_NAS_CLIENT = NASClient
 _DEFAULT_QB_CLIENT = QBClient
+DELETE_BATCH_SIZE = 128
 ALLOWED_ERROR_FIELDS = frozenset().union(*(
     model.model_fields for model in (
         Connection, Thresholds, SiteRule, Policy, Selection, ResourceSites, Execute,
@@ -1260,7 +1261,7 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                     inode_groups[(f["dev"], f["ino"])].append(f)
                 batches, batch = [], []
                 for inode_files in inode_groups.values():
-                    if batch and len(batch) + len(inode_files) > 128:
+                    if batch and len(batch) + len(inode_files) > DELETE_BATCH_SIZE:
                         batches.append(batch)
                         batch = []
                     batch.extend(inode_files)
