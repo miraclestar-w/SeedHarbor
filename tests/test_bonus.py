@@ -68,26 +68,27 @@ def test_sanitize_rule_override_rejects_invalid_values():
 
 
 def test_bonus_rule_api_persists_and_resets(tmp_path, monkeypatch):
+    import importlib
     from fastapi.testclient import TestClient
+
+    monkeypatch.setenv('QBCLEAN_DATA', str(tmp_path))
     from qbclean import server
+    importlib.reload(server)
+    with TestClient(server.app) as client:
+        token = client.get('/api/bootstrap').json()['token']
+        headers = {'X-Local-Token': token}
 
-    monkeypatch.setattr(server, 'DATA', tmp_path)
-    monkeypatch.setattr(server, 'state', server.State())
-    client = TestClient(server.app, base_url='http://127.0.0.1')
-    token = client.get('/api/bootstrap').json()['token']
-    headers = {'X-Local-Token': token, 'Origin': 'http://127.0.0.1'}
+        resp = client.post('/api/bonus/rules', headers=headers, json={
+            'site_id': 'ptd:mteam', 'rule': {'b0': 60, 'user_bonus_pct': 12, 'donor': True},
+        })
+        assert resp.status_code == 200
+        assert resp.json()['rule']['b0'] == 60.0
+        assert resp.json()['rule']['donor'] is True
+        assert server.State().bonus_rules['ptd:mteam']['b0'] == 60.0
 
-    resp = client.post('/api/bonus/rules', headers=headers, json={
-        'site_id': 'ptd:mteam', 'rule': {'b0': 60, 'user_bonus_pct': 12, 'donor': True},
-    })
-    assert resp.status_code == 200
-    assert resp.json()['rule']['b0'] == 60.0
-    assert resp.json()['rule']['donor'] is True
-    assert server.State().bonus_rules['ptd:mteam']['b0'] == 60.0
-
-    reset = client.post('/api/bonus/rules', headers=headers, json={
-        'site_id': 'ptd:mteam', 'reset': True,
-    })
-    assert reset.status_code == 200
-    assert reset.json()['rule']['b0'] == 50.0
-    assert 'ptd:mteam' not in server.State().bonus_rules
+        reset = client.post('/api/bonus/rules', headers=headers, json={
+            'site_id': 'ptd:mteam', 'reset': True,
+        })
+        assert reset.status_code == 200
+        assert reset.json()['rule']['b0'] == 50.0
+        assert 'ptd:mteam' not in server.State().bonus_rules
