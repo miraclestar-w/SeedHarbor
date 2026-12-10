@@ -9,6 +9,7 @@ const PAGE_META={
  crossseed:{title:'清理',sub:'先清退非保留站，空间仍不足时再精简保留站'},
  sites:{title:'站点',sub:'查看各站占用、每小时魔力与保护规则'},
  disk:{title:'空间',sub:'按目录热力图查看真实物理占用'},
+ transfer:{title:'转种',sub:'一键将 qB 任务自动校验迁入 Transmission 做种，释放 qB 内存'},
  settings:{title:'设置',sub:'管理下载器、NAS、扫描路径、外观与更新'},
 };
 
@@ -132,6 +133,8 @@ function buildCmdkItems(query){
   {label:'同步下载器变化',hint:'Sync Downloader',run:()=>launch('refresh')},
   {label:'核对 NAS 变化',hint:'Scan NAS',run:()=>launch('disk')},
   {label:'添加种子 / 磁力链接',hint:'Add Torrent',run:()=>{if(typeof openAddTorrentModal==='function')openAddTorrentModal();}},
+  {label:'qB → TR 安全转种迁移',hint:'Transfer qB to TR',run:()=>showPage('transfer')},
+  {label:'Bark 通知推送设置',hint:'Bark Notifications',run:()=>{showPage('settings');document.querySelector('[data-settings-tab="notifications"]')?.click();}},
   {label:'切换深色 / 浅色主题',hint:'Toggle Theme',run:()=>{const cur=document.documentElement.dataset.theme==='light'?'dark':'light';if(typeof applyAppearance==='function')applyAppearance({theme:cur});}},
   {label:'切换语言（中 / EN）',hint:'Switch Language',run:()=>{if(typeof setLang==='function'&&typeof getLang==='function')setLang(getLang()==='en'?'zh-CN':'en');}},
   {label:'切换性能模式（关闭毛玻璃）',hint:'Performance Mode',run:()=>{const next=document.documentElement.dataset.performance!=='1';setPerformanceMode(next);toast(next?'已开启性能模式（关闭毛玻璃）':'已恢复毛玻璃效果');}},

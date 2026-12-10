@@ -201,6 +201,15 @@ def create_router(*, current_state, idle_required, data_view, store_snapshot,
             if state.snapshot:
                 store_snapshot({**state.snapshot, 'needs_refresh': True,
                                 'refresh_reason': '已提交移动保存目录，请等待下载器移动完成后同步下载器变化。'})
+            notifier = getattr(state, 'notifier', None)
+            notifications = getattr(state, 'notifications', None)
+        if notifier and notifications:
+            notifier.dispatch(
+                notifications, 'move',
+                title='SeedHarbor 批量移动目录完成',
+                body=f'已移动 {moved} 个任务至 {target_dir}',
+                is_error=False,
+            )
         return {'ok': True, 'tasks': len(final_hashes), 'moved': moved,
                 'expanded_shared': len(final_hashes - base_hashes), 'location': target_dir}
 

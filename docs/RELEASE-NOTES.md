@@ -1,22 +1,22 @@
-# SeedHarbor 0.2.1 · 正式版
+# SeedHarbor 0.2.2 · 正式版
 
 泊种（SeedHarbor）是面向 PT 玩家与 NAS 用户的 qBittorrent、Transmission 与 NAS 做种整理工具：统一管理多下载器任务与文件引用，先选择保留站点，再按共享文件去重筛选、审核并安全清理。
 
 ## 本版更新
 
-- **「保留站精简」智能腾盘**：当清退非保留站后空间仍不足时，可针对已选保留站内部按 4 维综合保留价值打分（支持自定义权重与快捷预设），自动算出「最佳停手点」与建议清理列表，实时展示腾盘量、所选站/全站减少做种量与各站魔力影响。
-- **多下载器与多 SSH 主机**：支持同时添加多台 qBittorrent / Transmission 下载器统一去重，以及保存多台 NAS / SSH 主机随时测试或切换主扫描主机（密码全部本地加密保存）。
-- **全新精简界面、10 组重点色与 `⌘K` 命令面板**：顶栏合并连接胶囊并右对齐，新增侧栏折叠、右侧毛玻璃抽屉、总览 Hero + 全站每小时魔力看板、横向磁盘卡片、10 组可选重点色与性能模式开关。
+- **qB → Transmission 一键安全转种工作区**：侧栏独立全屏页面，免挂 `BT_backup` 直接导出种子并同步标签/分类，内置 100% 校验门禁与限流校验，默认自动启动 TR 做种并移除 qB 原任务释放内存（绝不删硬盘文件），支持静默老种/目录/关键词筛选、双端任务实时对比与转种前后数量对账。
+- **Bark 通知推送**：在「设置 → 通知推送」配置 Bark（Key 本机加密脱敏），支持清理、转种、批量移动及错误高优先级实时推送，并可一键测试。
+- **全任务安全中断 & 历史记录升级**：顶部进度条支持一键安全中断任意后台任务（保留已完成部分）；左侧主导航新增一级「历史记录」入口，抽屉支持查看「清理记录」与「转种记录」。
 
-**`0.2.0` 与 `0.1.0` 桌面版均可直接通过右上角“软件更新”一键升级到 `0.2.1`。**
+**`0.2.1` / `0.2.0` / `0.1.0` 桌面版均可直接通过右上角“软件更新”一键升级到 `0.2.2`。**
 
 ## 下载哪个包
 
 | 设备 | 推荐下载 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.1/SeedHarbor-0.2.1-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
-| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.1/SeedHarbor-0.2.1-macos-x64.dmg) | 同上 |
-| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.1/SeedHarbor-0.2.1-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
+| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.2/SeedHarbor-0.2.2-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
+| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.2/SeedHarbor-0.2.2-macos-x64.dmg) | 同上 |
+| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.2/SeedHarbor-0.2.2-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
 
 桌面包内置 Python。Windows 需要 WebView2 Runtime，必须保留 EXE 同目录的 `_internal` 文件夹。Mac ZIP 同时提供，供便携使用与自动更新；普通用户无需下载报告、锁文件、源码和 wheel。
 
@@ -24,7 +24,7 @@
 
 ## Docker / 源码
 
-镜像：`ghcr.io/miraclestar-w/seedharbor:0.2.1`，支持 Linux amd64 / arm64。
+镜像：`ghcr.io/miraclestar-w/seedharbor:0.2.2`，支持 Linux amd64 / arm64。
 
 下载仓库中的 `compose.image.yaml` 和 `.env.example`，将后者复制为 `.env`，设置自己的访问密码后运行：
 

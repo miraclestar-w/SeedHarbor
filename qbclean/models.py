@@ -297,3 +297,97 @@ class BonusRuleUpdate(BaseModel):
 
 class AutoTagSites(BaseModel):
     dry_run: bool = False
+
+
+class NotificationSettings(BaseModel):
+    bark_enabled: bool = False
+    bark_url: str = Field(default='', max_length=512, repr=False)
+    clear_bark_url: bool = False
+    bark_group: str = Field(default='SeedHarbor', max_length=64)
+    bark_sound: str = Field(default='', max_length=40)
+    bark_urgent_on_error: bool = True
+    notify_cleanup_done: bool = True
+    notify_transfer_done: bool = True
+    notify_move_done: bool = True
+    notify_scan_done: bool = False
+    notify_on_error: bool = True
+
+    @field_validator('bark_url')
+    @classmethod
+    def bark_url_valid(cls, value):
+        value = str(value or '').strip()
+        if not value:
+            return ''
+        p = urlsplit(value)
+        if p.scheme not in ('http', 'https') or not p.hostname or p.username or p.password or p.query or p.fragment:
+            raise ValueError('请输入不含查询参数的 Bark HTTP(S) 推送地址，例如 https://api.day.app/你的Key')
+        if not p.path.strip('/'):
+            raise ValueError('Bark 推送地址缺少 Device Key，例如 https://api.day.app/你的Key')
+        return value.rstrip('/')
+
+    def public(self):
+        data = self.model_dump(exclude={'bark_url', 'clear_bark_url'})
+        raw = str(self.bark_url or '').strip().rstrip('/')
+        data['has_bark_url'] = bool(raw)
+        if raw:
+            p = urlsplit(raw)
+            parts = [x for x in p.path.split('/') if x]
+            masked = '/'.join([*parts[:-1], '••••••']) if parts else ''
+            data['bark_url_masked'] = f"{p.scheme}://{p.netloc}/{masked}" if masked else f"{p.scheme}://{p.netloc}"
+        else:
+            data['bark_url_masked'] = ''
+        return data
+
+
+class NotificationTestRequest(BaseModel):
+    bark_url: str = Field(default='', max_length=512, repr=False)
+    bark_group: str = Field(default='', max_length=64)
+    bark_sound: str | None = Field(default=None, max_length=40)
+
+
+class TransferPathRule(BaseModel):
+    mode: Literal['replace', 'add', 'sub', 'eq'] = 'replace'
+    source_prefix: str = Field(default='', max_length=500)
+    target_prefix: str = Field(default='', max_length=500)
+
+
+class TransferPreviewRequest(BaseModel):
+    source_id: str = Field(default='qb', max_length=40)
+    target_id: str = Field(default='transmission', max_length=40)
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    site_id: str = Field(default='', max_length=250)
+    tag_filter: str = Field(default='', max_length=120)
+    dir_filter: str = Field(default='', max_length=500)
+    min_idle_days: int = Field(default=0, ge=0, le=3650)
+    path_rules: list[TransferPathRule] = Field(default_factory=list, max_length=32)
+    skip_transferred: bool = True
+
+
+class TransferExecuteRequest(BaseModel):
+    source_id: str = Field(default='qb', max_length=40)
+    target_id: str = Field(default='transmission', max_length=40)
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    path_rules: list[TransferPathRule] = Field(default_factory=list, max_length=32)
+    switch_mode: Literal['pause_source', 'delete_source', 'verify_only'] = 'delete_source'
+    sync_tags: bool = True
+    sync_category_as_label: bool = True
+    extra_label: str = Field(default='from-qb', max_length=64)
+    verify_concurrency: int = Field(default=2, ge=1, le=4)
+    skip_transferred: bool = True
+
+
+class TransferCleanupFailedRequest(BaseModel):
+    target_id: str = Field(default='transmission', max_length=40)
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+
+
+class TransferCleanupSourceRequest(BaseModel):
+    source_id: str = Field(default='qb', max_length=40)
+    hashes: list[str] = Field(default_factory=list, max_length=5000)
+
+
+class TransferResetLedgerRequest(BaseModel):
+    source_id: str = Field(default='qb', max_length=40)
+    target_id: str = Field(default='transmission', max_length=40)
+    hashes: list[str] = Field(default_factory=list, max_length=5000)

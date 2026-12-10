@@ -10,19 +10,46 @@ async function loadHistoryStats(){
  const request=latestRequest('history-stats');
  try{const s=await api('history/stats');if(!request.current())return;$('#lifetime-stats').innerHTML=`<span>累计清理</span><strong class="${capacityClass(s.estimated_reclaim)}">${s.unknown_space_records&&s.estimated_reclaim===0?'<span class="lifetime-unknown">未完整记录</span>':lifetimeCapacity(s.estimated_reclaim)}</strong><small title="按确认删除文件的占用块估算，实际可用空间受快照等影响；删除历史明细不会减少累计统计。">预计释放${s.unknown_space_records?' · '+s.unknown_space_records+' 次大小未记录':''}</small><div><span>种子任务 <b class="metric-tasks">${number(s.removed_tasks)}</b></span><span>文件 <b class="metric-files">${number(s.deleted_files)}</b></span></div>`;}catch(e){if(!request.current())return;$('#lifetime-stats').innerHTML='<span>累计统计暂不可用</span>';}
 }
-let historyItems=[],historyQuery='',historyState='all';
+let historyItems=[],transferHistoryItems=[],historyTab='cleanup',historyQuery='',historyState='all';
 async function openHistory(reset=true){
  modal('历史记录','<p class="muted" role="status">正在读取本地记录…</p>','history-dialog');const revision=dialogRevision;
- try{const items=await api('history');if(!$('#dialog').open||revision!==dialogRevision)return;historyItems=items;}catch(e){if($('#dialog').open&&revision===dialogRevision)modal('历史记录',`<p class="form-error">${esc(e.message)}</p>`,'history-dialog');return;}
+ try{
+  const [items,trRes]=await Promise.all([api('history'),api('transfer/history').catch(()=>({records:[]}))]);
+  if(!$('#dialog').open||revision!==dialogRevision)return;
+  historyItems=items||[];
+  transferHistoryItems=trRes?.records||[];
+ }catch(e){if($('#dialog').open&&revision===dialogRevision)modal('历史记录',`<p class="form-error">${esc(e.message)}</p>`,'history-dialog');return;}
  if(reset){historyQuery='';historyState='all';}
- modal('历史记录',`<p class="muted">查看每次实际清理的结果。记录保存在运行服务的设备上。</p><div class="history-controls"><input id="history-search" type="search" aria-label="搜索历史记录" placeholder="搜索日期或中断原因"><select id="history-state" aria-label="筛选执行状态"><option value="all">全部状态</option><option value="done">已完成</option><option value="error">已停止 / 中断</option></select></div><div class="history-result-summary"><span id="history-count" role="status" aria-live="polite"></span><span>点击记录查看明细</span></div><div id="history-list" class="history-list"></div>`, 'history-dialog');
+ modal('历史记录',`<div id="history-kind-tabs" class="filter-tabs" role="tablist"><button type="button" role="tab" data-history-tab="cleanup" class="${historyTab==='cleanup'?'active':''}">清理记录 (${number(historyItems.length)})</button><button type="button" role="tab" data-history-tab="transfer" class="${historyTab==='transfer'?'active':''}">转种记录 (${number(transferHistoryItems.length)})</button></div><div id="history-cleanup-controls" class="${historyTab==='cleanup'?'':'hidden'}"><p class="muted">查看每次实际清理的结果。记录保存在运行服务的设备上。</p><div class="history-controls"><input id="history-search" type="search" aria-label="搜索历史记录" placeholder="搜索日期或中断原因"><select id="history-state" aria-label="筛选执行状态"><option value="all">全部状态</option><option value="done">已完成</option><option value="error">已停止 / 中断</option></select></div><div class="history-result-summary"><span id="history-count" role="status" aria-live="polite"></span><span>点击记录查看明细</span></div></div><div id="history-list" class="history-list"></div>`, 'history-dialog');
  $('#history-search').value=historyQuery;$('#history-state').value=historyState;renderHistoryList();
+ $$('[data-history-tab]').forEach(btn=>btn.addEventListener('click',()=>{historyTab=btn.dataset.historyTab;$$('[data-history-tab]').forEach(b=>b.classList.toggle('active',b===btn));$('#history-cleanup-controls')?.classList.toggle('hidden',historyTab!=='cleanup');renderHistoryList();}));
  on('#history-search','input',e=>{historyQuery=e.target.value.trim().toLowerCase();renderHistoryList();});
  on('#history-state','change',e=>{historyState=e.target.value;renderHistoryList();});
  on('#history-list','click',e=>{const b=e.target.closest('[data-history-id]');if(b)return openHistoryDetail(b.dataset.historyId);});
 }
 function filterHistoryRows(items,state,query){return items.filter(r=>(state==='all'||(state==='error'?['error','interrupted','unknown'].includes(r.status):r.status===state))&&(!query||[historyTime(r.started),r.error].join(' ').toLowerCase().includes(query)));}
 function renderHistoryList(){
+ if(historyTab==='transfer'){
+  const modeLabel={delete_source:'全自动（启 TR 并删 qB）',pause_source:'暂停 qB 启 TR',verify_only:'仅校验不启停'};
+  $('#history-list').innerHTML=transferHistoryItems.map(r=>{
+   const s=r.summary||{};
+   const hasErr=(s.verify_failed||0)+(s.error||0)>0;
+   const badge=r.cancelled?['已中断','warning']:hasErr?['有失败项','warning']:['已完成','success'];
+   const cb=r.counts_before,ca=r.counts_after;
+   let diffHtml='';
+   if(cb&&ca){
+    const qDelta=ca.source-cb.source,tDelta=ca.target-cb.target;
+    const fmtD=d=>d>0?`+${d}`:d<0?`${d}`:'0';
+    const expectedQ=r.switch_mode==='delete_source'?-(s.ok||0):0;
+    const expectedT=(s.ok||0)+(s.verify_failed||0);
+    const matched=(qDelta===expectedQ&&tDelta===expectedT);
+    diffHtml=`<span class="history-metrics"><span>qB：<b>${number(cb.source)}</b> → <b>${number(ca.source)}</b> (${fmtD(qDelta)})</span><span>TR：<b>${number(cb.target)}</b> → <b>${number(ca.target)}</b> (${fmtD(tDelta)})</span><span class="tag ${matched?'success':'warning'}">${matched?'双端数量一致':'数量有外部变化'}</span></span>`;
+   }
+   const rows=(r.items||[]).map(it=>`<div class="transfer-hist-item"><strong>${esc(it.name)}</strong><small>${esc(it.message||it.status)}</small></div>`).join('');
+   return `<details class="history-entry transfer-history-entry"><summary><span class="history-entry-top"><strong>${historyTime(r.started_at)}</strong><span class="tag ${badge[1]}">${badge[0]}</span></span><span class="history-metrics"><span>成功 <b>${number(s.ok)}</b></span><span>跳过 <b>${number(s.skip)}</b></span><span>失败 <b>${number((s.verify_failed||0)+(s.error||0))}</b></span><span>${esc(modeLabel[r.switch_mode]||r.switch_mode||'')}</span></span>${diffHtml}</summary><div class="transfer-hist-items">${rows||'<div class="muted">无明细</div>'}</div></details>`;
+  }).join('')||'<div class="empty">还没有转种记录。</div>';
+  return;
+ }
  const rows=filterHistoryRows(historyItems,historyState,historyQuery);
  $('#history-count').textContent=historyQuery||historyState!=='all'?`找到 ${number(rows.length)} 条 / 共 ${number(historyItems.length)} 条`:`共 ${number(historyItems.length)} 条记录`;
  $('#history-list').innerHTML=rows.map(r=>{const [label,tone]=historyStatus[r.status]||['未知',''];return `<button class="history-entry" data-history-id="${esc(r.id)}"><span class="history-entry-top"><strong>${historyTime(r.started)}</strong><span class="tag ${tone}">${label}</span></span><span class="history-metrics"><span><b class="metric-tasks">${number(r.removed_tasks)}</b> 个任务</span><span><b class="metric-files">${number(r.deleted_files)}</b> 个文件</span><span><b class="metric-trackers">${number(r.removed_directories)}</b> 个空目录</span></span>${r.pending||r.pending_metadata?`<span class="history-error">${number(r.pending)} 项结果待核实 · ${number(r.pending_metadata)} 个关联路径待更新</span>`:''}${r.error?`<span class="history-error">${esc(r.error)}</span>`:''}<span class="history-entry-bottom">${r.skipped+r.kept_directories?`跳过 / 保留 ${number(r.skipped+r.kept_directories)} 项 · `:''}查看明细 →</span></button>`;}).join('')||'<div class="empty">没有符合条件的清理记录。</div>';

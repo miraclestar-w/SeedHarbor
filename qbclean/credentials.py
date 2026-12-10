@@ -16,7 +16,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 KEY_FILE = '.credentials.key'
 STORE_FILE = 'credentials.enc'
-SECRET_FIELDS = ('qb_password', 'transmission_password', 'ssh_password')
+SECRET_FIELDS = ('qb_password', 'transmission_password', 'ssh_password', 'bark_url')
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
@@ -71,9 +71,22 @@ def load_passwords(data_dir: Path) -> dict[str, str]:
     }
 
 
-def save_passwords(data_dir: Path, connection) -> None:
+def _write_payload(data_dir: Path, payload: dict[str, str]) -> None:
     store_path = Path(data_dir) / STORE_FILE
+    clean = {k: v for k, v in payload.items() if isinstance(v, str) and v}
+    if not clean:
+        store_path.unlink(missing_ok=True)
+        return
+    key = _load_or_create_key(data_dir)
+    encrypted = Fernet(key).encrypt(json.dumps(clean, ensure_ascii=False).encode('utf-8'))
+    _atomic_write_bytes(store_path, encrypted)
+
+
+def save_passwords(data_dir: Path, connection) -> None:
+    existing = load_passwords(data_dir)
     payload = {}
+    if existing.get('bark_url'):
+        payload['bark_url'] = existing['bark_url']
     if getattr(connection, 'qb_enabled', False) and getattr(connection, 'qb_password', ''):
         payload['qb_password'] = connection.qb_password
     if getattr(connection, 'transmission_enabled', False) and getattr(connection, 'transmission_password', ''):
@@ -86,9 +99,14 @@ def save_passwords(data_dir: Path, connection) -> None:
     for host in getattr(connection, 'extra_ssh_hosts', ()) or ():
         if host.enabled and host.password:
             payload[f'extra_ssh:{host.id}'] = host.password
-    if not payload:
-        store_path.unlink(missing_ok=True)
-        return
-    key = _load_or_create_key(data_dir)
-    encrypted = Fernet(key).encrypt(json.dumps(payload, ensure_ascii=False).encode('utf-8'))
-    _atomic_write_bytes(store_path, encrypted)
+    _write_payload(data_dir, payload)
+
+
+def save_notification_secret(data_dir: Path, bark_url: str) -> None:
+    payload = load_passwords(data_dir)
+    clean = str(bark_url or '').strip().rstrip('/')
+    if clean:
+        payload['bark_url'] = clean
+    else:
+        payload.pop('bark_url', None)
+    _write_payload(data_dir, payload)

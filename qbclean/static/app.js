@@ -4,7 +4,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = n => Number(n || 0).toLocaleString('zh-CN');
 const bytes = n => {n=Number(n||0);if(n<1024)return `${number(n)} B`;if(n<1048576)return `${(n/1024).toFixed(1)} KiB`;if(n<1073741824)return `${(n/1048576).toFixed(1)} MiB`;if(n<1099511627776)return `${(n/1073741824).toFixed(2)} GiB`;return `${(n/1099511627776).toFixed(2)} TiB`;};
-const names={overview:'总览',sites:'全部站点',crossseed:'多站做种',disk:'磁盘空间',settings:'目录与连接'};
+const names={overview:'总览',sites:'全部站点',crossseed:'多站做种',disk:'磁盘空间',transfer:'转种迁移',settings:'目录与连接'};
 const groupNames={idle:'长期无传输',cumulative:'累计表现低',large:'大体积低回报',anomaly:'异常',exit:'整站清退'};
 let appReady=false,connectionConfig=null,catalogInfo=null;
 let token='', data=null, policy=null, page='overview', diskPage=1;
@@ -18,7 +18,7 @@ async function api(path,body,method,headers={}){const r=await fetch('/api/'+path
 function toast(text){$('#toast').textContent=text;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),5500);}
 function notice(text){$('#notice').textContent=text;$('#notice').classList.toggle('hidden',!text);}
 function on(selector,event,handler){$(selector).addEventListener(event,e=>{try{Promise.resolve(handler(e)).catch(err=>toast(err.message||String(err)));}catch(err){toast(err.message||String(err));}});}
-function showPage(name){if(!names[name])name='overview';const changed=page!==name;if(changed)pageRevision++;page=name;document.body.dataset.page=name;$$('.page').forEach(e=>e.classList.toggle('hidden',e.id!=='page-'+name));$$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.page===name));$('#breadcrumb').textContent='工作台 / '+names[name];if(typeof updateTopbarTitle==='function')updateTopbarTitle(name);if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);renderSelection();if(name==='crossseed')renderCrossSeed();if(name==='disk'&&typeof refreshTree==='function')refreshTree();if(changed)window.scrollTo(0,0);}
+function showPage(name){if(!names[name])name='overview';const changed=page!==name;if(changed)pageRevision++;page=name;document.body.dataset.page=name;$$('.page').forEach(e=>e.classList.toggle('hidden',e.id!=='page-'+name));$$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.page===name));$('#breadcrumb').textContent='工作台 / '+names[name];if(typeof updateTopbarTitle==='function')updateTopbarTitle(name);if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);renderSelection();if(name==='crossseed')renderCrossSeed();if(name==='disk'&&typeof refreshTree==='function')refreshTree();if(name==='transfer'&&typeof onEnterTransferPage==='function')onEnterTransferPage();if(changed)window.scrollTo(0,0);}
 window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
 function empty(message,cols=1){return `<tr><td colspan="${cols}"><div class="empty">${message}</div></td></tr>`;}
 function modal(title,html,kind=''){ dialogRevision++; const drawer=(typeof isDrawerDialogKind==='function'&&isDrawerDialogKind(kind))?' drawer-mode':''; $('#dialog').className=(kind+drawer).trim();$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=html;if(!$('#dialog').open)$('#dialog').showModal();}
@@ -422,6 +422,7 @@ async function pollJob(){
   if(job?.kind==='preview'&&(job.status==='running'||previewPending||lastJobId===job.id)){await pollPreview(job);return;}
   if(job?.status==='running'){
    lastJobId=job.id;setBusy(true);$('#job').classList.remove('hidden');$('#job-message').textContent=job.message;$('#job-number').textContent=job.total?`${number(job.done)} / ${number(job.total)}`:'处理中';
+   const cancelBtn=$('#job-cancel');if(cancelBtn){cancelBtn.disabled=Boolean(job.cancelling);cancelBtn.textContent=job.cancelling?'正在中断…':'中断';}
    if(job.total){$('#job-progress').max=job.total;$('#job-progress').value=job.done;}else $('#job-progress').removeAttribute('value');
    pollTimer=setTimeout(poll,1800);return;
   }
@@ -432,10 +433,10 @@ async function pollJob(){
     notice(job.status==='error'?job.message:'');await refreshUpdates();
    }else if(job?.kind==='verify'){
     notice(job.status==='error'?job.message:'');
-    if(job.status!=='error')toast('结果核实完成，当前筛选保持不变。');
+    if(job.status!=='error')toast(job.status==='cancelled'?'核实已中断。':'结果核实完成，当前筛选保持不变。');
    }else{
     policy=(await api('bootstrap')).policy;savedSitePolicy=structuredClone(policy);await reload();
-    if(job?.status==='error')notice(job.message);else if(data?.cache?.needs_refresh)notice(data.cache.refresh_reason||'数据仍待同步，请同步下载器变化后继续审核。');else if(job){notice('');toast('操作完成，列表已更新。');}
+    if(job?.status==='error')notice(job.message);else if(job?.status==='cancelled')toast(job.message||'任务已中断（已完成部分已保留）。');else if(data?.cache?.needs_refresh)notice(data.cache.refresh_reason||'数据仍待同步，请同步下载器变化后继续审核。');else if(job){notice('');toast('操作完成，列表已更新。');}
     await loadHistoryStats();
    }
    lastJobId='';setBusy(false);jobResultView=null;

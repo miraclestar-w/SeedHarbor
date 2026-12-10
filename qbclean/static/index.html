@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d0e10"><meta name="apple-mobile-web-app-title" content="泊种"><title>SeedHarbor · 泊种</title><link rel="icon" href="/static/brand/favicon.ico" sizes="16x16 32x32 48x48 64x64"><link rel="icon" type="image/png" href="/static/brand/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png"><link rel="stylesheet" href="/static/tokens.css"><link rel="stylesheet" href="/static/vendor/tabulator-6.7.1.min.css"><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/workbench.css"><link rel="stylesheet" href="/static/mobile.css"><link rel="stylesheet" href="/static/appearance.css"><link rel="stylesheet" href="/static/tools.css"><link rel="stylesheet" href="/static/redesign.css"><script src="/static/appearance.js"></script><script src="/static/vendor/tabulator-6.7.1.min.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/releases.js" defer></script><script src="/static/crossseed.js" defer></script><script src="/static/keep-optimizer.js" defer></script><script src="/static/cross-tools.js" defer></script><script src="/static/directories.js" defer></script><script src="/static/history.js" defer></script><script src="/static/treemap.js" defer></script><script src="/static/settings-tools.js" defer></script><script src="/static/updates.js" defer></script><script src="/static/ui-state.js" defer></script><script src="/static/torrent-actions.js" defer></script><script src="/static/shell.js" defer></script><script src="/static/i18n.js" defer></script>
+<head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d0e10"><meta name="apple-mobile-web-app-title" content="泊种"><title>SeedHarbor · 泊种</title><link rel="icon" href="/static/brand/favicon.ico" sizes="16x16 32x32 48x48 64x64"><link rel="icon" type="image/png" href="/static/brand/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png"><link rel="stylesheet" href="/static/tokens.css"><link rel="stylesheet" href="/static/vendor/tabulator-6.7.1.min.css"><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/workbench.css"><link rel="stylesheet" href="/static/mobile.css"><link rel="stylesheet" href="/static/appearance.css"><link rel="stylesheet" href="/static/tools.css"><link rel="stylesheet" href="/static/redesign.css"><script src="/static/appearance.js"></script><script src="/static/vendor/tabulator-6.7.1.min.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/releases.js" defer></script><script src="/static/crossseed.js" defer></script><script src="/static/keep-optimizer.js" defer></script><script src="/static/cross-tools.js" defer></script><script src="/static/directories.js" defer></script><script src="/static/history.js" defer></script><script src="/static/treemap.js" defer></script><script src="/static/settings-tools.js" defer></script><script src="/static/updates.js" defer></script><script src="/static/ui-state.js" defer></script><script src="/static/torrent-actions.js" defer></script><script src="/static/shell.js" defer></script><script src="/static/transfer-notify.js" defer></script><script src="/static/i18n.js" defer></script>
 <script src="/static/app.js" defer></script></head>
 <body>
 <aside class="sidebar">
@@ -11,13 +11,15 @@
     <button title="清理" aria-label="清理" data-page="crossseed" class="nav"><span class="nav-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#files"></use></svg></span><span class="nav-text">清理</span> <b id="cross-count"></b></button>
     <button title="站点" aria-label="站点" data-page="sites" class="nav"><span class="nav-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#grid-2x2"></use></svg></span><span class="nav-text">站点</span> <b id="sites-count"></b></button>
     <button title="空间" aria-label="空间" data-page="disk" class="nav"><span class="nav-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#hard-drive"></use></svg></span><span class="nav-text">空间</span></button>
+    <button id="nav-transfer" title="qB → TR 转种迁移" aria-label="转种" data-page="transfer" type="button" class="nav"><span class="nav-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#arrow-left-right"></use></svg></span><span class="nav-text">转种</span></button>
+    <button id="report-button" title="清理与转种历史记录" aria-label="历史记录" type="button" class="nav"><span class="nav-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#history"></use></svg></span><span class="nav-text">历史记录</span></button>
     <button title="设置" aria-label="设置" data-page="settings" class="nav"><span class="nav-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#sliders-horizontal"></use></svg></span><span class="nav-text">设置</span></button>
   </nav>
-  <div id="lifetime-stats" class="lifetime-stats" aria-label="累计清理统计"></div><div class="sidebar-bottom"><button id="cache-status-toggle" class="data-status sidebar-cache-btn" type="button" aria-expanded="false" aria-controls="cache-panel">本地缓存</button><time id="cache-updated" class="cache-updated hidden"></time><button id="report-button" class="text-button" type="button" title="历史记录" aria-label="历史记录">历史记录</button><div id="runtime-label" class="local-dot">本机访问</div><button id="logout-button" type="button" class="text-button hidden">退出登录</button><button id="update-version" type="button" class="text-button" title="软件更新">版本信息</button><p id="connection-status">等待读取下载器</p></div>
+  <div id="lifetime-stats" class="lifetime-stats" aria-label="累计清理统计"></div><div class="sidebar-bottom"><button id="cache-status-toggle" class="data-status sidebar-cache-btn" type="button" aria-expanded="false" aria-controls="cache-panel">本地缓存</button><time id="cache-updated" class="cache-updated hidden"></time><div id="runtime-label" class="local-dot">本机访问</div><button id="logout-button" type="button" class="text-button hidden">退出登录</button><button id="update-version" type="button" class="text-button" title="软件更新">版本信息</button><p id="connection-status">等待读取下载器</p></div>
 </aside>
 <main>
   <header class="topbar"><div class="topbar-title-group"><span id="topbar-page-title" class="topbar-title">总览</span><span id="topbar-page-sub" class="topbar-sub">先看清可释放空间、磁盘与各站魔力概况</span><span id="breadcrumb" class="hidden">工作台 / 总览</span></div><div class="topbar-right connection-strip" aria-label="快捷操作与连接状态"><button id="cmdk-trigger" class="cmdk-trigger" type="button" title="快速跳转、搜索站点与资源 (⌘K / Ctrl+K)"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#search"></use></svg><span>搜索</span><kbd>⌘K</kbd></button><details id="connection-capsule" class="action-menu connection-capsule"><summary id="connection-capsule-summary" class="health-pill" data-state="unchecked">连接状态 ▾</summary><div class="action-menu-list connection-capsule-menu"><div class="connection-capsule-row"><button id="health-qb" class="health-pill hidden" type="button">qB · 未检查</button><a id="open-qb-webui" class="health-jump hidden" href="#" target="_blank" rel="noopener noreferrer" title="打开 qBittorrent WebUI" aria-label="打开 qBittorrent WebUI">↗</a></div><div class="connection-capsule-row"><button id="health-transmission" class="health-pill hidden" type="button">TR · 未检查</button><a id="open-transmission-webui" class="health-jump hidden" href="#" target="_blank" rel="noopener noreferrer" title="打开 Transmission WebUI" aria-label="打开 Transmission WebUI">↗</a></div><div class="connection-capsule-row"><button id="health-nas" class="health-pill hidden" type="button">NAS · 未检查</button></div><button id="health-empty" class="health-pill" type="button" data-go="settings">未添加连接 · 去设置</button></div></details><button id="topbar-update-badge" class="health-pill update-available hidden" type="button" title="发现新版本，点击查看并安装">新版本</button><button id="add-torrent-button" class="health-pill hidden" type="button" title="向下载器添加磁力链接或 .torrent 文件">＋ 添加种子</button><button id="appearance-button" class="appearance-button" type="button" aria-label="界面外观" title="配色、重点色、版式与语言"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#sun-moon"></use></svg></button><button id="topbar-lang-toggle" class="lang-single-btn" type="button" title="切换中英文 / Switch Language" aria-label="切换语言 / Switch Language" data-no-i18n="1">中</button></div><div class="topbar-hairline" aria-hidden="true"><i id="topbar-hairline-bar"></i></div></header>
-  <div id="job" class="job hidden" role="status"><div><span class="spinner"></span><strong id="job-message"></strong><span id="job-number"></span></div><progress id="job-progress"></progress></div>
+  <div id="job" class="job hidden" role="status"><div><span class="spinner"></span><strong id="job-message"></strong><span id="job-number"></span><button id="job-cancel" type="button" class="button small">中断</button></div><progress id="job-progress"></progress></div>
   <div id="notice" class="notice hidden" role="alert"></div><div id="ready-preview" class="ready-preview hidden" role="status"><span>清理预览已就绪，尚未执行。</span><button id="review-ready-plan" class="button small">查看审核清单</button></div>
   <div id="ready-result" class="ready-preview hidden" role="status"><span id="ready-result-message"></span><div class="actions"><button id="view-ready-result" class="button small">查看结果</button><button id="dismiss-ready-result" class="text-button" aria-label="收起结果提示">收起</button></div></div>
   <details class="cache-panel" id="cache-panel"><summary><strong id="cache-summary">正在读取本地缓存…</strong><span>查看更新详情</span></summary><div class="cache-body"><p id="cache-times"></p><p id="cache-changes"></p><p class="muted">打开页面使用本地数据。同步时先比较任务概况，只补读新增、变化、失败或到期的明细（文件清单 24 小时、tracker 状态 6 小时）。NAS 核对元数据，只传回变化项。若在下载器中单独改过文件名，可使用完整重读立即校正；执行前会对比当前任务；涉及删文件时补读相关引用并核对待删文件元数据，不重新扫描全部 NAS。</p><div class="actions"><button id="cache-sync" class="button small">同步下载器变化</button><button id="cache-disk" class="button small">核对 NAS 变化</button><button id="force-qb" class="text-button">完整重读下载器明细</button><button id="force-disk" class="text-button">完整重扫 NAS</button></div></div></details>
@@ -101,7 +103,7 @@
       </div>
       <div id="cross-resource-table" class="titanium-table" aria-label="待筛选资源列表"></div>
     </div>
-    <div class="selection-empty" id="cross-selection-empty">点击资源行即可勾选，选中后查看去重收益并预览清理清单。</div><div class="panel cross-cleanup hidden" id="cross-cleanup"><div id="cross-benefit" class="cross-benefit" aria-live="polite"></div><p id="cross-benefit-note" class="muted"></p><div class="cross-cleanup-actions"><div><h2><span class="step-index" aria-hidden="true">03</span>批量操作与清理预览 <button id="cross-clear-sticky" type="button" class="text-button">清空选择</button></h2><p id="cross-preview-help" class="muted"></p></div><div class="actions"><details class="action-menu dropup"><summary class="button secondary">更多操作 ▾</summary><div class="action-menu-list"><button id="cross-batch-move" type="button">移动目录</button><button id="cross-batch-tags" type="button">改标签</button><button id="cross-batch-trackers" type="button">改 Tracker</button></div></details><button id="cross-preview-tasks" class="button secondary">预览：仅删任务</button><button id="cross-preview-files" class="button primary">预览：删任务与文件</button></div></div></div>
+    <div class="selection-empty" id="cross-selection-empty">点击资源行即可勾选，选中后查看去重收益并预览清理清单。</div><div class="panel cross-cleanup hidden" id="cross-cleanup"><div id="cross-benefit" class="cross-benefit" aria-live="polite"></div><p id="cross-benefit-note" class="muted"></p><div class="cross-cleanup-actions"><div><h2><span class="step-index" aria-hidden="true">03</span>批量操作与清理预览 <button id="cross-clear-sticky" type="button" class="text-button">清空选择</button></h2><p id="cross-preview-help" class="muted"></p></div><div class="actions"><details class="action-menu dropup"><summary class="button secondary">更多操作 ▾</summary><div class="action-menu-list"><button id="cross-batch-transfer" type="button">转种到 TR</button><button id="cross-batch-move" type="button">移动目录</button><button id="cross-batch-tags" type="button">改标签</button><button id="cross-batch-trackers" type="button">改 Tracker</button></div></details><button id="cross-preview-tasks" class="button secondary">预览：仅删任务</button><button id="cross-preview-files" class="button primary">预览：删任务与文件</button></div></div></div>
     </div>
     <div id="cross-optimize-pane" role="tabpanel" class="hidden">
       <div class="panel-head cross-list-heading"><div class="actions"><h2><span class="step-index" aria-hidden="true">02</span>保留站综合性价比评估</h2></div></div>
@@ -166,10 +168,120 @@
     <div class="panel"><h2>当前扫描范围</h2><div id="scan-roots" class="path-list"></div><div id="disk-errors"></div></div>
     </section>
   </section>
+  <section id="page-transfer" class="page hidden">
+    <div class="page-heading">
+      <div>
+        <div class="eyebrow">AUTO SEED TRANSFER</div>
+        <h1>qB → Transmission 一键转种</h1>
+        <p>自动匹配任务与标签 → 限流校验 100% → 自动启动 TR 做种并移除 qB 旧任务释放内存（绝不删硬盘文件）。</p>
+      </div>
+      <div class="actions">
+        <button id="transfer-preview-btn" type="button" class="button secondary">↻ 刷新列表</button>
+        <button id="transfer-execute-btn" type="button" class="button primary" disabled>一键全自动转种</button>
+      </div>
+    </div>
+    <div id="transfer-endpoints-empty" class="info-box hidden">请先在「设置 → 设备连接」中同时启用至少一个 qBittorrent 与一个 Transmission 实例。</div>
+    <div id="transfer-scope-badge" class="info-box transfer-scope-badge hidden"></div>
+    <div id="transfer-client-stats" class="transfer-client-stats"></div>
+    <article class="panel transfer-toolbar-panel">
+      <div class="transfer-view-bar">
+        <div id="transfer-view-tabs" class="filter-tabs" role="tablist" aria-label="任务状态视图">
+          <button type="button" role="tab" class="active" data-transfer-view="ready">待转种 <span id="tr-tab-ready">0</span></button>
+          <button type="button" role="tab" data-transfer-view="done">已转种 / 在 TR <span id="tr-tab-done">0</span></button>
+          <button type="button" role="tab" data-transfer-view="skipped">未就绪 <span id="tr-tab-skipped">0</span></button>
+          <button type="button" role="tab" data-transfer-view="all">全部 <span id="tr-tab-all">0</span></button>
+        </div>
+        <div class="actions">
+          <button id="transfer-select-ready" type="button" class="text-button">全选当前可转种</button>
+          <button id="transfer-clear-select" type="button" class="text-button">清空勾选</button>
+        </div>
+      </div>
+      <div class="transfer-quick-bar">
+        <select id="transfer-idle-select" aria-label="按静默天数筛选">
+          <option value="0">活跃度：全部任务</option>
+          <option value="30">仅看 30 天无上传（推荐转走减负）</option>
+          <option value="90">仅看 90 天无上传（深度保种）</option>
+        </select>
+        <select id="transfer-dir-filter" aria-label="按所在目录筛选"><option value="">目录：全部目录</option></select>
+        <input id="transfer-search-input" type="search" placeholder="搜索种子名、站点、目录或标签…" aria-label="搜索种子名、站点、目录或标签">
+      </div>
+      <details class="transfer-advanced">
+        <summary>高级设置（默认：校验 100% 后自动启动 TR 并删除 qB 旧任务，同机无需路径映射）</summary>
+        <div class="transfer-advanced-body">
+          <div class="transfer-grid">
+            <label>源下载器 (qBittorrent)<select id="transfer-source"></select></label>
+            <label>目标下载器 (Transmission)<select id="transfer-target"></select></label>
+            <label>切换策略
+              <select id="transfer-switch-mode">
+                <option value="delete_source" selected>全自动：校验 100% → 启 TR → 自动移除 qB 旧任务（不删文件，推荐）</option>
+                <option value="pause_source">保守：校验 100% → 暂停 qB 并启动 TR（手动再删 qB）</option>
+                <option value="verify_only">仅推入并校验 100%，不自动启停</option>
+              </select>
+            </label>
+            <label>校验并发数
+              <select id="transfer-concurrency">
+                <option value="1">1 个（机械盘最稳）</option>
+                <option value="2" selected>2 个（推荐）</option>
+                <option value="3">3 个</option>
+                <option value="4">4 个（固态盘加速）</option>
+              </select>
+            </label>
+            <label>附加 TR 标签（可选）<input id="transfer-extra-label" type="text" value="from-qb" placeholder="例如 from-qb，留空不加"></label>
+          </div>
+          <div class="transfer-toggles">
+            <label class="switch-label"><input id="transfer-sync-tags" type="checkbox" checked>同步 qB 标签</label>
+            <label class="switch-label"><input id="transfer-sync-category" type="checkbox" checked>将 qB 分类转为 TR 标签</label>
+            <label class="switch-label"><input id="transfer-skip-transferred" type="checkbox" checked>跳过已迁移账本记录</label>
+          </div>
+          <div class="transfer-rules-section">
+            <div class="panel-head">
+              <h3>路径映射规则（qB 与 TR 路径相同时留空即可）</h3>
+              <button id="transfer-add-rule" type="button" class="button small">＋ 添加规则</button>
+            </div>
+            <div id="transfer-path-rules" class="transfer-rules-list"></div>
+          </div>
+        </div>
+      </details>
+    </article>
+    <div id="transfer-progress-box" class="panel transfer-progress-box hidden">
+      <div class="transfer-progress-head">
+        <span id="transfer-progress-text">正在执行全自动转种…</span>
+        <button id="transfer-cancel-btn" type="button" class="button small">安全中断</button>
+      </div>
+      <progress id="transfer-progress-bar" class="bonus-sat-progress mid" max="100" value="0"></progress>
+    </div>
+    <article id="transfer-preview-box" class="panel transfer-section">
+      <div id="transfer-preview-summary" class="transfer-summary"><span class="muted">正在自动读取源 qB 与目标 TR 任务列表…</span></div>
+      <div id="transfer-preview-warnings" class="info-box hidden"></div>
+      <div class="table-scroll transfer-page-table-scroll">
+        <table class="transfer-table">
+          <thead><tr><th><input id="transfer-select-all" type="checkbox" checked aria-label="全选可迁移"></th><th>任务名称与标签</th><th>体积</th><th>目录</th><th>状态</th></tr></thead>
+          <tbody id="transfer-preview-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+    <article id="transfer-report-box" class="panel transfer-section hidden">
+      <div class="panel-head">
+        <h3>最近一次转种结果</h3>
+        <div class="actions">
+          <button id="transfer-cleanup-source-btn" type="button" class="button small hidden">一键移除 qB 已停旧任务</button>
+          <button id="transfer-cleanup-failed-btn" type="button" class="button small hidden">一键清理 TR 失败任务</button>
+        </div>
+      </div>
+      <div id="transfer-report-summary" class="transfer-summary"></div>
+      <div id="transfer-zero-hint" class="info-box hidden"></div>
+      <div class="table-scroll transfer-table-scroll">
+        <table class="transfer-table">
+          <thead><tr><th>结果</th><th>任务名称</th><th>说明</th></tr></thead>
+          <tbody id="transfer-report-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+  </section>
   <section id="page-settings" class="page hidden">
     <div class="page-heading"><div><div class="eyebrow">CONNECTIONS & SCOPE</div><h1>目录与连接</h1><p>通过下载器接口及 SSH 访问 NAS；连接和缓存保存在运行服务的设备上。</p></div></div>
     <div class="settings-shell">
-      <div class="settings-transfer-entry"><button id="updates-button" type="button" class="text-button">软件更新</button><button id="settings-transfer-button" type="button" class="text-button">备份与迁移 ↗</button></div><div id="settings-tabs" class="settings-tabs" role="tablist" aria-label="设置分类"><button type="button" role="tab" aria-selected="true" data-settings-tab="connection" class="active">设备连接</button><button type="button" role="tab" aria-selected="false" data-settings-tab="directories">扫描与路径映射</button><button type="button" role="tab" aria-selected="false" data-settings-tab="appearance">外观与性能</button></div>
+      <div class="settings-transfer-entry"><button id="open-transfer-modal-btn" type="button" class="text-button">qB → TR 转种 ↗</button><button id="updates-button" type="button" class="text-button">软件更新</button><button id="settings-transfer-button" type="button" class="text-button">备份与迁移 ↗</button></div><div id="settings-tabs" class="settings-tabs" role="tablist" aria-label="设置分类"><button type="button" role="tab" aria-selected="true" data-settings-tab="connection" class="active">设备连接</button><button type="button" role="tab" aria-selected="false" data-settings-tab="directories">扫描与路径映射</button><button type="button" role="tab" aria-selected="false" data-settings-tab="notifications">通知推送</button><button type="button" role="tab" aria-selected="false" data-settings-tab="appearance">外观与性能</button></div>
       <section data-settings-pane="connection" role="tabpanel">
         <div class="connection-toolbar">
           <div class="connection-add-buttons" role="group" aria-label="添加连接">
@@ -209,6 +321,45 @@
           <p id="settings-auto-excludes" class="muted"></p><details class="settings-advanced"><summary>高级映射 <span id="settings-mapping-count"></span></summary><div class="form-grid"><label>下载器路径 → NAS 路径<textarea id="path-maps" rows="3" placeholder="/downloads = /volume1/downloads&#10;D:\Downloads = /volume1/downloads&#10;/downloads = D:\Downloads"></textarea><small>左边是下载器路径，右边是 SSH 设备实际路径。支持 D:\下载、\\NAS\共享、/volume1、/Volumes 等；路径相同则留空。</small></label><label>手动 tracker 归并<textarea id="site-aliases" rows="3" placeholder="tracker.example.org = 我的站点"></textarea><small>也可在站点页确认归属。</small></label></div></details>
           <details class="scope-effective"><summary>保存后的有效范围</summary><div id="settings-roots" class="directory-roots"></div></details>
         </article><div class="connection-actions"><div><button class="button primary" type="submit">保存目录设置</button><button id="scope-reset" type="button" class="text-button">撤销修改</button><button type="button" class="text-button" data-go="disk" data-disk-target="files">查看磁盘残留 →</button></div><span id="scope-save-hint" class="muted">保存后自动统计新增范围</span></div></form>
+      </section>
+      <section data-settings-pane="notifications" class="hidden" role="tabpanel">
+        <form id="notification-form" class="notify-form">
+          <article class="panel notify-card">
+            <div class="panel-head">
+              <div>
+                <h2>Bark 通知推送</h2>
+                <p class="muted">重要任务完成或出现错误时实时推送到 iOS / macOS；Device Key 在本机加密保存。</p>
+              </div>
+              <label class="switch-label"><input name="bark_enabled" type="checkbox">启用 Bark 通知</label>
+            </div>
+            <div class="form-grid">
+              <label class="wide">Bark 推送地址（含 Device Key）
+                <input name="bark_url" type="url" autocomplete="off" placeholder="https://api.day.app/你的DeviceKey">
+              </label>
+              <label>通知分组
+                <input name="bark_group" type="text" maxlength="64" placeholder="SeedHarbor">
+              </label>
+              <label>铃声（可选）
+                <input name="bark_sound" type="text" maxlength="40" placeholder="留空使用默认提示音">
+              </label>
+            </div>
+            <div class="notify-events-grid">
+              <div class="notify-events-title">通知事件</div>
+              <label class="switch-label"><input name="notify_cleanup_done" type="checkbox" checked>清理执行完成</label>
+              <label class="switch-label"><input name="notify_transfer_done" type="checkbox" checked>qB → TR 转种迁移完成</label>
+              <label class="switch-label"><input name="notify_move_done" type="checkbox" checked>批量移动目录完成</label>
+              <label class="switch-label"><input name="notify_scan_done" type="checkbox">扫描任务完成（默认关闭防刷屏）</label>
+              <label class="switch-label"><input name="notify_on_error" type="checkbox" checked>任务出错或异常中断时通知</label>
+              <label class="switch-label"><input name="bark_urgent_on_error" type="checkbox" checked>出错时使用高优先级（时效性通知）</label>
+            </div>
+            <p id="notify-last-status" class="muted notify-status" role="status"></p>
+            <div class="connection-card-actions">
+              <button type="submit" class="button primary">保存通知设置</button>
+              <button type="button" id="notify-test-btn" class="button secondary">发送测试通知</button>
+              <button type="button" id="notify-clear-key" class="text-button hidden">清除已保存 Key</button>
+            </div>
+          </article>
+        </form>
       </section>
       <section data-settings-pane="appearance" class="hidden" role="tabpanel">
         <article class="panel settings-appearance-grid">

@@ -18,9 +18,9 @@ from fastapi.staticfiles import StaticFiles
 
 from .engine import analyze, file_refs, make_plan, root_paths, discovered_roots, prepare_structure, preflight_tasks, mapped, norm, is_root, safe_state
 from .models import (BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, BonusRuleUpdate, ColumnFilter, Connection, Execute, FilterPreset, MediaBatch,
-                     MediaConfirm, MediaSearch, Policy, ProfileGroupDefinition, ProfileGroupsUpdate, ReleaseGroupMapping,
+                     MediaConfirm, MediaSearch, NotificationSettings, NotificationTestRequest, Policy, ProfileGroupDefinition, ProfileGroupsUpdate, ReleaseGroupMapping,
                      ResourceFilterState, ResourceSites, Selection, SiteProfileUpdate, SiteRule, TableSort, Thresholds,
-                     TorrentAdd, TorrentFileUpload)
+                     TorrentAdd, TorrentFileUpload, TransferCleanupFailedRequest, TransferCleanupSourceRequest, TransferExecuteRequest, TransferPathRule, TransferPreviewRequest, TransferResetLedgerRequest)
 from .connection_status import ConnectionStatus
 from .site_profiles import profile_for, profile_groups, GROUPS as PROFILE_GROUPS, CATALOG as PROFILE_CATALOG
 from .qbit import QBClient, task_fingerprint
@@ -45,9 +45,12 @@ from .runtime import data_directory
 from . import diagnostics, settings_transfer
 from .treemap import DiskTree
 from .updates import UpdateManager
+from .notifier import Notifier
 from .api import (catalog as catalog_routes, connections as connection_routes,
                   diagnostics as diagnostic_routes, history as history_routes,
-                  torrents as torrent_routes, updates as update_routes)
+                  notifications as notification_routes,
+                  torrents as torrent_routes, transfer as transfer_routes,
+                  updates as update_routes)
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = data_directory()
@@ -66,6 +69,8 @@ ALLOWED_ERROR_FIELDS = frozenset().union(*(
         SiteProfileUpdate, ProfileGroupDefinition, ProfileGroupsUpdate, FilterPreset,
         MediaSearch, MediaConfirm, MediaBatch, TorrentAdd, TorrentFileUpload,
         BatchTagUpdate, BatchTrackerUpdate, BatchMoveLocation,
+        NotificationSettings, NotificationTestRequest,
+        TransferPathRule, TransferPreviewRequest, TransferExecuteRequest, TransferCleanupFailedRequest, TransferCleanupSourceRequest, TransferResetLedgerRequest,
     )
 ))
 
@@ -223,6 +228,30 @@ class State:
         self.diagnostic_report = None
         self.transfer_previews = {}
         self.updates = UpdateManager(DATA)
+        raw_notifications = read('notifications.json', {})
+        self.notifications = NotificationSettings(**(raw_notifications if isinstance(raw_notifications, dict) else {}))
+        if saved_passwords.get('bark_url'):
+            self.notifications.bark_url = saved_passwords['bark_url']
+        self.notifier = Notifier()
+        raw_transfer_ledger = read('transfer-ledger.json', {})
+        self.transfer_ledger = raw_transfer_ledger if isinstance(raw_transfer_ledger, dict) else {}
+        self.transfer_report = read('transfer-last-report.json', None)
+        raw_transfer_history = read('transfer-history.json', [])
+        self.transfer_history = raw_transfer_history if isinstance(raw_transfer_history, list) else []
+        if not self.transfer_history and isinstance(self.transfer_report, dict):
+            self.transfer_history = [{
+                'id': f"tr-{int(self.transfer_report.get('started_at', 0))}",
+                'source_id': self.transfer_report.get('source_id'),
+                'target_id': self.transfer_report.get('target_id'),
+                'switch_mode': self.transfer_report.get('switch_mode'),
+                'started_at': self.transfer_report.get('started_at'),
+                'finished_at': self.transfer_report.get('finished_at'),
+                'cancelled': bool(self.transfer_report.get('cancelled')),
+                'summary': self.transfer_report.get('summary') or {},
+                'items': (self.transfer_report.get('items') or [])[:100],
+            }]
+        self.transfer_cancel = None
+        self.job_cancel = None
 
 
 state = State()
@@ -253,6 +282,10 @@ async def validation_error(request, exc):
     return JSONResponse({'detail': errors}, status_code=422)
 
 
+class JobCancelled(Exception):
+    """Raised at safe progress checkpoints when the user cancels a running job."""
+
+
 def settings_writable_required():
     if state.shutting_down:
         raise HTTPException(409, '应用正在启动更新或退出，请稍后操作')
@@ -271,12 +304,20 @@ def idle_required():
 def start_job(title, work, *, kind=None):
     with state.lock:
         idle_required()
+        cancel_event = threading.Event()
+        state.job_cancel = cancel_event
         job = {"id": uuid.uuid4().hex, "status": "running", "title": title,
-               "done": 0, "total": 0, "message": title, "started": time.time()}
+               "done": 0, "total": 0, "message": title, "started": time.time(),
+               "cancelling": False}
         if kind:
             job['kind'] = kind
         state.job = job
+    cancel_raised = False
     def progress(done, total, message):
+        nonlocal cancel_raised
+        if cancel_event.is_set() and not cancel_raised and kind != 'transfer':
+            cancel_raised = True
+            raise JobCancelled('用户已中断当前任务（已完成部分已保留）')
         with state.lock:
             job.update(done=done, total=total, message=message)
     def run():
@@ -285,14 +326,41 @@ def start_job(title, work, *, kind=None):
             with state.lock:
                 if kind not in ('verify', 'update'):
                     state.view_cache = None
-                job.update(status="done", message="完成", finished=time.time())
+                was_cancelled = cancel_event.is_set()
+                job.update(
+                    status="cancelled" if was_cancelled else "done",
+                    message="任务已中断（已完成部分已保留）" if was_cancelled else "完成",
+                    finished=time.time(),
+                )
                 if isinstance(result_id, str):
                     job['result_id'] = result_id
+            if not cancel_event.is_set() and kind in ('refresh', 'disk', 'details'):
+                state.notifier.dispatch(
+                    state.notifications, 'scan',
+                    title=f'SeedHarbor {title}完成',
+                    body=f'{title}已顺利完成。',
+                    is_error=False,
+                )
+        except JobCancelled as exc:
+            with state.lock:
+                if kind not in ('verify', 'update'):
+                    state.view_cache = None
+                job.update(status="cancelled", message=str(exc) or "任务已中断（已完成部分已保留）", finished=time.time())
         except Exception as exc:
             with state.lock:
                 # Network exceptions may include request URLs. Never return raw credentials/URLs.
                 message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"{type(exc).__name__}：操作未完成，请检查连接、权限或稍后重试"
                 job.update(status="error", message=message, finished=time.time())
+            state.notifier.dispatch(
+                state.notifications, 'error',
+                title=f'SeedHarbor 任务出错：{title}',
+                body=message,
+                is_error=True,
+            )
+        finally:
+            with state.lock:
+                if state.job_cancel is cancel_event:
+                    state.job_cancel = None
     threading.Thread(target=run, daemon=True).start()
     return job
 
@@ -363,7 +431,8 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def bootstrap():
     return {"token": state.token, "connection": state.connection.public(), "policy": state.policy.model_dump(),
             "has_snapshot": bool(state.snapshot), "access": {"mode": access.mode}, "updates": state.updates.public(),
-            "catalog": catalog_sync.catalog_status(DATA)}
+            "catalog": catalog_sync.catalog_status(DATA),
+            "notifications": state.notifications.public()}
 
 
 def apply_label_matches(snapshot):
@@ -639,6 +708,19 @@ def forget_directory(ident: str):
 @app.get("/api/job")
 def job():
     return state.job
+
+
+@app.post("/api/job/cancel")
+def cancel_job():
+    with state.lock:
+        if not state.job or state.job.get('status') != 'running' or not state.job_cancel:
+            raise HTTPException(409, '当前没有正在运行的后台任务')
+        state.job_cancel.set()
+        if state.transfer_cancel:
+            state.transfer_cancel.set()
+        state.job['cancelling'] = True
+        state.job['message'] = '正在安全中断，等待当前步骤完成…'
+        return {'ok': True, 'message': '已请求中断，当前步骤结束后将停止'}
 
 
 @app.post('/api/resource-sites')
@@ -1329,6 +1411,18 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                         raise RuntimeError('NAS 空目录回执不完整，需核对本批结果')
                     checkpoint()
         report["status"] = "done"
+    except JobCancelled as exc:
+        report['removed_tasks'] = sorted(set(report['removed_tasks']) | getattr(qb, 'confirmed_removed', set()))
+        for op in operations.pending(report):
+            if op['kind'] == 'tasks':
+                for ident in set(op['pending']) & set(report['removed_tasks']):
+                    operations.confirm(report, op, ident)
+        report["status"] = "cancelled"
+        report["error"] = str(exc)
+        if operations.pending(report) or report.get('pending_metadata'):
+            progress(0, 0, '任务已中断，正在只读核对当前批次结果；不会继续删除')
+            reconcile_report(report)
+        raise
     except Exception as exc:
         report['removed_tasks'] = sorted(set(report['removed_tasks']) | getattr(qb, 'confirmed_removed', set()))
         for op in operations.pending(report):
@@ -1357,6 +1451,13 @@ def execute_and_sync(plan, progress, confirm_protected=False, confirm_unmeasured
     finally:
         report = state.report
         if report and report.get('plan_id') == plan['id']:
+            if report.get('status') == 'cancelled':
+                if state.snapshot:
+                    store_snapshot({**state.snapshot, 'needs_refresh': True,
+                                    'refresh_reason': '清理已中途中断（已完成部分已保留），请同步下载器变化后继续操作。'})
+                save('last_report.json', report)
+                save('execution-' + plan['id'] + '.json', report)
+                return
             progress(0, 0, '清理已结束，正在自动同步下载器变化')
             try:
                 sync_qb(lambda done, total, message: progress(done, total, '自动同步 · ' + message))
@@ -1372,6 +1473,17 @@ def execute_and_sync(plan, progress, confirm_protected=False, confirm_unmeasured
                                     'refresh_reason': '清理结果已保存，但自动同步未完成。请检查下载器连接后重试同步。'})
             save('last_report.json', report)
             save('execution-' + plan['id'] + '.json', report)
+            removed_tasks = len(report.get('removed_tasks') or ())
+            deleted_files = len(report.get('deleted_files') or ())
+            freed_bytes = int(report.get('freed_bytes') or 0)
+            freed_gib = freed_bytes / (1024 ** 3)
+            errors = report.get('errors') or []
+            has_err = bool(errors)
+            title = 'SeedHarbor 清理完成（有告警）' if has_err else 'SeedHarbor 清理完成'
+            body = f'释放 {freed_gib:.2f} GiB · 移除任务 {removed_tasks} 个 · 删除文件 {deleted_files} 个'
+            if has_err:
+                body += f' · 异常 {len(errors)} 项'
+            state.notifier.dispatch(state.notifications, 'cleanup', title=title, body=body, is_error=has_err)
 
 
 @app.post("/api/execute")
@@ -1476,4 +1588,11 @@ app.include_router(catalog_routes.create_router(
 app.include_router(torrent_routes.create_router(
     current_state=lambda: state, idle_required=idle_required, data_view=data,
     store_snapshot=store_snapshot, qb_factory=lambda: QBClient,
+    tr_factory=lambda: TransmissionClient))
+app.include_router(notification_routes.create_router(
+    current_state=lambda: state, settings_writable_required=settings_writable_required,
+    save=save, save_notification_secret=lambda url: credentials.save_notification_secret(DATA, url)))
+app.include_router(transfer_routes.create_router(
+    current_state=lambda: state, idle_required=idle_required, start_job=start_job,
+    data_view=data, save=save, qb_factory=lambda: QBClient,
     tr_factory=lambda: TransmissionClient))

@@ -109,6 +109,37 @@ class QBClient(TorrentReader):
         if r.status_code != 200:
             raise RuntimeError(f"移除任务失败：HTTP {r.status_code}")
 
+    def pause_tasks(self, hashes):
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        # qBittorrent 5.x renamed /torrents/pause to /torrents/stop.
+        r = self.client.post("api/v2/torrents/stop", data={"hashes": "|".join(hashes)})
+        if r.status_code == 404:
+            r = self.client.post("api/v2/torrents/pause", data={"hashes": "|".join(hashes)})
+        if r.status_code != 200:
+            raise RuntimeError(f"暂停 qBittorrent 任务失败：HTTP {r.status_code}")
+
+    def export_torrent(self, h):
+        if not re.fullmatch(r"[a-fA-F0-9]{40,64}", str(h or "")):
+            raise ValueError("无效的任务 hash")
+        r = self.client.get("api/v2/torrents/export", params={"hash": h})
+        if r.status_code in (401, 403):
+            raise RuntimeError("qBittorrent 需要登录，或会话已失效。")
+        if r.status_code == 404:
+            raise RuntimeError("当前 qBittorrent 版本不支持 /api/v2/torrents/export（需 4.5.0 及以上版本）")
+        if r.status_code != 200 or not r.content:
+            raise RuntimeError(f"导出种子文件失败：HTTP {r.status_code}")
+        return r.content
+
+    def raw_trackers(self, h):
+        rows = self.get("torrents/trackers", {"hash": h}).json()
+        urls = []
+        for row in rows:
+            url = str(row.get("url", "")).strip()
+            if url.startswith(("http://", "https://", "udp://")):
+                urls.append(url)
+        return list(dict.fromkeys(urls))
+
     def add_torrents(self, *, urls=(), files=(), save_path='', category='', tags=(), paused=False):
         self.login()
         data = {}

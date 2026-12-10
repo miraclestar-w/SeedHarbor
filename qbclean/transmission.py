@@ -234,6 +234,33 @@ class TransmissionClient(TorrentReader):
         self.login()
         self.rpc('torrent-remove', {'ids': raw, 'delete-local-data': False})
 
+    def verify_torrents(self, hashes):
+        if not hashes:
+            return
+        self.login()
+        self.rpc('torrent-verify', {'ids': [self.raw_hash(h) for h in hashes]})
+
+    def start_torrents(self, hashes):
+        if not hashes:
+            return
+        self.login()
+        self.rpc('torrent-start', {'ids': [self.raw_hash(h) for h in hashes]})
+
+    def stop_torrents(self, hashes):
+        if not hashes:
+            return
+        self.login()
+        self.rpc('torrent-stop', {'ids': [self.raw_hash(h) for h in hashes]})
+
+    def torrent_verify_states(self, hashes):
+        if not hashes:
+            return {}
+        rows = self.torrent_rows(
+            ['hashString', 'status', 'percentDone', 'recheckProgress', 'error', 'errorString', 'name', 'downloadDir'],
+            hashes,
+        )
+        return {str(row.get('hash_string', '')).lower(): row for row in rows if row.get('hash_string')}
+
     def add_torrents(self, *, urls=(), files=(), save_path='', tags=(), paused=False):
         self.login()
         clean_tags = [t.strip() for t in tags if t.strip()]
