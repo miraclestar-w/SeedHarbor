@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..models import TransferCleanupFailedRequest, TransferCleanupSourceRequest, TransferExecuteRequest, TransferPreviewRequest, TransferResetLedgerRequest
 from .. import transfer as transfer_engine
+from .. import fast_transfer as fast_transfer_engine
 
 
 def create_router(*, current_state, idle_required, start_job, data_view, save, qb_factory, tr_factory):
@@ -27,6 +28,19 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
         state = current_state()
         with state.lock:
             return {'records': list(state.transfer_history)}
+
+    @router.get('/api/transfer/fast-probe')
+    def transfer_fast_probe(source_id: str = 'qb', target_id: str = 'transmission'):
+        state = current_state()
+        with state.lock:
+            connection = state.connection.model_copy(deep=True)
+        return fast_transfer_engine.probe_fast_transfer_env(
+            connection=connection,
+            source_id=source_id,
+            target_id=target_id,
+            qb_factory=qb_factory(),
+            tr_factory=tr_factory(),
+        )
 
     @router.post('/api/transfer/preview')
     def transfer_preview(req: TransferPreviewRequest):
@@ -101,26 +115,50 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                         save('transfer-history.json', state.transfer_history)
 
                 try:
-                    report = transfer_engine.execute_transfer(
-                        connection=connection,
-                        source_id=req.source_id,
-                        target_id=req.target_id,
-                        hashes=req.hashes,
-                        path_rules=req.path_rules,
-                        switch_mode=req.switch_mode,
-                        sync_tags=req.sync_tags,
-                        sync_category_as_label=req.sync_category_as_label,
-                        extra_label=req.extra_label,
-                        verify_concurrency=req.verify_concurrency,
-                        skip_transferred=req.skip_transferred,
-                        qb_factory=qb_factory(),
-                        tr_factory=tr_factory(),
-                        ledger=dict(state.transfer_ledger),
-                        save_ledger=save_ledger,
-                        progress=progress,
-                        cancel_event=cancel_event,
-                        on_report=_capture_report,
-                    )
+                    if req.fast_mode:
+                        report = fast_transfer_engine.execute_fast_transfer(
+                            connection=connection,
+                            source_id=req.source_id,
+                            target_id=req.target_id,
+                            hashes=req.hashes,
+                            path_rules=req.path_rules,
+                            tr_config_dir=req.tr_config_dir,
+                            tr_stop_cmd=req.tr_stop_cmd,
+                            tr_start_cmd=req.tr_start_cmd,
+                            switch_mode=req.switch_mode,
+                            sync_tags=req.sync_tags,
+                            sync_category_as_label=req.sync_category_as_label,
+                            extra_label=req.extra_label,
+                            skip_transferred=req.skip_transferred,
+                            qb_factory=qb_factory(),
+                            tr_factory=tr_factory(),
+                            ledger=dict(state.transfer_ledger),
+                            save_ledger=save_ledger,
+                            progress=progress,
+                            cancel_event=cancel_event,
+                            on_report=_capture_report,
+                        )
+                    else:
+                        report = transfer_engine.execute_transfer(
+                            connection=connection,
+                            source_id=req.source_id,
+                            target_id=req.target_id,
+                            hashes=req.hashes,
+                            path_rules=req.path_rules,
+                            switch_mode=req.switch_mode,
+                            sync_tags=req.sync_tags,
+                            sync_category_as_label=req.sync_category_as_label,
+                            extra_label=req.extra_label,
+                            verify_concurrency=req.verify_concurrency,
+                            skip_transferred=req.skip_transferred,
+                            qb_factory=qb_factory(),
+                            tr_factory=tr_factory(),
+                            ledger=dict(state.transfer_ledger),
+                            save_ledger=save_ledger,
+                            progress=progress,
+                            cancel_event=cancel_event,
+                            on_report=_capture_report,
+                        )
                     _persist_report(report)
                     s = report['summary']
                     has_fail = (s.get('verify_failed', 0) + s.get('error', 0)) > 0

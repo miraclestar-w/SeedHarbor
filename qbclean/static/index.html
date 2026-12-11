@@ -233,6 +233,19 @@
             <label class="switch-label"><input id="transfer-sync-category" type="checkbox" checked>将 qB 分类转为 TR 标签</label>
             <label class="switch-label"><input id="transfer-skip-transferred" type="checkbox" checked>跳过已迁移账本记录</label>
             <label class="switch-label"><input id="transfer-skip-dead" type="checkbox" checked>跳过已知死种（站方已删种）</label>
+            <label id="transfer-fast-toggle-wrap" class="switch-label hidden"><input id="transfer-fast-mode" type="checkbox">⚡ 极速免校验模式（千种秒转）</label>
+          </div>
+          <div id="transfer-fast-probe-box" class="info-box">正在自动检测当前 NAS 环境是否支持极速免校验模式…</div>
+          <div id="transfer-fast-config" class="transfer-rules-section hidden">
+            <div class="panel-head">
+              <h3>⚡ 极速免校验参数（已自动探测填入；写入前逐文件字节核验并自动备份 resume/）</h3>
+              <button type="button" id="transfer-fast-reprobe" class="button small">重新检测环境</button>
+            </div>
+            <div class="transfer-grid">
+              <label class="wide">Transmission 配置目录<input id="transfer-tr-config-dir" type="text" readonly></label>
+              <label>停止 TR 命令<input id="transfer-tr-stop-cmd" type="text" readonly></label>
+              <label>启动 TR 命令<input id="transfer-tr-start-cmd" type="text" readonly></label>
+            </div>
           </div>
           <div class="transfer-rules-section">
             <div class="panel-head">

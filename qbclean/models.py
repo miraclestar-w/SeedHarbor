@@ -376,6 +376,10 @@ class TransferExecuteRequest(BaseModel):
     extra_label: str = Field(default='from-qb', max_length=64)
     verify_concurrency: int = Field(default=2, ge=1, le=4)
     skip_transferred: bool = True
+    fast_mode: bool = False
+    tr_config_dir: str = Field(default='', max_length=500)
+    tr_stop_cmd: str = Field(default='', max_length=300)
+    tr_start_cmd: str = Field(default='', max_length=300)
 
 
 class TransferCleanupFailedRequest(BaseModel):

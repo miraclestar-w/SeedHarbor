@@ -1,5 +1,12 @@
 # 版本记录
 
+## 0.2.4 · 正式版（2026-12-11）
+
+- **⚡ 极速免校验转种模式（qBittorrent → Transmission）**：
+  - 支持将数百上千个种子在几十秒内从 qBittorrent 免校验迁移至 Transmission（单次停启 TR + 离线批量注入 `.torrent` 与 `.resume`），彻底告别漫长磁盘全量校验，完整保留全部标签、分类、下载路径、添加/完成时间与上传/做种统计。
+  - **自动环境探测与非 Linux 拦截**：进入转种页自动只读探测 NAS 操作系统（Windows / macOS 等非 Linux 主机自动拦截隐藏入口）、qB 版本（≥ 4.5）、TR RPC、SSH 与 sudo 权限，并自动识别飞牛 fnOS 应用中心（`appcenter-cli`）、群晖套件（`synopkg`）、Docker 容器与 Linux systemd 四大部署方式，零手工填路径或命令；仅全部安全条件通过时才解锁极速模式开关。
+  - **5 重零风险安全门禁**：① NAS 物理文件逐文件字节大小精确 `stat()` 核验（少 1 字节即安全跳过）；② TR 离线硬门禁（RPC 仍通则绝不写 `.resume`）；③ 写入前自动备份 `resume.bak.<时间戳>` 并保留原属主 `uid:gid`，任何异常在 `finally` 自动拉起 TR；④ 先暂停 qB 并等待下线汇报再启动 TR 杜绝双客户端红种；⑤ TR 重启后通过 RPC 逐个确认 `percentDone == 100%` 且 `error == 0` 才批量移除 qB 旧任务（绝不删硬盘文件）。
+
 ## 0.2.3 · 正式版（2026-12-10）
 
 - **彻底杜绝转种双客户端红种**：全自动转种改为「校验 100% → 先暂停 qB 发送 `event=stopped` 下线汇报 → 严格逐项非阻塞等待 5 秒 → 再批量移除 qB 旧任务并批量启动 TR」，在不拖慢并发校验速度的同时避免 PT Tracker 报 `more than 1 client`。

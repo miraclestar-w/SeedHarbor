@@ -220,8 +220,10 @@
     const btn = document.querySelector('#transfer-execute-btn');
     if (!btn) return;
     const n = transferSelected.size;
+    const isFast = Boolean(document.querySelector('#transfer-fast-mode')?.checked);
     btn.disabled = n === 0;
-    btn.textContent = n > 0 ? `一键全自动转种 (${n} 个)` : '一键全自动转种';
+    const prefix = isFast ? '⚡ 极速免校验转种' : '一键全自动转种';
+    btn.textContent = n > 0 ? `${prefix} (${n} 个)` : prefix;
   }
 
   function renderClientStats() {
@@ -651,6 +653,19 @@
     const syncCategory = Boolean(document.querySelector('#transfer-sync-category')?.checked);
     const extraLabel = (document.querySelector('#transfer-extra-label')?.value || '').trim();
     const skipTransferred = Boolean(document.querySelector('#transfer-skip-transferred')?.checked);
+    const fastMode = Boolean(document.querySelector('#transfer-fast-mode')?.checked);
+    const trConfigDir = (document.querySelector('#transfer-tr-config-dir')?.value || '').trim();
+    const trStopCmd = (document.querySelector('#transfer-tr-stop-cmd')?.value || '').trim();
+    const trStartCmd = (document.querySelector('#transfer-tr-start-cmd')?.value || '').trim();
+    if (fastMode && !trConfigDir) {
+      _toast('极速免校验模式请先填写 Transmission 配置目录（可点预设一键填入）', true);
+      return;
+    }
+    if (fastMode) {
+      try {
+        localStorage.setItem('qbclean.fastTrCfg', JSON.stringify({ trConfigDir, trStopCmd, trStartCmd }));
+      } catch {}
+    }
 
     try {
       await api('transfer/execute', {
@@ -664,11 +679,50 @@
         extra_label: extraLabel,
         verify_concurrency: concurrency,
         skip_transferred: skipTransferred,
+        fast_mode: fastMode,
+        tr_config_dir: trConfigDir,
+        tr_stop_cmd: trStopCmd,
+        tr_start_cmd: trStartCmd,
       });
       if (typeof pollJob === 'function') pollJob();
       startTransferJobPoll();
     } catch (err) {
       _toast(err.message || '启动转种迁移失败', true);
+    }
+  }
+
+  async function probeFastTransferEnv() {
+    const box = document.querySelector('#transfer-fast-probe-box');
+    const wrap = document.querySelector('#transfer-fast-toggle-wrap');
+    const toggle = document.querySelector('#transfer-fast-mode');
+    const cfgBox = document.querySelector('#transfer-fast-config');
+    const srcId = document.querySelector('#transfer-source')?.value || 'qb';
+    const dstId = document.querySelector('#transfer-target')?.value || 'transmission';
+    if (box) box.textContent = '正在自动检测 NAS 系统、qB 与 Transmission 部署方式…';
+    try {
+      const res = await api('transfer/fast-probe?source_id=' + encodeURIComponent(srcId) + '&target_id=' + encodeURIComponent(dstId));
+      if (res && res.supported) {
+        if (wrap) wrap.classList.remove('hidden');
+        if (box) box.textContent = `✅ ${res.summary || '当前环境支持极速免校验模式'}`;
+        const dEl = document.querySelector('#transfer-tr-config-dir');
+        const sEl = document.querySelector('#transfer-tr-stop-cmd');
+        const stEl = document.querySelector('#transfer-tr-start-cmd');
+        if (dEl) dEl.value = res.tr_config_dir || '';
+        if (sEl) sEl.value = res.tr_stop_cmd || '';
+        if (stEl) stEl.value = res.tr_start_cmd || '';
+      } else {
+        if (toggle) toggle.checked = false;
+        if (wrap) wrap.classList.add('hidden');
+        if (cfgBox) cfgBox.classList.add('hidden');
+        if (box) box.textContent = `ℹ️ 暂未开放极速免校验：${res?.summary || '当前环境不满足安全前置条件，请使用标准校验模式'}`;
+      }
+      updateExecuteButtonState();
+    } catch (err) {
+      if (toggle) toggle.checked = false;
+      if (wrap) wrap.classList.add('hidden');
+      if (cfgBox) cfgBox.classList.add('hidden');
+      if (box) box.textContent = `ℹ️ 极速免校验环境检测未通过：${err.message || '请使用标准校验模式'}`;
+      updateExecuteButtonState();
     }
   }
 
@@ -679,6 +733,7 @@
       renderTransferEndpoints();
       renderTransferReport(transferEndpoints.last_report);
       if ((transferEndpoints.sources || []).length && (transferEndpoints.targets || []).length) {
+        probeFastTransferEnv();
         await runTransferPreview();
       }
     } catch (err) {
@@ -727,6 +782,15 @@
     });
     document.querySelector('#transfer-skip-transferred')?.addEventListener('change', runTransferPreview);
     document.querySelector('#transfer-skip-dead')?.addEventListener('change', runTransferPreview);
+    const fastToggle = document.querySelector('#transfer-fast-mode');
+    const fastBox = document.querySelector('#transfer-fast-config');
+    if (fastToggle && fastBox) {
+      fastToggle.addEventListener('change', () => {
+        fastBox.classList.toggle('hidden', !fastToggle.checked);
+        updateExecuteButtonState();
+      });
+    }
+    document.querySelector('#transfer-fast-reprobe')?.addEventListener('click', probeFastTransferEnv);
     document.querySelector('#transfer-idle-select')?.addEventListener('change', e => {
       transferIdleDays = Number(e.target.value || 0);
       pruneSelectedToCurrentFilters();
