@@ -18,6 +18,7 @@ import json
 import posixpath
 import shlex
 import time
+import uuid
 from typing import Callable
 
 import paramiko
@@ -183,20 +184,65 @@ class _SSHRunner:
             stdin.write(self.connection.ssh_password + '\n')
             stdin.flush()
         stdin.channel.shutdown_write()
-        rc = stdout.channel.recv_exit_status()
+        # Drain stdout/stderr BEFORE recv_exit_status() to prevent SSH channel window deadlock
+        # when remote scripts return >64KB JSON (e.g. 5,000+ torrents stat results).
         out = stdout.read().decode('utf-8', errors='replace')
         err = stderr.read().decode('utf-8', errors='replace')
+        rc = stdout.channel.recv_exit_status()
         return rc, out, err
 
     def run_python_json(self, py_code: str, payload: dict, *, use_sudo: bool = False, timeout: int = 120) -> dict:
-        data_b64 = base64.b64encode(json.dumps(payload, ensure_ascii=False).encode('utf-8')).decode('ascii')
-        wrapper = (
-            'import base64, json, sys\n'
-            f'PAYLOAD = json.loads(base64.b64decode({data_b64!r}).decode("utf-8"))\n'
-            + py_code
-        )
+        raw_json = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        remote_tmp = ''
+        if len(raw_json) <= 16384:
+            data_b64 = base64.b64encode(raw_json).decode('ascii')
+            wrapper = (
+                'import base64, json, sys\n'
+                f'PAYLOAD = json.loads(base64.b64decode({data_b64!r}).decode("utf-8"))\n'
+                + py_code
+            )
+        else:
+            # Transfer large payloads via SFTP temp file to avoid Linux MAX_ARG_STRLEN (128 KiB),
+            # SSH MAX_PACKET_SIZE drops, sudo stdin collisions, and journalctl log bloat.
+            remote_tmp = f'/tmp/.seedharbor_payload_{uuid.uuid4().hex}.json'
+            sftp = self.ssh.open_sftp()
+            try:
+                with sftp.file(remote_tmp, 'wb') as f:
+                    f.write(raw_json)
+                try:
+                    sftp.chmod(remote_tmp, 0o600)
+                except OSError:
+                    pass
+            finally:
+                sftp.close()
+            wrapper = (
+                'import base64, json, os, sys\n'
+                f'_P = {remote_tmp!r}\n'
+                'try:\n'
+                '    with open(_P, "rb") as _f:\n'
+                '        PAYLOAD = json.loads(_f.read().decode("utf-8"))\n'
+                'finally:\n'
+                '    try:\n'
+                '        os.unlink(_P)\n'
+                '    except OSError:\n'
+                '        pass\n'
+                + py_code
+            )
         cmd = f'python3 -c {shlex.quote(wrapper)}'
-        rc, out, err = self.run_cmd(cmd, use_sudo=use_sudo, timeout=timeout)
+        try:
+            rc, out, err = self.run_cmd(cmd, use_sudo=use_sudo, timeout=timeout)
+        finally:
+            if remote_tmp:
+                try:
+                    sftp = self.ssh.open_sftp()
+                    try:
+                        sftp.remove(remote_tmp)
+                    except OSError:
+                        pass
+                    finally:
+                        sftp.close()
+                except Exception:
+                    pass
         if rc != 0:
             raise RuntimeError(f'NAS 远程执行失败（exit {rc}）：{(err or out).strip()[:280]}')
         lines = [line for line in out.strip().splitlines() if line.strip()]
@@ -233,7 +279,14 @@ class _SSHRunner:
         )
         return self.run_python_json(py, {'specs': specs}, use_sudo=use_sudo, timeout=180)
 
-    def inject_resume_bundle(self, tr_config_dir: str, bundle: list[dict], *, use_sudo: bool = True) -> dict:
+    def inject_resume_bundle(
+        self,
+        tr_config_dir: str,
+        bundle: list[dict],
+        *,
+        use_sudo: bool = True,
+        create_backup: bool = True,
+    ) -> dict:
         py = (
             'import os, shutil, time, tempfile\n'
             'cfg = PAYLOAD["config_dir"].rstrip("/")\n'
@@ -243,8 +296,10 @@ class _SSHRunner:
             '    raise SystemExit("Transmission 配置目录无效，未找到 torrents/ 与 resume/ 子目录：" + cfg)\n'
             'st_r = os.stat(rdir)\n'
             'uid, gid = st_r.st_uid, st_r.st_gid\n'
-            'bak = f"{rdir}.bak.{int(time.time())}"\n'
-            'shutil.copytree(rdir, bak)\n'
+            'bak = ""\n'
+            'if PAYLOAD.get("create_backup", True):\n'
+            '    bak = f"{rdir}.bak.{int(time.time())}"\n'
+            '    shutil.copytree(rdir, bak)\n'
             'written, skipped = [], []\n'
             'for item in PAYLOAD["bundle"]:\n'
             '    h = item["hash"]\n'
@@ -275,7 +330,10 @@ class _SSHRunner:
             'print(json.dumps({"backup": bak, "written": written, "skipped": skipped}, ensure_ascii=False))\n'
         )
         return self.run_python_json(
-            py, {'config_dir': tr_config_dir, 'bundle': bundle}, use_sudo=use_sudo, timeout=180
+            py,
+            {'config_dir': tr_config_dir, 'bundle': bundle, 'create_backup': create_backup},
+            use_sudo=use_sudo,
+            timeout=180,
         )
 
 
@@ -581,6 +639,8 @@ def execute_fast_transfer(
     backup_path = ''
     tr_stopped_by_us = False
     tr_restarted = False
+    tr_paused_existing: list[str] = []
+    tr_resumed_existing = False
 
     def _build_report() -> dict:
         return {
@@ -605,11 +665,17 @@ def execute_fast_transfer(
         qb.login()
         qb_by_hash = {str(t.get('hash', '')).lower(): t for t in qb.infos() if t.get('hash')}
         tr.login()
+        tr_existing_rows = tr.torrent_rows(['hashString', 'status'])
         tr_existing = {
             str(r.get('hash_string', '')).lower()
-            for r in tr.torrent_rows(['hashString'])
+            for r in tr_existing_rows
             if r.get('hash_string')
         }
+        tr_active_existing = [
+            str(r.get('hash_string', '')).lower()
+            for r in tr_existing_rows
+            if r.get('hash_string') and int(r.get('status') or 0) != 0
+        ]
         counts_before = {'source': len(qb_by_hash), 'target': len(tr_existing)}
         counts_after = dict(counts_before)
         tr.close()
@@ -680,10 +746,21 @@ def execute_fast_transfer(
         if cancelled or not exported:
             return _build_report()
 
-        # 3. Batch SSH stat() check on NAS (100% physical file existence + exact byte size!)
-        progress(0, len(exported), f'正在 NAS 上逐文件核对 {len(exported)} 个种子的物理文件与字节大小...')
+        # 3. Batch SSH stat() check on NAS in chunks of 1000 for live progress & bounded JSON size
         ssh = ssh_factory(connection)
-        stat_results = ssh.batch_stat_torrents(stat_specs, use_sudo=True)
+        stat_results: dict[str, dict] = {}
+        spec_items = list(stat_specs.items())
+        stat_chunk = 1000
+        for s_idx in range(0, len(spec_items), stat_chunk):
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                break
+            chunk_dict = dict(spec_items[s_idx:s_idx + stat_chunk])
+            done_s = min(s_idx + len(chunk_dict), len(spec_items))
+            progress(done_s, len(spec_items), f'正在 NAS 上逐文件核对物理文件与字节大小 ({done_s}/{len(spec_items)})...')
+            stat_results.update(ssh.batch_stat_torrents(chunk_dict, use_sudo=True))
+        if cancelled:
+            return _build_report()
 
         verified_bundle = []
         verified_map = {}
@@ -728,18 +805,39 @@ def execute_fast_transfer(
         if not verified_bundle:
             return _build_report()
 
-        # 4. Pause verified tasks in qB FIRST & wait stop_grace_sec (anti-red-torrent!)
+        # 4. Pause verified tasks in qB AND active existing TR tasks FIRST & wait stop_grace_sec
+        #    so BOTH qB and TR send clean event=stopped announces before TR restarts (anti-red-torrent!).
         verified_hashes = list(verified_map.keys())
+        stop_cmd = str(tr_stop_cmd or '').strip()
+        start_cmd = str(tr_start_cmd or '').strip()
+        need_grace = False
         if switch_mode in ('pause_source', 'delete_source'):
-            progress(0, len(verified_hashes), f'核验通过 {len(verified_hashes)} 个！先暂停 qB 发送下线汇报...')
-            qb.pause_tasks(verified_hashes)
+            progress(0, len(verified_hashes), f'核验通过 {len(verified_hashes)} 个！先暂停 qB 与 TR 发送下线汇报...')
+            for i in range(0, len(verified_hashes), 200):
+                qb.pause_tasks(verified_hashes[i:i + 200])
+            need_grace = True
+        if stop_cmd and tr_active_existing:
+            tr_pre = tr_factory(dst_conn)
+            try:
+                if hasattr(tr_pre, 'stop_torrents'):
+                    tr_pre.login()
+                    for i in range(0, len(tr_active_existing), 200):
+                        tr_pre.stop_torrents(tr_active_existing[i:i + 200])
+                    tr_paused_existing = list(tr_active_existing)
+                    need_grace = True
+            except Exception:
+                pass
+            finally:
+                try:
+                    tr_pre.close()
+                except Exception:
+                    pass
+        if need_grace:
             grace = STOP_GRACE_SEC if stop_grace_sec is None else max(0.0, float(stop_grace_sec))
             if grace > 0:
                 time.sleep(grace)
 
         # 5. Stop Transmission (if cmd given) & enforce HARD offline gate
-        stop_cmd = str(tr_stop_cmd or '').strip()
-        start_cmd = str(tr_start_cmd or '').strip()
         if stop_cmd:
             progress(0, len(verified_hashes), '正在停止 Transmission 服务以安全写入 .resume...')
             rc, out, err = ssh.run_cmd(stop_cmd, use_sudo=True, timeout=45)
@@ -759,11 +857,25 @@ def execute_fast_transfer(
                 '请先停止 Transmission，或在高级设置中填写正确的停止/启动命令后重试。'
             )
 
-        # 6. Backup resume/ & atomically write .torrent + .resume files
-        progress(0, len(verified_hashes), f'正在备份 TR 配置并极速写入 {len(verified_bundle)} 个 .resume 文件...')
-        inject_res = ssh.inject_resume_bundle(clean_cfg, verified_bundle, use_sudo=True)
-        backup_path = str(inject_res.get('backup') or '')
-        written_set = set(inject_res.get('written') or ())
+        # 6. Backup resume/ & atomically write .torrent + .resume files (chunked for 5000+ batches)
+        written_set = set()
+        chunk_size = 300
+        for idx in range(0, len(verified_bundle), chunk_size):
+            chunk = verified_bundle[idx:idx + chunk_size]
+            done_n = min(idx + len(chunk), len(verified_bundle))
+            progress(
+                done_n,
+                len(verified_bundle),
+                f'正在备份 TR 配置并极速写入 .resume ({done_n}/{len(verified_bundle)})...'
+                if idx == 0
+                else f'正在极速写入 .resume ({done_n}/{len(verified_bundle)})...',
+            )
+            inject_res = ssh.inject_resume_bundle(
+                clean_cfg, chunk, use_sudo=True, create_backup=(idx == 0)
+            ) if idx > 0 else ssh.inject_resume_bundle(clean_cfg, chunk, use_sudo=True)
+            if idx == 0:
+                backup_path = str(inject_res.get('backup') or '')
+            written_set.update(inject_res.get('written') or ())
 
         # 7. Start Transmission & wait for RPC online
         if start_cmd:
@@ -774,7 +886,7 @@ def execute_fast_transfer(
             tr_restarted = True
 
         tr_online = False
-        for _ in range(45):
+        for _ in range(90):
             if _is_tr_online(tr_factory, dst_conn):
                 tr_online = True
                 break
@@ -786,11 +898,15 @@ def execute_fast_transfer(
                 'qB 原任务保持暂停未删除，请手动启动 Transmission 确认加载 100% 后再清理 qB 旧任务。'
             )
 
-        # 8. Post-restart RPC confirmation gate: ONLY delete qB tasks confirmed 100% in TR!
-        progress(0, len(verified_hashes), 'Transmission 已启动，正在逐个核对 100% 加载状态...')
+        # 8. Post-restart RPC confirmation gate: resume previously-active TR tasks & verify 100% load!
+        progress(0, len(verified_hashes), 'Transmission 已启动，正在恢复原有做种并核对 100% 加载状态...')
         tr_check = tr_factory(dst_conn)
         try:
             tr_check.login()
+            if tr_paused_existing and hasattr(tr_check, 'start_torrents'):
+                for i in range(0, len(tr_paused_existing), 200):
+                    tr_check.start_torrents(tr_paused_existing[i:i + 200])
+                tr_resumed_existing = True
             tr_after_rows = tr_check.torrent_rows(['hashString', 'percentDone', 'error', 'errorString', 'status'])
         finally:
             tr_check.close()
@@ -801,7 +917,9 @@ def execute_fast_transfer(
             row = tr_after_map.get(raw_h)
             pct = float((row or {}).get('percent_done') or 0.0)
             err_code = int((row or {}).get('error') or 0)
-            if row and pct >= 0.9999 and err_code == 0:
+            # Transmission error codes: 0=OK, 1=TRACKER_WARNING, 2=TRACKER_ERROR, 3=LOCAL_ERROR.
+            # Transient tracker warnings/errors right after restart do not mean local files failed.
+            if row and pct >= 0.9999 and err_code != 3:
                 confirmed_hashes.append(raw_h)
             else:
                 summary['verify_failed'] += 1
@@ -818,7 +936,8 @@ def execute_fast_transfer(
         # 9. Batch delete confirmed qB source tasks (ONLY if delete_source, ALWAYS deleteFiles=false!)
         if confirmed_hashes and switch_mode == 'delete_source':
             progress(len(confirmed_hashes), len(requested), f'TR 已确认 {len(confirmed_hashes)} 个 100% 加载，正在批量移除 qB 旧任务（不删文件）...')
-            qb.delete_tasks(confirmed_hashes)
+            for i in range(0, len(confirmed_hashes), 200):
+                qb.delete_tasks(confirmed_hashes[i:i + 200])
         elif confirmed_hashes and switch_mode == 'pause_source':
             paused_source_hashes.extend(confirmed_hashes)
 
@@ -850,9 +969,37 @@ def execute_fast_transfer(
         except Exception:
             pass
     finally:
-        if tr_stopped_by_us and not tr_restarted and ssh is not None and str(tr_start_cmd or '').strip():
+        if tr_stopped_by_us and not tr_restarted and str(tr_start_cmd or '').strip():
+            restarted = False
+            if ssh is not None:
+                try:
+                    rc, _, _ = ssh.run_cmd(str(tr_start_cmd).strip(), use_sudo=True, timeout=45)
+                    restarted = (rc == 0)
+                except Exception:
+                    pass
+            if not restarted:
+                try:
+                    fresh_ssh = ssh_factory(connection)
+                    try:
+                        fresh_ssh.run_cmd(str(tr_start_cmd).strip(), use_sudo=True, timeout=45)
+                    finally:
+                        fresh_ssh.close()
+                except Exception:
+                    pass
+        if tr_paused_existing and not tr_resumed_existing:
             try:
-                ssh.run_cmd(str(tr_start_cmd).strip(), use_sudo=True, timeout=45)
+                for _ in range(20):
+                    if _is_tr_online(tr_factory, dst_conn):
+                        break
+                    time.sleep(1.0)
+                tr_recover = tr_factory(dst_conn)
+                try:
+                    if hasattr(tr_recover, 'start_torrents'):
+                        tr_recover.login()
+                        for i in range(0, len(tr_paused_existing), 200):
+                            tr_recover.start_torrents(tr_paused_existing[i:i + 200])
+                finally:
+                    tr_recover.close()
             except Exception:
                 pass
         if ssh is not None:

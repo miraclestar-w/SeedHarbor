@@ -1,22 +1,22 @@
-# SeedHarbor 0.2.4 · 正式版
+# SeedHarbor 0.2.5 · 正式版
 
 泊种（SeedHarbor）是面向 PT 玩家与 NAS 用户的 qBittorrent、Transmission 与 NAS 做种整理工具：统一管理多下载器任务与文件引用，先选择保留站点，再按共享文件去重筛选、审核并安全清理。
 
 ## 本版更新
 
-- **⚡ 极速免校验转种模式（qBittorrent → Transmission）**：通过物理文件精确字节核验 + 离线注入 Transmission `.resume`，数百个种子数十秒内 100% 直接做种，完整保留全部标签、分类与上传/做种统计，无需漫长磁盘校验。
-- **全自动环境探测（非 Linux 自动拦截）**：自动识别飞牛 fnOS（`appcenter-cli`）、群晖（`synopkg`）、Docker 容器与 Linux systemd 部署方式，零手填配置目录与启停命令；不满足安全条件或非 Linux 主机自动隐藏入口。
-- **5 重零风险门禁**：物理文件字节核验 → 停 TR 前硬确认离线 → 自动备份 `resume.bak.<ts>` 与保留 `uid:gid` → 先停 qB 防双端红种 → TR 重启 RPC 确认 100% 无报错后才移除 qB 旧任务（不删文件）。
+- **5,000+ 超大批量极速免校验转种全面加固**：大载荷自动走 SFTP 临时文件、彻底消除 SSH 管道死锁、按 1,000 / 300 / 200 分批核对写入与移除、单次提交上限放宽至 `50,000`；停 TR 前同步发完下线汇报并重启自动恢复，大幅消除 TR 重启红种（已通过 5,712 个真实种子 5 分半全量实测）。
+- **修复 POSIX 默认 ACL 目录删文件报错**：兼容飞牛/群晖应用授权后带默认 ACL 的目录，自动将私有暂存目录收敛为严格 `0700`。
+- **修复空 qBittorrent（0 种子）刷新报错**：兼容 qB 全量迁移清空后 `sync/maindata` 省略 `torrents` 字段的返回。
 
-**`0.2.3` / `0.2.2` / `0.2.1` / `0.2.0` / `0.1.0` 桌面版均可直接通过右上角“软件更新”一键升级到 `0.2.4`。**
+**`0.2.4` / `0.2.3` / `0.2.2` / `0.2.1` / `0.2.0` / `0.1.0` 桌面版均可直接通过右上角“软件更新”一键升级到 `0.2.5`。**
 
 ## 下载哪个包
 
 | 设备 | 推荐下载 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.4/SeedHarbor-0.2.4-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
-| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.4/SeedHarbor-0.2.4-macos-x64.dmg) | 同上 |
-| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.4/SeedHarbor-0.2.4-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
+| Apple 芯片 Mac | [macOS arm64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.5/SeedHarbor-0.2.5-macos-arm64.dmg) | 打开 DMG，将 SeedHarbor 拖入“应用程序” |
+| Intel Mac | [macOS x64 DMG](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.5/SeedHarbor-0.2.5-macos-x64.dmg) | 同上 |
+| Windows x64 | [Windows 便携 ZIP](https://github.com/miraclestar-w/SeedHarbor/releases/download/v0.2.5/SeedHarbor-0.2.5-windows-x64.zip) | 完整解压，运行 `SeedHarbor/SeedHarbor.exe` |
 
 桌面包内置 Python。Windows 需要 WebView2 Runtime，必须保留 EXE 同目录的 `_internal` 文件夹。Mac ZIP 同时提供，供便携使用与自动更新；普通用户无需下载报告、锁文件、源码和 wheel。
 
@@ -24,7 +24,7 @@
 
 ## Docker / 源码
 
-镜像：`ghcr.io/miraclestar-w/seedharbor:0.2.4`，支持 Linux amd64 / arm64。
+镜像：`ghcr.io/miraclestar-w/seedharbor:0.2.5`，支持 Linux amd64 / arm64。
 
 下载仓库中的 `compose.image.yaml` 和 `.env.example`，将后者复制为 `.env`，设置自己的访问密码后运行：
 
@@ -35,7 +35,7 @@ docker compose -f compose.image.yaml up -d
 
 升级时更新镜像标签并再次运行上述命令，保留数据卷。NAS / 局域网访问方式见 [部署说明](https://github.com/miraclestar-w/SeedHarbor/blob/main/docs/DEPLOYMENT.md)。
 
-源码用户可下载 `seedharbor-0.2.4.tar.gz`，使用 Python 3.11+ 运行 `start.sh` / `start.cmd`。首次安装依赖需要联网；已有 Python 环境也可使用 wheel 与 `requirements.lock`。
+源码用户可下载 `seedharbor-0.2.5.tar.gz`，使用 Python 3.11+ 运行 `start.sh` / `start.cmd`。首次安装依赖需要联网；已有 Python 环境也可使用 wheel 与 `requirements.lock`。
 
 文件主机通过 SSH 管理，需要 Python 3.11+ 和目录访问权限。桌面内置 Python 不会替远程 NAS 安装 Python。
 

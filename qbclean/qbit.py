@@ -68,11 +68,14 @@ class QBClient(TorrentReader):
         version = self.login()
         # sync carries the torrent list and all tracker associations in one response.
         main = self.get("sync/maindata", {"rid": 0}).json()
-        if not main.get("full_update") or not isinstance(main.get("torrents"), dict):
+        main_torrents = main.get("torrents")
+        if main_torrents is None:
+            main_torrents = {}
+        if not main.get("full_update") or not isinstance(main_torrents, dict):
             raise RuntimeError("qBittorrent 未返回完整快照，请重试")
         tasks = []
         originals = self.infos()
-        if {t["hash"] for t in originals} != set(main["torrents"]):
+        if {t["hash"] for t in originals} != set(main_torrents):
             raise RuntimeError("读取期间任务列表发生变化，请刷新后重试")
         for original in originals:
             h = original["hash"]

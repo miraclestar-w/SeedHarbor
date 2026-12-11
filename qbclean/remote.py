@@ -325,6 +325,15 @@ def staged_remove(parent, name, current, *, directory=False):
         try:
             stage = os.open(guard, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
             private = os.fstat(stage)
+            if private.st_uid == os.geteuid() and (private.st_mode & 0o077):
+                # Parent dirs with POSIX default ACLs (e.g. fnOS/Synology app-authorized shares)
+                # may cause mkdir(0o700) to inherit non-zero mask/other bits. Clamp via fchmod(0o700)
+                # on our freshly created fd, then re-verify strict 0700 privacy.
+                try:
+                    os.fchmod(stage, 0o700)
+                except OSError:
+                    pass
+                private = os.fstat(stage)
             if private.st_uid != os.geteuid() or private.st_mode & 0o077:
                 raise ValueError('暂存目录不属于当前账号或权限不是私有，已停止')
             os.fsync(parent)  # Persist the guard before changing the public name.

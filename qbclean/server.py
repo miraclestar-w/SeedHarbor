@@ -270,7 +270,8 @@ async def validation_error(request, exc):
     # Pydantic's input/context may contain the ENTIRE connection request.
     # Avoid reflecting even custom validator messages which can quote input.
     messages = {'missing': '此项必填', 'greater_than_equal': '数值低于允许范围',
-                'less_than_equal': '数值超过允许范围', 'url_parsing': '地址格式不正确',
+                'less_than_equal': '数值超过允许范围', 'too_long': '一次提交的条目数量超出上限',
+                'url_parsing': '地址格式不正确',
                 'int_parsing': '请输入整数', 'float_parsing': '请输入数字',
                 'bool_parsing': '请选择启用或停用', 'string_type': '请输入文本'}
     errors = []

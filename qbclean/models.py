@@ -262,8 +262,8 @@ class TorrentAdd(BaseModel):
 
 
 class BatchTagUpdate(BaseModel):
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
-    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=50000)
     action: Literal['add', 'remove', 'replace', 'set'] = 'add'
     tags: list[str] = Field(default_factory=list, max_length=50)
     old_tag: str = Field(default='', max_length=120)
@@ -272,8 +272,8 @@ class BatchTagUpdate(BaseModel):
 
 
 class BatchTrackerUpdate(BaseModel):
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
-    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=50000)
     site_id: str = Field(default='', max_length=250)
     action: Literal['replace', 'add'] = 'replace'
     find: str = Field(default='', max_length=500)
@@ -282,8 +282,8 @@ class BatchTrackerUpdate(BaseModel):
 
 
 class BatchMoveLocation(BaseModel):
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
-    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=50000)
     location: str = Field(min_length=1, max_length=1000)
     include_shared: bool = True
     move_files: bool = True
@@ -354,8 +354,8 @@ class TransferPathRule(BaseModel):
 class TransferPreviewRequest(BaseModel):
     source_id: str = Field(default='qb', max_length=40)
     target_id: str = Field(default='transmission', max_length=40)
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
-    resource_ids: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
+    resource_ids: list[str] = Field(default_factory=list, max_length=50000)
     site_id: str = Field(default='', max_length=250)
     tag_filter: str = Field(default='', max_length=120)
     dir_filter: str = Field(default='', max_length=500)
@@ -368,7 +368,7 @@ class TransferPreviewRequest(BaseModel):
 class TransferExecuteRequest(BaseModel):
     source_id: str = Field(default='qb', max_length=40)
     target_id: str = Field(default='transmission', max_length=40)
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
     path_rules: list[TransferPathRule] = Field(default_factory=list, max_length=32)
     switch_mode: Literal['pause_source', 'delete_source', 'verify_only'] = 'delete_source'
     sync_tags: bool = True
@@ -384,15 +384,15 @@ class TransferExecuteRequest(BaseModel):
 
 class TransferCleanupFailedRequest(BaseModel):
     target_id: str = Field(default='transmission', max_length=40)
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
 
 
 class TransferCleanupSourceRequest(BaseModel):
     source_id: str = Field(default='qb', max_length=40)
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
 
 
 class TransferResetLedgerRequest(BaseModel):
     source_id: str = Field(default='qb', max_length=40)
     target_id: str = Field(default='transmission', max_length=40)
-    hashes: list[str] = Field(default_factory=list, max_length=5000)
+    hashes: list[str] = Field(default_factory=list, max_length=50000)
