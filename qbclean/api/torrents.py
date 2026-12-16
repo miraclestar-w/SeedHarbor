@@ -18,6 +18,7 @@ def create_router(*, current_state, idle_required, data_view, store_snapshot,
                   qb_factory, tr_factory):
     router = APIRouter()
     hub = ClientSyncHub(qb_factory=qb_factory, tr_factory=tr_factory)
+    router.client_hub = hub
     hub.prewarm(current_state)
 
     def resolve_targets(hashes=(), resource_ids=(), site_id=''):

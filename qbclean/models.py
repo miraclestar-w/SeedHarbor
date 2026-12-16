@@ -56,16 +56,19 @@ class ExtraSshHost(BaseModel):
 
 class Connection(BaseModel):
     qb_enabled: bool = False
+    qb_name: str = Field(default="", max_length=64)
     qb_url: str = ""
     qb_fallback_urls: list[str] = Field(default_factory=list, max_length=6)
     qb_username: str = ""
     qb_password: str = Field(default="", repr=False)
     transmission_enabled: bool = False
+    transmission_name: str = Field(default="", max_length=64)
     transmission_url: str = ""
     transmission_fallback_urls: list[str] = Field(default_factory=list, max_length=6)
     transmission_username: str = ""
     transmission_password: str = Field(default="", repr=False)
     ssh_enabled: bool = False
+    ssh_name: str = Field(default="", max_length=64)
     ssh_host: str = ""
     ssh_port: int = Field(default=22, ge=1, le=65535)
     ssh_username: str = ""

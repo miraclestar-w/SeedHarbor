@@ -474,7 +474,7 @@ const ZH_TO_EN = {
   '电子书': 'E-books',
   '有声': 'Audiobooks',
   '站庆日期': 'Anniversary',
-  '🎂 近期站庆': '🎂 Upcoming Anniversaries',
+  '近期站庆': 'Upcoming Anniversaries',
   '近期站庆提醒': 'Upcoming Site Anniversaries',
   '今天站庆': 'Anniversary Today',
   '综合': 'General',
@@ -521,8 +521,8 @@ const PATTERNS = [
   [/^同步 (.+)$/, (_, t) => 'Synced ' + t],
   [/^批量修改 (.+) 的 Tracker$/, (_, s) => `Batch Edit Trackers · ${s}`],
   [/^(今天站庆|\d+ 天后站庆)(?: · (\d+) 周年)?$/, (_, d, y) => (d==='今天站庆'?'Anniversary Today':`Anniversary in ${parseInt(d,10)} ${parseInt(d,10)===1?'day':'days'}`)+(y?` · ${y} years`:'')],
-  [/^🎂 (\d+)天后$/, (_, d) => `🎂 ${d}d`],
-  [/^🎂 今天$/, () => '🎂 Today'],
+  [/^站庆 (\d+)天后$/, (_, d) => `Anniversary ${d}d`],
+  [/^站庆 今天$/, () => 'Anniversary Today'],
 ];
 
 function normalizeLang(value) {

@@ -901,7 +901,7 @@
       if (sequence !== probeSequence) return;
       if (res && res.supported) {
         if (wrap) wrap.classList.remove('hidden');
-        if (box) box.textContent = `✅ ${res.summary || '当前环境支持极速免校验模式'}`;
+        if (box) box.textContent = `${res.summary || '当前环境支持极速免校验模式'}`;
         const dEl = document.querySelector('#transfer-tr-config-dir');
         const sEl = document.querySelector('#transfer-tr-stop-cmd');
         const stEl = document.querySelector('#transfer-tr-start-cmd');
@@ -1124,7 +1124,16 @@
       let hashes = [];
       try { hashes = JSON.parse(btn.dataset.hashes || '[]'); } catch { hashes = []; }
       if (!hashes.length) return;
-      if (!window.confirm(`确认从源 qBittorrent 移除这 ${hashes.length} 个已迁移并暂停的旧任务吗？（仅移除任务，绝不删除硬盘文件）`)) return;
+      const ok = typeof quiConfirm === 'function'
+        ? await quiConfirm({
+            title: '移除已迁移的旧任务',
+            message: `确认从源 qBittorrent 移除这 ${hashes.length} 个已迁移并暂停的旧任务吗？`,
+            note: '仅移除下载器任务记录，绝不删除硬盘上的物理文件。',
+            confirmText: '确认移除',
+            danger: true,
+          })
+        : window.confirm(`确认从源 qBittorrent 移除这 ${hashes.length} 个已迁移并暂停的旧任务吗？（仅移除任务，绝不删除硬盘文件）`);
+      if (!ok) return;
       btn.disabled = true;
       try {
         const started = reportStart;

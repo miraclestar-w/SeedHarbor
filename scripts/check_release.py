@@ -14,6 +14,8 @@ RUNTIME = {
     'qbclean/static/treemap.js', 'qbclean/static/settings-tools.js', 'qbclean/static/tools.css',
     'qbclean/server.py', 'qbclean/runtime.py', 'qbclean/desktop.py', 'qbclean/desktop_check.py', 'qbclean/remote.py', 'qbclean/remote_windows.py',
     'qbclean/api/__init__.py', 'qbclean/api/updates.py', 'qbclean/api/diagnostics.py', 'qbclean/api/history.py',
+    'qbclean/client_hub.py', 'qbclean/poster_cache.py', 'qbclean/log_buffer.py',
+    'qbclean/static/client-manager.js', 'qbclean/static/qui-theme.css', 'qbclean/static/manifest.json',
     'qbclean/static/ui-state.js', 'qbclean/static/index.html', 'qbclean/static/app.js', 'qbclean/static/tokens.css',
     'qbclean/static/icons.svg', 'qbclean/static/help.html', 'qbclean/static/help.css',
     'qbclean/static/vendor/tabulator-6.7.1.min.js', 'qbclean/static/vendor/tabulator-6.7.1.min.css',
@@ -37,7 +39,7 @@ SOURCE = DOCUMENTATION | {
     'scripts/build_desktop.py', 'scripts/desktop_entry.py', 'packaging/desktop.spec', 'docs/DESKTOP.md',
 }
 PRIVATE = {'.local', '.venv', '.venv-native', '.pytest_cache', '.hypothesis', '__pycache__', '.git', 'node_modules'}
-CREDENTIAL_FILES = {'credentials.enc', '.credentials.key'}
+CREDENTIAL_FILES = {'credentials.enc', '.credentials.key', 'site-credentials.enc', 'site-accounts.json'}
 SECRET_MARKERS = (
     re.compile(rb'-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----'),
     re.compile(rb'\bgh[pousr]_[A-Za-z0-9]{30,}\b'),

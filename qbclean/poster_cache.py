@@ -3,11 +3,13 @@ import base64
 from collections import OrderedDict
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import tempfile
 import threading
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -19,6 +21,8 @@ _MAX_DISK_FILES = 2000
 _NEG_TTL = 3600.0 * 12
 _POS_TTL = 86400.0 * 30
 _MAX_IMAGE_BYTES = 512 * 1024
+_ALLOWED_IMAGE_HOSTS = ('doubanio.com', 'media-amazon.com', 'ssl-images-amazon.com', 'imdb.com')
+_ALLOWED_IMAGE_TYPES = frozenset({'image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'})
 
 _lock = threading.Lock()
 _cache: OrderedDict[tuple[str, str], tuple[float, dict]] = OrderedDict()
@@ -56,16 +60,30 @@ def _read_disk(key: tuple[str, str], now_wall: float) -> dict | None:
         return None
 
 
+def _is_allowed_image_url(url: str) -> bool:
+    try:
+        parsed = urlparse(str(url or '').strip())
+        if parsed.scheme != 'https':
+            return False
+        host = (parsed.hostname or '').lower().rstrip('.')
+        return bool(host) and any(host == d or host.endswith('.' + d) for d in _ALLOWED_IMAGE_HOSTS)
+    except Exception:
+        return False
+
+
 def _write_disk(key: tuple[str, str], val: dict, ttl: float, now_wall: float) -> None:
+    tmp_name = ''
     try:
         d = _disk_cache_dir()
         p = _disk_path(key)
-        tmp = p.with_suffix('.tmp')
-        tmp.write_text(
-            json.dumps({'exp': now_wall + ttl, 'data': val}, ensure_ascii=False),
-            encoding='utf-8',
-        )
-        tmp.replace(p)
+        with tempfile.NamedTemporaryFile(
+            'w', encoding='utf-8', dir=d, prefix=f'.{p.stem}.', suffix='.tmp', delete=False
+        ) as fh:
+            tmp_name = fh.name
+            json.dump({'exp': now_wall + ttl, 'data': val}, fh, ensure_ascii=False)
+        os.replace(tmp_name, p)
+        tmp_name = ''
+       
         # Lightweight opportunistic pruning if cache grows beyond cap
         files = list(d.glob('*.json'))
         if len(files) > _MAX_DISK_FILES:
@@ -73,7 +91,11 @@ def _write_disk(key: tuple[str, str], val: dict, ttl: float, now_wall: float) ->
             for old in files[:len(files) - _MAX_DISK_FILES]:
                 old.unlink(missing_ok=True)
     except Exception:
-        pass
+        if tmp_name:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
 
 
 def _clean_query(q: str) -> str:
@@ -209,11 +231,18 @@ def lookup_poster(q: str, year: str = '') -> dict:
                     break
             if found and found[0]:
                 img_url, title, hit_year, source = found
+                if not _is_allowed_image_url(img_url):
+                    img_url = ''
                 img_headers = {'Referer': 'https://movie.douban.com/'} if source == 'douban' else {}
-                ir = client.get(img_url, headers=img_headers)
-                if ir.status_code == 200 and 0 < len(ir.content) <= _MAX_IMAGE_BYTES:
+                ir = client.get(img_url, headers=img_headers) if img_url else None
+                if (
+                    ir is not None
+                    and ir.status_code == 200
+                    and _is_allowed_image_url(str(ir.url))
+                    and 0 < len(ir.content) <= _MAX_IMAGE_BYTES
+                ):
                     ctype = (ir.headers.get('content-type') or 'image/jpeg').split(';')[0].strip().lower()
-                    if ctype.startswith('image/'):
+                    if ctype in _ALLOWED_IMAGE_TYPES:
                         b64 = base64.b64encode(ir.content).decode('ascii')
                         result = {
                             'poster': f'data:{ctype};base64,{b64}',

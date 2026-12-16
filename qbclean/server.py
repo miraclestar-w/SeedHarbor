@@ -217,6 +217,7 @@ class State:
         self.filter_presets = read('filter-presets.json', {})
         self.site_profiles = read('site-profiles.json', {})
         self.site_directory = read('site-directory.json', {'revision': '', 'sites': []})
+        self.site_accounts = read('site-accounts.json', {'accounts': {}, 'checkins': {}})
         self.profile_group_settings = read('profile-groups.json', {})
         self.release_mappings = read('release-groups.json', {})
         self.directory_ledger = read('directory-ledger.json', {})
@@ -259,7 +260,19 @@ class State:
 
 
 state = State()
-app = FastAPI(title="SeedHarbor · 泊种", docs_url=None, redoc_url=None, openapi_url=None)
+from contextlib import asynccontextmanager
+
+_client_hub = None
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    yield
+    if _client_hub is not None:
+        _client_hub.close()
+
+
+app = FastAPI(title="SeedHarbor · 泊种", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 
 
 @app.middleware('http')
@@ -1710,10 +1723,12 @@ app.include_router(connection_routes.create_router(
 app.include_router(catalog_routes.create_router(
     current_state=lambda: state, data_directory=DATA, idle_required=idle_required,
     save=save, apply_label_matches=apply_label_matches))
-app.include_router(torrent_routes.create_router(
+_torrent_router = torrent_routes.create_router(
     current_state=lambda: state, idle_required=idle_required, data_view=data,
     store_snapshot=store_snapshot, qb_factory=lambda: QBClient,
-    tr_factory=lambda: TransmissionClient))
+    tr_factory=lambda: TransmissionClient)
+_client_hub = getattr(_torrent_router, 'client_hub', None)
+app.include_router(_torrent_router)
 app.include_router(notification_routes.create_router(
     current_state=lambda: state, settings_writable_required=settings_writable_required,
     save=save, save_notification_secret=lambda url: credentials.save_notification_secret(DATA, url)))
@@ -1721,3 +1736,53 @@ app.include_router(transfer_routes.create_router(
     current_state=lambda: state, idle_required=idle_required, start_job=start_job,
     data_view=data, save=save, qb_factory=lambda: QBClient,
     tr_factory=lambda: TransmissionClient))
+
+from .api.site_ops import register_site_ops_routes as _register_site_ops_routes
+from .api.plugins import register_plugin_routes as _register_plugin_routes
+from .plugin_center import PluginCenter as _PluginCenter
+
+_site_ops_router = _register_site_ops_routes(
+    app,
+    current_state=lambda: state,
+    data_dir=lambda: DATA,
+    save_json=save,
+    settings_writable_required=settings_writable_required,
+    idle_required=idle_required,
+    qb_factory=lambda: QBClient,
+    tr_factory=lambda: TransmissionClient,
+)
+
+
+def _plugin_bark_notify(title: str, body: str) -> None:
+    try:
+        cfg = state.notifications
+        url = str(getattr(cfg, 'bark_url', '') or '').strip().rstrip('/')
+        if not getattr(cfg, 'bark_enabled', False) or not url:
+            return
+        payload = {'title': title, 'body': body, 'group': getattr(cfg, 'bark_group', '') or 'SeedHarbor'}
+        sound = getattr(cfg, 'bark_sound', '')
+        if sound:
+            payload['sound'] = sound
+        httpx.post(url, json=payload, timeout=10.0)
+    except Exception:
+        pass
+
+
+_plugin_center = _PluginCenter(
+    current_state=lambda: state,
+    data_dir=lambda: DATA,
+    read_json=read,
+    save_json=save,
+    run_checkin=_site_ops_router.ops['checkin'],
+    run_sync=_site_ops_router.ops['sync'],
+    run_search=_site_ops_router.ops['search'],
+    run_push=_site_ops_router.ops['push'],
+    client_hub_getter=lambda: _client_hub,
+    notify_bark=_plugin_bark_notify,
+)
+_register_plugin_routes(
+    app,
+    plugin_center=_plugin_center,
+    settings_writable_required=settings_writable_required,
+)
+_plugin_center.start_scheduler()

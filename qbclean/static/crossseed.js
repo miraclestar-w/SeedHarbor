@@ -400,6 +400,6 @@ function bindCrossSeed(){
  on('#cross-clear-sticky','click',()=>{if(busy)return;crossSelected.clear();resourceSelectionChanged();});
  on('#cross-clear-hidden','click',()=>{if(busy)return;const visible=new Set(crossRows().map(g=>g.id));crossSelected=new Set([...crossSelected].filter(id=>visible.has(id)));resourceSelectionChanged();});
  on('#cross-preview-tasks','click',()=>previewSelection(false,resourceSelection()));on('#cross-preview-files','click',()=>previewSelection(true,resourceSelection()));
- document.addEventListener('click',e=>{for(const m of $$('details.action-menu[open]')){if(!m.contains(e.target)||e.target.closest('.action-menu-list button'))m.open=false;}});
+ document.addEventListener('click',e=>{for(const m of $$('details.action-menu[open],#cross-site-numeric[open]')){if(!m.contains(e.target)||e.target.closest('.action-menu-list button'))m.open=false;}});
  if(typeof initKeepOptimizerEvents==='function')initKeepOptimizerEvents();
 }

@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
+import os
+import tempfile
 import threading
 import time
 
@@ -150,6 +152,8 @@ def _match_status(r: dict, key: str) -> bool:
         return r['upspeed'] > 0 or r['dlspeed'] > 0
     if key == 'dead':
         return r.get('error_kind') == 'dead'
+    if key == 'local_error':
+        return r['error_code'] == 3
     if key == 'error':
         return r['error_code'] != 0
     return True
@@ -172,7 +176,7 @@ class ClientSyncHub:
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='client-hub')
+        self._pool: ThreadPoolExecutor | None = None
 
         # Persistent sessions + config signatures
         self._qb_sig = None
@@ -200,6 +204,7 @@ class ClientSyncHub:
         self._last_config = None
         self._last_access = 0.0
         self._poller_started = False
+        self._stop_event = threading.Event()
         self._warm_saved_at = 0.0
         self._warm_cfg_hash = ''
         self._load_warm_disk()
@@ -237,6 +242,7 @@ class ClientSyncHub:
         if (now - self._warm_saved_at) < 30.0:
             return
         self._warm_saved_at = now
+        tmp_name = ''
         try:
             with self._lock:
                 payload = {
@@ -248,11 +254,24 @@ class ClientSyncHub:
                     'tr_items': self._tr_items,
                 }
             p = self._warm_cache_path()
-            tmp = p.with_suffix('.tmp')
-            tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
-            tmp.replace(p)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                'w', encoding='utf-8', dir=p.parent, prefix='.client-hub-warm.', suffix='.tmp', delete=False
+            ) as fh:
+                tmp_name = fh.name
+                try:
+                    os.chmod(tmp_name, 0o600)
+                except OSError:
+                    pass
+                json.dump(payload, fh, ensure_ascii=False)
+            os.replace(tmp_name, p)
+            tmp_name = ''
         except Exception:
-            pass
+            if tmp_name:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
 
     def _qb_signature(self, config):
         return (
@@ -348,8 +367,9 @@ class ClientSyncHub:
                     'dl_limit_kib': int(self._qb_server_state.get('dl_rate_limit') or 0) // 1024,
                     'up_limit_kib': int(self._qb_server_state.get('up_rate_limit') or 0) // 1024,
                 }
+                qb_label = (getattr(config, 'qb_name', '') or '').strip() or 'qBittorrent'
                 meta = {
-                    'id': 'qb', 'name': 'qBittorrent', 'kind': 'qb', 'online': True,
+                    'id': 'qb', 'name': qb_label, 'kind': 'qb', 'online': True,
                     'count': len(items), 'upspeed': c_up, 'dlspeed': c_dl,
                     'alt_speed': lim['alt_enabled'], 'limits': lim,
                 }
@@ -427,8 +447,9 @@ class ClientSyncHub:
 
                 c_up = sum(x['upspeed'] for x in items.values())
                 c_dl = sum(x['dlspeed'] for x in items.values())
+                tr_label = (getattr(config, 'transmission_name', '') or '').strip() or 'Transmission'
                 meta = {
-                    'id': 'transmission', 'name': 'Transmission', 'kind': 'transmission', 'online': True,
+                    'id': 'transmission', 'name': tr_label, 'kind': 'transmission', 'online': True,
                     'count': len(items), 'upspeed': c_up, 'dlspeed': c_dl,
                     'alt_speed': self._tr_limits.get('alt_enabled', False), 'limits': dict(self._tr_limits),
                 }
@@ -443,10 +464,16 @@ class ClientSyncHub:
                 }
                 return {}, meta, f'Transmission：{exc}'
 
+    def _get_pool(self) -> ThreadPoolExecutor:
+        if self._pool is None:
+            self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='client-hub')
+        return self._pool
+
     def sync_now(self, config, *, force_full: bool = False):
         with self._sync_lock:
-            f_qb = self._pool.submit(self._sync_qb, config, force_full)
-            f_tr = self._pool.submit(self._sync_tr, config, force_full)
+            pool = self._get_pool()
+            f_qb = pool.submit(self._sync_qb, config, force_full)
+            f_tr = pool.submit(self._sync_tr, config, force_full)
             qb_items, qb_meta, qb_err = f_qb.result()
             tr_items, tr_meta, tr_err = f_tr.result()
             errors = [e for e in (qb_err, tr_err) if e]
@@ -475,13 +502,28 @@ class ClientSyncHub:
         with self._lock:
             if self._poller_started:
                 return
+            self._stop_event.clear()
             self._poller_started = True
             t = threading.Thread(target=self._poll_loop, name='client-hub-poller', daemon=True)
             t.start()
 
+    def close(self):
+        """Stop background poller, close persistent downloader sessions, and release worker pool."""
+        self._stop_event.set()
+        with self._lock:
+            self._poller_started = False
+        with self._sync_lock:
+            self._close_qb()
+            self._close_tr()
+            pool, self._pool = self._pool, None
+        if pool is not None:
+            try:
+                pool.shutdown(wait=False, cancel_futures=True)
+            except Exception:
+                pass
+
     def _poll_loop(self):
-        while True:
-            time.sleep(self._poll_interval)
+        while not self._stop_event.wait(self._poll_interval):
             cfg = self._last_config
             if cfg is None:
                 continue
@@ -556,8 +598,19 @@ class ClientSyncHub:
         self.ensure_fresh(config, force=force)
         want = str(client_id or 'all').strip().lower()
 
+        qb_label = (getattr(config, 'qb_name', '') or '').strip() or 'qBittorrent'
+        tr_label = (getattr(config, 'transmission_name', '') or '').strip() or 'Transmission'
         with self._lock:
-            clients = [c for c in (self._qb_client_meta, self._tr_client_meta) if c is not None]
+            clients = []
+            for c in (self._qb_client_meta, self._tr_client_meta):
+                if c is None:
+                    continue
+                item = dict(c)
+                if item.get('id') == 'qb':
+                    item['name'] = qb_label
+                elif item.get('id') == 'transmission':
+                    item['name'] = tr_label
+                clients.append(item)
             errors = list(self._errors)
             synced_at = self._synced_at
             if want == 'qb':
@@ -570,7 +623,7 @@ class ClientSyncHub:
         # Single-pass facet + summary aggregation over base_rows
         st_counts = {
             'all': len(base_rows), 'seeding': 0, 'downloading': 0, 'active': 0,
-            'paused': 0, 'checking': 0, 'dead': 0, 'error': 0,
+            'paused': 0, 'checking': 0, 'local_error': 0, 'dead': 0, 'error': 0,
         }
         trackers: dict[str, int] = {}
         tags_map: dict[str, int] = {}
@@ -582,10 +635,12 @@ class ClientSyncHub:
 
         for r in base_rows:
             bkt = r['bucket']
-            if bkt in st_counts:
+            if bkt in st_counts and bkt != 'error':
                 st_counts[bkt] += 1
             if r['upspeed'] > 0 or r['dlspeed'] > 0:
                 st_counts['active'] += 1
+            if r['error_code'] == 3:
+                st_counts['local_error'] += 1
             if r.get('error_kind') == 'dead':
                 st_counts['dead'] += 1
             if r['error_code'] != 0:
@@ -704,8 +759,19 @@ class ClientSyncHub:
 
     def widget_summary(self, config) -> dict:
         self.ensure_fresh(config, force=False)
+        qb_label = (getattr(config, 'qb_name', '') or '').strip() or 'qBittorrent'
+        tr_label = (getattr(config, 'transmission_name', '') or '').strip() or 'Transmission'
         with self._lock:
-            clients = [c for c in (self._qb_client_meta, self._tr_client_meta) if c is not None]
+            clients = []
+            for c in (self._qb_client_meta, self._tr_client_meta):
+                if c is None:
+                    continue
+                item = dict(c)
+                if item.get('id') == 'qb':
+                    item['name'] = qb_label
+                elif item.get('id') == 'transmission':
+                    item['name'] = tr_label
+                clients.append(item)
             all_rows = list(self._qb_items.values()) + list(self._tr_items.values())
         return {
             'total': len(all_rows),

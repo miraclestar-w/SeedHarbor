@@ -68,7 +68,7 @@ const annivBox=$('#upcoming-anniversaries');
 if(annivBox){
  const upcoming=(data?.sites||[]).filter(visibleStorageSite).map(site=>({site,info:anniversaryInfo(stationProfile(site))})).filter(x=>x.info?.soon).sort((a,b)=>a.info.days-b.info.days);
  annivBox.classList.toggle('hidden',!upcoming.length);
- annivBox.innerHTML=upcoming.length?`<span class="anniv-title">近期站庆</span><div class="anniv-list">${upcoming.map(({site,info})=>`<button type="button" class="anniv-chip" data-site-detail="${esc(site.id)}">${siteIcon(site)}<strong>${esc(site.name)}</strong><span>${anniversaryLabel(info)}</span></button>`).join('')}</div>`:'';
+ annivBox.innerHTML=upcoming.length?`<span class="anniv-title qui-ico-btn"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#cake"></use></svg><span>近期站庆</span></span><div class="anniv-list">${upcoming.map(({site,info})=>`<button type="button" class="anniv-chip" data-site-detail="${esc(site.id)}">${siteIcon(site)}<strong>${esc(site.name)}</strong><span>${anniversaryLabel(info)}</span></button>`).join('')}</div>`:'';
 }
 const sites=(data?.sites||[]).filter(visibleStorageSite).sort((a,b)=>siteAmount(b)-siteAmount(a)).slice(0,6);$('#site-chart').innerHTML=sites.length?sites.map(s=>`<button class="overview-site" data-open-site="${esc(s.id)}"><div>${siteIcon(s)}<span>${esc(s.name)}</span></div><strong class="${capacityClass(siteAmount(s))}">${siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s))}</strong><small>${number(s.count)} 个任务 · ${number(s.tracker_count)} 个地址</small></button>`).join(''):'<div class="empty">刷新统计后显示站点占用。</div>';$('#readiness').textContent=!data?'待连接下载器':!data.files_complete?'已读取统计。下一步：点击右上角「同步并扫描明细」，建立文件引用关系。':!data.disk_scanned?'任务明细已完整，可开始清理或核对磁盘占用。':'';$('#readiness').classList.toggle('hidden',Boolean(data?.files_complete&&data?.disk_scanned));if(typeof renderOverviewRedesign==='function')renderOverviewRedesign();}
 function openMapping(id){
@@ -133,7 +133,7 @@ function renderSites(refreshMetadata=true){
   const amountText=siteAmount(s)==null&&s.storage_coverage?.unmeasured?'未统计':occupancyText(siteAmount(s));
   const bonusText=s.bonus&&Number(s.bonus.total_b)>0?`${Number(s.bonus.total_b).toFixed(1)}/h`:'';
   const barTip=`独占 ${occupancyText(siteAmount(s)==null?null:storage?.exclusive)} · 共享 ${occupancyText(siteAmount(s)==null?null:storage?.shared)}`;
-  return `<button type="button" class="station-card" data-site-card="${esc(s.id)}" data-site-detail="${esc(s.id)}" aria-label="查看 ${esc(s.name)}，关联占用 ${amountText}"><span class="station-card-heading">${siteIcon(s)}<strong title="${esc([s.name,...s.aka].join(' · '))}">${esc(s.name)}</strong>${!s.recognized?'<span class="ui-pill warn">待确认</span>':profileBadge(s)}</span><span class="station-card-space"><strong>${amountText}</strong>${bonusText?`<small class="station-card-bonus">${bonusText}</small>`:''}</span><span class="station-usage-bar ${storage?.allocated?'':'unscanned'}" title="${esc(barTip)}" role="img" aria-label="${esc(barTip)}"><i data-exclusive-percent="${ratio}"></i></span><span class="station-card-counts"><span><b>${number(s.count)}</b> 任务</span><span>独占 <b>${storage?.allocated?Math.round(ratio)+'%':'—'}</b></span>${anniv?.soon?`<span class="site-anniv-tag">🎂 ${anniv.days===0?'今天':anniv.days+'天后'}</span>`:''}</span></button>`;
+  return `<button type="button" class="station-card" data-site-card="${esc(s.id)}" data-site-detail="${esc(s.id)}" aria-label="查看 ${esc(s.name)}，关联占用 ${amountText}"><span class="station-card-heading">${siteIcon(s)}<strong title="${esc([s.name,...s.aka].join(' · '))}">${esc(s.name)}</strong>${!s.recognized?'<span class="ui-pill warn">待确认</span>':profileBadge(s)}</span><span class="station-card-space"><strong>${amountText}</strong>${bonusText?`<small class="station-card-bonus">${bonusText}</small>`:''}</span><span class="station-usage-bar ${storage?.allocated?'':'unscanned'}" title="${esc(barTip)}" role="img" aria-label="${esc(barTip)}"><i data-exclusive-percent="${ratio}"></i></span><span class="station-card-counts"><span><b>${number(s.count)}</b> 任务</span><span>独占 <b>${storage?.allocated?Math.round(ratio)+'%':'—'}</b></span>${anniv?.soon?`<span class="site-anniv-tag qui-ico-btn"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#cake"></use></svg><span>${anniv.days===0?'今天':anniv.days+'天后'}</span></span>`:''}</span></button>`;
  }).join(''):'<div class="empty">当前筛选下没有站点。</div>';
  $$('#site-cards [data-exclusive-percent]').forEach(el=>{el.style.width=Math.max(0,Math.min(100,Number(el.dataset.exclusivePercent)||0))+'%';});
  renderSiteSaveState();
@@ -330,11 +330,11 @@ async function removeConnection(key){
  const field=key==='nas'?'ssh_enabled':key+'_enabled';
  if(form.elements[field])form.elements[field].checked=false;
  if(key==='nas'){
-  for(const n of ['ssh_host','ssh_username','ssh_password','ssh_key','ssh_fingerprint'])if(form.elements[n])form.elements[n].value='';
+  for(const n of ['ssh_name','ssh_host','ssh_username','ssh_password','ssh_key','ssh_fingerprint'])if(form.elements[n])form.elements[n].value='';
   if(form.elements.ssh_port)form.elements.ssh_port.value='22';
   $('#ssh-result')?.classList.add('hidden');
  }else{
-  for(const n of [key+'_url',key+'_username',key+'_password'])if(form.elements[n])form.elements[n].value='';
+  for(const n of [key+'_name',key+'_url',key+'_username',key+'_password'])if(form.elements[n])form.elements[n].value='';
  }
  renderConnectionOptions();
  await connectionAction(async()=>{toast('已移除连接设置。');});

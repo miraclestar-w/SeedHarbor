@@ -148,7 +148,7 @@ async function refreshOverviewInstances(force=false){
     <div><span>任务数</span><strong>${number(c.count||0)}</strong></div>
     <div><span>上传</span><strong class="client-speed up">↑ ${fmt(c.upspeed)}</strong></div>
     <div><span>下载</span><strong class="client-speed dl">↓ ${fmt(c.dlspeed)}</strong></div>
-    <div><span>备用限速</span><strong>${c.alt_speed?'已开启':'关闭'}</strong></div>
+    <div><span>限速模式</span><strong class="qui-ico-btn"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#${c.alt_speed?'turtle':'rabbit'}"></use></svg><span>${c.alt_speed?'备用限速':'全速'}</span></strong></div>
    </div>
   </div>`).join('');
   box.innerHTML=summaryCard+clientCards;
@@ -304,7 +304,7 @@ function nextExtraId(prefix,list){
 function drawExtraConnectionCards(){
  const box=$('#extra-connection-cards');if(!box)return;
  const dlHtml=extraDlDraft.map((d,idx)=>`<article class="panel connection-card" data-extra-dl="${idx}">
-  <div class="connection-card-heading"><span class="service-icon ${d.kind==='transmission'?'tr':'qb'}">${d.kind==='transmission'?'TR':'qB'}</span><div><h2>${esc(d.name||(d.kind==='transmission'?'Transmission':'qBittorrent')+' · '+d.id)}</h2><span class="settings-status">${d.enabled?'已启用':'已停用'}</span></div><button type="button" class="text-button connection-remove" data-remove-extra-dl="${idx}">移除</button></div>
+  <div class="connection-card-heading"><span class="service-icon ${d.kind==='transmission'?'tr':'qb'}"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#${d.kind==='transmission'?'dl-tr':'dl-qb'}"></use></svg></span><div><h2 data-extra-dl-title>${esc(d.name||(d.kind==='transmission'?'Transmission':'qBittorrent')+' · '+d.id)}</h2><span class="settings-status">${d.enabled?'已启用':'已停用'}</span></div><button type="button" class="text-button connection-remove" data-remove-extra-dl="${idx}">移除</button></div>
   <div class="form-grid">
    <label>显示名称<input data-dl-field="name" value="${esc(d.name||'')}" placeholder="例如：客厅 qB / 盒子 TR"></label>
    <label class="switch-label host-toggle"><input type="checkbox" data-dl-field="enabled" ${d.enabled?'checked':''}>参与同步与统计</label>
@@ -315,7 +315,7 @@ function drawExtraConnectionCards(){
   <div class="connection-card-actions"><button type="button" class="button primary" data-save-extra>保存</button><button type="button" class="button secondary" data-test-extra-dl="${idx}">测试连接</button></div>
  </article>`).join('');
  const sshHtml=extraSshDraft.map((h,idx)=>`<article class="panel connection-card" data-extra-ssh="${idx}">
-  <div class="connection-card-heading"><span class="service-icon nas"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#server"></use></svg></span><div><h2>${esc(h.name||'SSH 主机 · '+h.id)}</h2><span class="settings-status">${h.enabled?'已保存':'已停用'}</span></div><button type="button" class="text-button connection-remove" data-remove-extra-ssh="${idx}">移除</button></div>
+  <div class="connection-card-heading"><span class="service-icon nas"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#server"></use></svg></span><div><h2 data-extra-ssh-title>${esc(h.name||'SSH 主机 · '+h.id)}</h2><span class="settings-status">${h.enabled?'已保存':'已停用'}</span></div><button type="button" class="text-button connection-remove" data-remove-extra-ssh="${idx}">移除</button></div>
   <div class="form-grid">
    <label>主机名称<input data-ssh-field="name" value="${esc(h.name||'')}" placeholder="例如：备用 NAS / 矿渣主机"></label>
    <label class="switch-label host-toggle"><input type="checkbox" data-ssh-field="enabled" ${h.enabled?'checked':''}>启用</label>
@@ -327,6 +327,7 @@ function drawExtraConnectionCards(){
   <div class="connection-card-actions"><button type="button" class="button primary" data-save-extra>保存</button><button type="button" class="button secondary" data-test-extra-ssh="${idx}">测试 SSH</button><button type="button" class="text-button" data-promote-extra-ssh="${idx}">设为主扫描 NAS</button></div>
  </article>`).join('');
  box.innerHTML=(dlHtml+sshHtml)||'<p class="muted extra-host-empty">暂无额外的下载器或 SSH 主机。</p>';
+ if(typeof renderConnectionHealth==='function')renderConnectionHealth();
 }
 
 function syncDraftsFromDom(){
@@ -355,6 +356,18 @@ function collectExtraConnections(){
 }
 
 function initExtraConnectionEvents(){
+ on('#connection-form','input',e=>{
+  if(e.target.matches('[name="qb_name"],[name="transmission_name"],[name="ssh_name"]')){
+   if(typeof syncConnectionCardTitles==='function')syncConnectionCardTitles();
+   if(typeof renderConnectionHealth==='function')renderConnectionHealth();
+  }else if(e.target.matches('[data-dl-field="name"],[data-ssh-field="name"]')){
+   syncDraftsFromDom();
+   const card=e.target.closest('.connection-card');
+   const h2=card?.querySelector('[data-extra-dl-title],[data-extra-ssh-title]');
+   if(h2)h2.textContent=e.target.value.trim()||h2.textContent;
+   if(typeof renderConnectionHealth==='function')renderConnectionHealth();
+  }
+ });
  on('.extra-connections-block','click',e=>{
   const add=e.target.closest('[data-add-extra]');
   if(add){

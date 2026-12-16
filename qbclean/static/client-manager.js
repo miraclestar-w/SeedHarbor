@@ -134,8 +134,8 @@ function syncAutoRefreshBtn() {
   btn.setAttribute('aria-pressed', String(clientAutoEnabled));
   btn.classList.toggle('active-toggle', clientAutoEnabled);
   const sp = btn.querySelector('span');
-  if (sp) sp.textContent = clientAutoEnabled ? '自动刷新: 3s' : '自动刷新: 关';
-  else btn.textContent = clientAutoEnabled ? '自动刷新: 3s' : '自动刷新: 关';
+  if (sp) sp.textContent = clientAutoEnabled ? '3s' : '关';
+  else btn.textContent = clientAutoEnabled ? '3s' : '关';
 }
 
 function ensureClientAutoRefresh() {
@@ -200,8 +200,7 @@ async function refreshClientTorrents(showToast = false, silent = false, force = 
   const seq = ++clientRequestSeq;
   clientLoading = true;
   const btn = $('#client-refresh-btn');
-  const btnSpan = btn?.querySelector('span');
-  if (btn && !silent) { btn.disabled = true; if (btnSpan) btnSpan.textContent = '刷新中…'; else btn.textContent = '刷新中…'; }
+  if (btn && !silent) { btn.disabled = true; btn.classList.add('is-spinning'); }
   try {
     const res = await api(buildClientQuery(force));
     if (seq !== clientRequestSeq) return;
@@ -226,7 +225,7 @@ async function refreshClientTorrents(showToast = false, silent = false, force = 
   } finally {
     if (seq === clientRequestSeq) {
       clientLoading = false;
-      if (btn) { btn.disabled = false; if (btnSpan) btnSpan.textContent = '刷新'; else btn.textContent = '刷新'; }
+      if (btn) { btn.disabled = false; btn.classList.remove('is-spinning'); }
     }
   }
 }
@@ -280,6 +279,7 @@ function renderFilterSidebar() {
       { id: 'active', label: '正在传输', count: stCounts.active || 0, dot: 'active' },
       { id: 'paused', label: '已暂停', count: stCounts.paused || 0, dot: 'muted' },
       { id: 'checking', label: '校验中', count: stCounts.checking || 0, dot: 'warn' },
+      { id: 'local_error', label: '本地错误', count: stCounts.local_error || 0, dot: 'err' },
       { id: 'dead', label: '站方死种', count: stCounts.dead || 0, dot: 'err' },
       { id: 'error', label: '全部异常 / 提示', count: stCounts.error || 0, dot: 'warn' },
     ];
@@ -357,8 +357,8 @@ function renderStatusBar() {
   const scEl = $('#client-status-counts');
   const dlEl = $('#client-speed-dl');
   const upEl = $('#client-speed-up');
-  if (cEl) cEl.textContent = `筛选 ${number(filteredTotal)} / ${number(baseTotal)} 个任务`;
-  if (sEl) sEl.textContent = `体积 ${bytes(size)}`;
+  if (cEl) cEl.textContent = `${number(filteredTotal)} / ${number(baseTotal)}`;
+  if (sEl) sEl.textContent = bytes(size);
   if (scEl) scEl.textContent = `做种 ${number(s.seeding || 0)} · 下载 ${number(s.downloading || 0)} · 暂停 ${number(s.paused || 0)} · 异常 ${number(s.error || 0)}`;
   if (dlEl) dlEl.textContent = `↓ ${formatSpeed(dl)}`;
   if (upEl) upEl.textContent = `↑ ${formatSpeed(up)}`;
@@ -378,10 +378,29 @@ function renderStatusBar() {
     const anyAlt = scope.some(c => c.alt_speed);
     altBtn.setAttribute('aria-pressed', String(anyAlt));
     altBtn.classList.toggle('active', anyAlt);
+    const useEl = altBtn.querySelector('use');
+    if (useEl) useEl.setAttribute('href', `/static/icons.svg#${anyAlt ? 'turtle' : 'rabbit'}`);
     const sp = altBtn.querySelector('span');
-    if (sp) sp.textContent = anyAlt ? '备用限速: 开' : '限速: 关';
-    else altBtn.textContent = anyAlt ? '备用限速: 开' : '限速: 关';
+    if (sp) sp.textContent = anyAlt ? '限速' : '全速';
+    else altBtn.textContent = anyAlt ? '限速' : '全速';
   }
+}
+
+function syncHeaderSelectAllCheckbox() {
+  const hdrBox = $('#client-header-check');
+  if (!hdrBox) return;
+  const rows = clientData?.torrents || [];
+  if (!rows.length) {
+    hdrBox.checked = false;
+    hdrBox.indeterminate = false;
+    return;
+  }
+  let hits = 0;
+  for (const r of rows) {
+    if (clientSelected.has(r.hash)) hits++;
+  }
+  hdrBox.checked = hits === rows.length;
+  hdrBox.indeterminate = hits > 0 && hits < rows.length;
 }
 
 function renderClientActionBar() {
@@ -390,11 +409,17 @@ function renderClientActionBar() {
   const clearBtn = $('#client-clear-sel');
   if (!bar || !label) return;
   const n = clientSelected.size;
-  label.textContent = n > 0 ? `已选 ${number(n)} 个任务` : '勾选任务可批量操作 · 单击行查看下方详情';
+  const wasHidden = bar.classList.contains('hidden');
+  bar.classList.toggle('hidden', n === 0);
+  label.textContent = `已选 ${number(n)} 项`;
   if (clearBtn) clearBtn.classList.toggle('hidden', n === 0);
   bar.querySelectorAll('[data-client-action], #client-batch-tags, #client-batch-move').forEach(btn => {
     btn.disabled = n === 0;
   });
+  syncHeaderSelectAllCheckbox();
+  if (wasHidden !== (n === 0) && clientTableReady && clientTableBuilt && clientTable) {
+    setTimeout(() => clientTable.redraw(true), 30);
+  }
 }
 
 function findCrossSeedSiblings(r) {
@@ -551,32 +576,59 @@ function renderClientDetailsBody(r) {
     : '';
   const media = parsePtMediaInfo(r.name);
   const specs = [media.year, media.seasonEp, media.res, media.src, media.codec, media.hdr, media.grp ? '@' + media.grp : ''].filter(Boolean);
-  const mediaStrip = `
-    <div class="qui-media-strip">
-      <div class="qui-media-main">
-        <strong>${esc(media.title)}</strong>
-        <div class="qui-media-badges">${specs.map(x => `<span class="client-tag">${esc(x)}</span>`).join('')}</div>
-      </div>
-      <div class="qui-media-links">
-        <a href="${media.douban}" target="_blank" rel="noopener noreferrer">豆瓣 ↗</a>
-        <a href="${media.tmdb}" target="_blank" rel="noopener noreferrer">TMDB ↗</a>
-        <a href="${media.imdb}" target="_blank" rel="noopener noreferrer">IMDb ↗</a>
-      </div>
-    </div>
-  `;
   body.innerHTML = `
     ${errInline}
-    ${mediaStrip}
-    <dl class="qui-bottom-grid">
-      <div><dt>进度与状态</dt><dd><span class="client-state-pill ${st.cls}">${esc(st.text)}</span> ${pct >= 99.95 ? '100%' : pct.toFixed(1) + '%'}</dd></div>
-      <div><dt>体积</dt><dd>${bytes(r.size)}</dd></div>
-      <div><dt>已上传 / 分享率</dt><dd>${bytes(r.uploaded)} · <span class="${ratioClass(r.ratio)}">${Number(r.ratio || 0).toFixed(2)}×</span></dd></div>
-      <div><dt>实时速度</dt><dd>↑ ${formatSpeed(r.upspeed)} / ↓ ${formatSpeed(r.dlspeed)}</dd></div>
-      <div><dt>主站点</dt><dd><span class="qui-trk-cell">${trackerIconHtml(r.tracker)}<span>${esc(trackerDisplayLabel(r.tracker))}</span></span></dd></div>
-      <div><dt>添加时间</dt><dd>${esc(addedStr)}</dd></div>
-      <div class="span-2"><dt>保存路径</dt><dd class="mono">${esc(r.save_path || '—')}</dd></div>
-      <div class="span-2"><dt>标签</dt><dd><div class="qui-detail-tags">${tagsHtml}</div></dd></div>
-    </dl>
+    <div class="qui-gen-hero">
+      <div class="qui-gen-kpi">
+        <span>状态</span>
+        <strong><span class="client-state-pill ${st.cls}">${esc(st.text)}</span> <em>${pct >= 99.95 ? '100%' : pct.toFixed(1) + '%'}</em></strong>
+      </div>
+      <div class="qui-gen-kpi">
+        <span>体积</span>
+        <strong>${bytes(r.size)}</strong>
+      </div>
+      <div class="qui-gen-kpi">
+        <span>分享率 / 已上传</span>
+        <strong><em class="${ratioClass(r.ratio)}">${Number(r.ratio || 0).toFixed(2)}×</em> <small>${bytes(r.uploaded)}</small></strong>
+      </div>
+      <div class="qui-gen-kpi">
+        <span>实时速率</span>
+        <strong><span class="client-speed up">↑ ${formatSpeed(r.upspeed)}</span> <span class="client-speed dl">↓ ${formatSpeed(r.dlspeed)}</span></strong>
+      </div>
+      <div class="qui-gen-kpi">
+        <span>主站点</span>
+        <strong><span class="qui-trk-cell">${trackerIconHtml(r.tracker)}<span>${esc(trackerDisplayLabel(r.tracker))}</span></span></strong>
+      </div>
+    </div>
+    <div class="qui-gen-kv">
+      <div class="qui-gen-row span-2">
+        <span class="qui-gen-k">影视</span>
+        <div class="qui-gen-v qui-gen-media-inline">
+          <strong class="qui-gen-media-title">${esc(media.title)}</strong>
+          ${specs.map(x => `<span class="client-tag">${esc(x)}</span>`).join('')}
+          <span class="qui-media-links">
+            <a href="${media.douban}" target="_blank" rel="noopener noreferrer">豆瓣 ↗</a>
+            <a href="${media.tmdb}" target="_blank" rel="noopener noreferrer">TMDB ↗</a>
+            <a href="${media.imdb}" target="_blank" rel="noopener noreferrer">IMDb ↗</a>
+          </span>
+        </div>
+      </div>
+      <div class="qui-gen-row span-2">
+        <span class="qui-gen-k">保存路径</span>
+        <div class="qui-gen-v qui-gen-path-v">
+          <code class="mono" title="${esc(r.save_path || '')}">${esc(r.save_path || '—')}</code>
+          <button type="button" class="text-button qui-ico-btn" data-detail-copy="path" title="复制保存路径"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#copy"></use></svg><span>复制</span></button>
+        </div>
+      </div>
+      <div class="qui-gen-row">
+        <span class="qui-gen-k">标签</span>
+        <div class="qui-gen-v"><div class="qui-detail-tags">${tagsHtml}</div></div>
+      </div>
+      <div class="qui-gen-row">
+        <span class="qui-gen-k">添加时间</span>
+        <div class="qui-gen-v mono">${esc(addedStr)}</div>
+      </div>
+    </div>
   `;
 }
 
@@ -641,10 +693,19 @@ function hidePosterZoom() {
   if (z) z.classList.add('hidden');
 }
 
+function safePosterSrc(src) {
+  const s = String(src || '').trim();
+  return /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s) ? s : '';
+}
+
 function showPosterZoom(imgEl, cardEl) {
-  if (!imgEl || !imgEl.src) return;
+  const safeSrc = safePosterSrc(imgEl && imgEl.src);
+  if (!safeSrc) return;
   const z = ensurePosterZoomEl();
-  z.innerHTML = `<img src="${imgEl.src}" alt="${esc(imgEl.alt || '')}">`;
+  const zoomImg = document.createElement('img');
+  zoomImg.src = safeSrc;
+  zoomImg.alt = imgEl.alt || '';
+  z.replaceChildren(zoomImg);
   z.classList.remove('hidden');
   const cr = cardEl.getBoundingClientRect();
   const zw = z.offsetWidth || 240;
@@ -743,6 +804,7 @@ function positionMediaHoverBeside(el, nameEl, fallbackY = 0) {
 
 function scheduleShowMediaHover(nameEl, rowData, fallbackY = 0) {
   if (!nameEl || !rowData || !rowData.name) return;
+  if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
   clearTimeout(mediaHoverHideTimer);
   clearTimeout(mediaHoverShowTimer);
   const immediate = Boolean(mediaHoverHash && mediaHoverHash !== rowData.hash);
@@ -756,8 +818,9 @@ function scheduleShowMediaHover(nameEl, rowData, fallbackY = 0) {
     const specs = [m.year, m.seasonEp, m.res, m.src, m.codec, m.hdr, m.grp ? '@' + m.grp : ''].filter(Boolean);
     const cacheKey = `${String(m.title || '').toLowerCase()}|${m.year || ''}`;
     const cached = mediaPosterCache.get(cacheKey);
-    const posterHtml = cached?.poster
-      ? `<img class="qui-media-poster-img" src="${cached.poster}" alt="${esc(m.title)}">`
+    const cachedSrc = safePosterSrc(cached?.poster);
+    const posterHtml = cachedSrc
+      ? `<img class="qui-media-poster-img" src="${esc(cachedSrc)}" alt="${esc(m.title)}">`
       : `<div class="qui-media-poster-fallback"><span>${esc(m.res || m.year || 'PT')}</span><small>${esc(m.title.slice(0, 6))}</small></div>`;
     el.innerHTML = `
       <div class="qui-media-poster-wrap">${posterHtml}</div>
@@ -782,9 +845,16 @@ function scheduleShowMediaHover(nameEl, rowData, fallbackY = 0) {
       const seq = ++mediaHoverReqSeq;
       fetchMediaPoster(m.title, m.year).then(res => {
         if (seq !== mediaHoverReqSeq || el.classList.contains('hidden') || mediaHoverHash !== rowData.hash) return;
-        if (res?.poster) {
+        const safeSrc = safePosterSrc(res?.poster);
+        if (safeSrc) {
           const wrap = el.querySelector('.qui-media-poster-wrap');
-          if (wrap) wrap.innerHTML = `<img class="qui-media-poster-img" src="${res.poster}" alt="${esc(res.title || m.title)}">`;
+          if (wrap) {
+            const img = document.createElement('img');
+            img.className = 'qui-media-poster-img';
+            img.src = safeSrc;
+            img.alt = res.title || m.title || '';
+            wrap.replaceChildren(img);
+          }
           if (res.title) {
             const tEl = el.querySelector('.qui-media-hover-title');
             if (tEl && res.title !== m.title) tEl.textContent = `${res.title} · ${m.title}`;
@@ -893,7 +963,36 @@ function ensureClientTable(initialRows = []) {
         field: 'hash',
         width: 34,
         hozAlign: 'center',
+        headerHozAlign: 'center',
         headerSort: false,
+        titleFormatter: () => {
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.id = 'client-header-check';
+          box.className = 'client-row-check';
+          box.title = '全选 / 取消全选本页';
+          box.setAttribute('aria-label', '全选本页任务');
+          box.addEventListener('click', e => {
+            e.stopPropagation();
+            const rows = clientData?.torrents || [];
+            if (box.checked) {
+              for (const r of rows) clientSelected.add(r.hash);
+            } else {
+              for (const r of rows) clientSelected.delete(r.hash);
+            }
+            if (clientTableReady && clientTableBuilt && clientTable) {
+              clientTable.getRows('visible').forEach(r => {
+                const h = r.getData()?.hash;
+                const sel = clientSelected.has(h);
+                r.getElement().classList.toggle('cross-selected-row', sel);
+                const cb = r.getElement().querySelector('input[type="checkbox"]');
+                if (cb) cb.checked = sel;
+              });
+            }
+            renderClientActionBar();
+          });
+          return box;
+        },
         formatter: cell => {
           const h = cell.getValue();
           return `<input type="checkbox" class="client-row-check" data-hash="${esc(h)}"${clientSelected.has(h) ? ' checked' : ''} aria-label="选择任务">`;
@@ -1148,6 +1247,34 @@ function renderClientView() {
   renderClientActionBar();
 }
 
+function quiConfirm({ title = '确认操作', message = '', note = '', confirmText = '确认', danger = false } = {}) {
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = val => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const dlg = $('#dialog');
+    if (typeof modal !== 'function' || !dlg) {
+      finish(window.confirm(message));
+      return;
+    }
+    modal(title, `<div class="qui-confirm-body">
+      <p>${esc(message)}</p>
+      ${note ? `<p class="muted">${esc(note)}</p>` : ''}
+      <div class="actions">
+        <button type="button" class="button secondary" id="qui-confirm-cancel">取消</button>
+        <button type="button" class="button ${danger ? 'danger' : 'primary'}" id="qui-confirm-ok">${esc(confirmText)}</button>
+      </div>
+    </div>`, 'qui-confirm-dialog');
+    const onClose = () => { dlg.removeEventListener('close', onClose); finish(false); };
+    dlg.addEventListener('close', onClose);
+    on('#qui-confirm-cancel', 'click', () => { dlg.close(); finish(false); });
+    on('#qui-confirm-ok', 'click', () => { finish(true); dlg.close(); });
+  });
+}
+
 async function runClientBatchAction(action, overrideHashes = null) {
   const hashes = overrideHashes || [...clientSelected];
   if (!hashes.length) return toast('请先勾选要操作的任务');
@@ -1159,7 +1286,14 @@ async function runClientBatchAction(action, overrideHashes = null) {
     delete_task: '仅移除任务（保留硬盘文件）',
   };
   if (action === 'delete_task') {
-    if (!window.confirm(`确认仅移除所选 ${hashes.length} 个下载器任务吗？（绝不删除硬盘文件）`)) return;
+    const ok = await quiConfirm({
+      title: '移除下载器任务',
+      message: `确认仅移除所选 ${number(hashes.length)} 个下载器任务吗？`,
+      note: '仅从下载器移除任务记录，绝不删除硬盘上的物理文件。',
+      confirmText: '确认移除',
+      danger: true,
+    });
+    if (!ok) return;
   }
   try {
     const res = await api('client/action', {
@@ -1203,9 +1337,9 @@ const QB_PREF_SECTIONS = {
   speed: [
     { key: 'dl_limit_kib', label: '全局下载限速 (KiB/s，0 不限)', type: 'int', virtual: true },
     { key: 'up_limit_kib', label: '全局上传限速 (KiB/s，0 不限)', type: 'int', virtual: true },
-    { key: 'alt_dl_kib', label: '🐢 备用下载限速 (KiB/s)', type: 'int', virtual: true },
-    { key: 'alt_up_kib', label: '🐢 备用上传限速 (KiB/s)', type: 'int', virtual: true },
-    { key: 'alt_enabled', label: '当前启用 🐢 备用限速模式', type: 'bool', virtual: true },
+    { key: 'alt_dl_kib', label: '备用下载限速 (KiB/s)', icon: 'turtle', type: 'int', virtual: true },
+    { key: 'alt_up_kib', label: '备用上传限速 (KiB/s)', icon: 'turtle', type: 'int', virtual: true },
+    { key: 'alt_enabled', label: '当前启用备用限速模式', icon: 'turtle', type: 'bool', virtual: true },
     { key: 'limit_utp_rate', label: '对 uTP 协议应用速度限制', type: 'bool' },
     { key: 'limit_tcp_overhead', label: '对传输协议开销应用限速', type: 'bool' },
     { key: 'limit_lan_peers', label: '对局域网节点应用速度限制', type: 'bool' },
@@ -1285,9 +1419,9 @@ const TR_PREF_SECTIONS = {
     { key: 'speed_limit_down', label: '全局下载限速 (KiB/s)', type: 'int' },
     { key: 'speed_limit_up_enabled', label: '启用全局上传限速', type: 'bool' },
     { key: 'speed_limit_up', label: '全局上传限速 (KiB/s)', type: 'int' },
-    { key: 'alt_speed_enabled', label: '当前启用 🐢 备用限速模式', type: 'bool' },
-    { key: 'alt_speed_down', label: '🐢 备用下载限速 (KiB/s)', type: 'int' },
-    { key: 'alt_speed_up', label: '🐢 备用上传限速 (KiB/s)', type: 'int' },
+    { key: 'alt_speed_enabled', label: '当前启用备用限速模式', icon: 'turtle', type: 'bool' },
+    { key: 'alt_speed_down', label: '备用下载限速 (KiB/s)', icon: 'turtle', type: 'int' },
+    { key: 'alt_speed_up', label: '备用上传限速 (KiB/s)', icon: 'turtle', type: 'int' },
     { key: 'alt_speed_time_enabled', label: '启用定时切换备用限速', type: 'bool' },
     { key: 'alt_speed_time_begin', label: '定时开始 (距 0:00 分钟数)', type: 'int' },
     { key: 'alt_speed_time_end', label: '定时结束 (距 0:00 分钟数)', type: 'int' },
@@ -1366,19 +1500,20 @@ async function openInstanceSettingsModal() {
 
   const renderField = (p, f) => {
     const val = currentVal(p, f);
+    const ico = f.icon ? `<svg class="ui-icon qui-field-ico" aria-hidden="true"><use href="/static/icons.svg#${esc(f.icon)}"></use></svg>` : '';
     if (f.type === 'bool') {
-      return `<label class="switch-label${f.wide ? ' wide' : ''}"><input type="checkbox" data-pref-key="${esc(f.key)}" data-pref-type="bool"${val ? ' checked' : ''}><span>${esc(f.label)}</span></label>`;
+      return `<label class="qui-toggle-card"><span class="qui-toggle-label">${ico}${esc(f.label)}</span><input type="checkbox" class="qui-switch" data-pref-key="${esc(f.key)}" data-pref-type="bool"${val ? ' checked' : ''}></label>`;
     }
     if (f.type === 'select') {
       const opts = (f.options || []).map(([ov, ol]) => `<option value="${esc(ov)}"${String(val) === String(ov) ? ' selected' : ''}>${esc(ol)}</option>`).join('');
       const sampleType = typeof (f.options?.[0]?.[0]) === 'number' ? 'int' : 'text';
-      return `<label class="${f.wide ? 'wide' : ''}"><span>${esc(f.label)}</span><select data-pref-key="${esc(f.key)}" data-pref-type="${sampleType}">${opts}</select></label>`;
+      return `<label class="qui-field${f.wide ? ' wide' : ''}"><span class="qui-field-lbl">${ico}${esc(f.label)}</span><select data-pref-key="${esc(f.key)}" data-pref-type="${sampleType}">${opts}</select></label>`;
     }
     if (f.type === 'int' || f.type === 'float') {
       const step = f.type === 'float' ? '0.1' : '1';
-      return `<label class="${f.wide ? 'wide' : ''}"><span>${esc(f.label)}</span><input type="number" step="${step}" data-pref-key="${esc(f.key)}" data-pref-type="${f.type}" value="${esc(val ?? '')}"></label>`;
+      return `<label class="qui-field${f.wide ? ' wide' : ''}"><span class="qui-field-lbl">${ico}${esc(f.label)}</span><input type="number" step="${step}" data-pref-key="${esc(f.key)}" data-pref-type="${f.type}" value="${esc(val ?? '')}"></label>`;
     }
-    return `<label class="${f.wide ? 'wide' : ''}"><span>${esc(f.label)}</span><input type="text" data-pref-key="${esc(f.key)}" data-pref-type="text" value="${esc(val ?? '')}"></label>`;
+    return `<label class="qui-field${f.wide ? ' wide' : ''}"><span class="qui-field-lbl">${ico}${esc(f.label)}</span><input type="text" data-pref-key="${esc(f.key)}" data-pref-type="text" value="${esc(val ?? '')}"></label>`;
   };
 
   const renderRawTable = p => {
@@ -1397,7 +1532,7 @@ async function openInstanceSettingsModal() {
       if (ro || (v !== null && typeof v === 'object')) {
         ctrl = `<code class="qui-raw-readonly">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</code>`;
       } else if (typeof orig === 'boolean') {
-        ctrl = `<input type="checkbox" data-pref-key="${esc(k)}" data-pref-type="bool"${v ? ' checked' : ''}>`;
+        ctrl = `<input type="checkbox" class="qui-switch" data-pref-key="${esc(k)}" data-pref-type="bool"${v ? ' checked' : ''}>`;
       } else if (typeof orig === 'number') {
         const t = Number.isInteger(orig) ? 'int' : 'float';
         ctrl = `<input type="number" step="${t === 'float' ? 'any' : '1'}" data-pref-key="${esc(k)}" data-pref-type="${t}" value="${esc(v)}">`;
@@ -1439,6 +1574,8 @@ async function openInstanceSettingsModal() {
       ['advanced', `高级与全部 (${totalCount})`],
     ].map(([id, lbl]) => `<button type="button" class="${activeTab === id ? 'active' : ''}" data-inst-cat-tab="${id}">${esc(lbl)}</button>`).join('');
 
+    const inputFields = fields.filter(f => f.type !== 'bool');
+    const boolFields = fields.filter(f => f.type === 'bool');
     $('#dialog-body').innerHTML = `
       <div class="qui-inst-modal">
         <div class="qui-inst-top-bars">
@@ -1446,10 +1583,11 @@ async function openInstanceSettingsModal() {
           <div class="filter-tabs qui-inst-cat-tabs">${catTabs}</div>
         </div>
         <form id="qui-inst-pref-form" class="qui-inst-form">
-          <div class="form-grid qui-inst-grid">
-            ${fields.map(f => renderField(p, f)).join('')}
+          <div class="qui-inst-scroll">
+            ${inputFields.length ? `<div class="qui-inst-section-title">参数配置</div><div class="qui-inst-fields">${inputFields.map(f => renderField(p, f)).join('')}</div>` : ''}
+            ${boolFields.length ? `<div class="qui-inst-section-title">开关选项</div><div class="qui-inst-toggles">${boolFields.map(f => renderField(p, f)).join('')}</div>` : ''}
+            ${activeTab === 'advanced' ? renderRawTable(p) : ''}
           </div>
-          ${activeTab === 'advanced' ? renderRawTable(p) : ''}
           <div class="qui-inst-modal-foot">
             <button type="button" id="qui-inst-goto-conn" class="text-button">修改连接地址与账号密码 →</button>
             <div class="actions">
@@ -1518,14 +1656,33 @@ async function openInstanceSettingsModal() {
 function initClientManager() {
   const pageEl = $('#page-client');
   if (!pageEl) return;
+  const setClientFilterOpen = open => {
+    const sb = $('#client-filter-sidebar');
+    const btn = $('#client-filter-toggle');
+    const bd = $('#client-filter-backdrop');
+    if (!sb) return;
+    sb.classList.toggle('hidden', !open);
+    if (btn) btn.setAttribute('aria-pressed', String(Boolean(open)));
+    if (bd) bd.classList.toggle('hidden', !(open && typeof window !== 'undefined' && window.innerWidth <= 800));
+    if (clientTableReady && clientTable) setTimeout(() => clientTable.redraw(true), 40);
+  };
+
+  if (typeof window !== 'undefined' && window.innerWidth <= 800) {
+    setClientFilterOpen(false);
+  }
 
   on('#client-filter-toggle', 'click', () => {
     const sb = $('#client-filter-sidebar');
-    const btn = $('#client-filter-toggle');
     if (!sb) return;
-    const hidden = sb.classList.toggle('hidden');
-    if (btn) btn.setAttribute('aria-pressed', String(!hidden));
-    if (clientTableReady && clientTable) setTimeout(() => clientTable.redraw(true), 40);
+    setClientFilterOpen(sb.classList.contains('hidden'));
+  });
+  on('#client-filter-close', 'click', () => setClientFilterOpen(false));
+  on('#client-filter-backdrop', 'click', () => setClientFilterOpen(false));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && typeof window !== 'undefined' && window.innerWidth <= 800) {
+      const sb = $('#client-filter-sidebar');
+      if (sb && !sb.classList.contains('hidden')) setClientFilterOpen(false);
+    }
   });
 
   on('#client-instance-tabs', 'click', e => {

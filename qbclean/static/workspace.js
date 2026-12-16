@@ -34,6 +34,36 @@ function renderSshFingerprint(){
  if(text)text.textContent=fp?'已信任主机指纹：'+fp:'首次连接时自动记录主机指纹';
  if(reset)reset.classList.toggle('hidden',!fp);
 }
+function serviceDisplayName(key){
+ const form=$('#connection-form');
+ const field=key==='nas'?'ssh_name':key+'_name';
+ const def=key==='qb'?'qBittorrent':key==='transmission'?'Transmission':'NAS';
+ const v=(form?.elements?.[field]?.value||connectionConfig?.[field]||'').trim();
+ return v||def;
+}
+function configuredDownloaders(){
+ const list=[];
+ if(isServiceAdded('qb')){
+  list.push({key:'qb',kind:'qb',icon:'dl-qb',label:serviceDisplayName('qb'),url:typeof downloaderWebUiUrl==='function'?downloaderWebUiUrl('qb'):''});
+ }
+ if(isServiceAdded('transmission')){
+  list.push({key:'transmission',kind:'transmission',icon:'dl-tr',label:serviceDisplayName('transmission'),url:typeof downloaderWebUiUrl==='function'?downloaderWebUiUrl('transmission'):''});
+ }
+ const extras=(typeof extraDlDraft!=='undefined'&&Array.isArray(extraDlDraft)&&extraDlDraft.length)?extraDlDraft:(connectionConfig?.extra_downloaders||[]);
+ for(const d of extras){
+  if(!d||!d.enabled||!String(d.url||'').trim())continue;
+  const kind=d.kind==='transmission'?'transmission':'qb';
+  const def=kind==='transmission'?'Transmission':'qBittorrent';
+  list.push({key:d.id,kind,icon:kind==='transmission'?'dl-tr':'dl-qb',label:String(d.name||'').trim()||`${def} · ${d.id}`,url:String(d.url||'').trim()});
+ }
+ return list;
+}
+function syncConnectionCardTitles(){
+ for(const key of ['qb','transmission','nas']){
+  const h2=$('#settings-'+key+'-title');
+  if(h2)h2.textContent=serviceDisplayName(key);
+ }
+}
 function renderConnectionOptions(){
  const form=$('#connection-form');if(!form)return;
  let any=false;
@@ -52,6 +82,7 @@ function renderConnectionOptions(){
   }
  }
  $('#connection-empty')?.classList.toggle('hidden',any);
+ syncConnectionCardTitles();
  renderSshFingerprint();
  renderConnectionHealth();
 }
@@ -97,8 +128,9 @@ function renderConnectionHealth(){
   const added=isServiceAdded(name);any||=added;
   const v=connectionHealth?.[name],d=connectionDisplay(v),time=v?.checked_at?new Date(v.checked_at*1000).toLocaleTimeString('zh-CN',{hour12:false}):'—';
   if(connectionCheckPending&&!['disabled','unconfigured'].includes(d.state)){d.state='checking';d.label='检查中';}
-  const html=`<strong>${name==='qb'?'qB':name==='transmission'?'TR':'NAS'}</strong><span>${d.label}</span>`;
-  const details=[`${name==='qb'?'qBittorrent':name==='transmission'?'Transmission':'NAS'} · ${d.label}`,v?.detail];
+  const displayName=serviceDisplayName(name);
+  const html=`<strong>${esc(displayName)}</strong><span>${d.label}</span>`;
+  const details=[`${displayName} · ${d.label}`,v?.detail];
   if(v?.checked_at&&v.status!=='disabled')details.push('检查于 '+new Date(v.checked_at*1000).toLocaleString('zh-CN')+(v.latency_ms!=null?' · 耗时 '+number(v.latency_ms)+' ms':''));
   if(v?.last_success&&d.state!=='online')details.push('最近连通 '+new Date(v.last_success*1000).toLocaleString('zh-CN'));
   details.push('连接状态不代表缓存已同步；点击重新检查');
@@ -128,21 +160,18 @@ function renderConnectionHealth(){
  const recheck=$('#connection-recheck');if(recheck){recheck.disabled=connectionCheckPending||busy;recheck.textContent=connectionCheckPending?'检查中…':'检查连接';}
  const instWrap=$('#sidebar-instances');
  if(instWrap){
-  const downloaders=[
-   {key:'qb',mark:'qB',label:'qBittorrent'},
-   {key:'transmission',mark:'TR',label:'Transmission'},
-  ].filter(x=>isServiceAdded(x.key));
+  const downloaders=configuredDownloaders();
   if(!downloaders.length){
    instWrap.innerHTML='<button type="button" class="sidebar-instance-empty" data-go="settings">＋ 添加下载器</button>';
   }else{
    let html='';
    if(downloaders.length>1){
-    html+=`<div class="sidebar-instance-row"><button type="button" class="sidebar-instance-btn" data-instance-open="all" title="查看全部下载器实时任务"><span class="instance-mark">ALL</span><span class="instance-meta"><span class="instance-name">全部下载器</span></span></button></div>`;
+    html+=`<div class="sidebar-instance-row"><button type="button" class="sidebar-instance-btn" data-instance-open="all" title="查看全部下载器实时任务"><span class="instance-mark"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#layers"></use></svg></span><span class="instance-meta"><span class="instance-name">全部下载器</span></span></button></div>`;
    }
    for(const item of downloaders){
-    const href=typeof downloaderWebUiUrl==='function'?downloaderWebUiUrl(item.key):'';
+    const href=item.url||'';
     const jump=href?`<a class="sidebar-instance-jump" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="打开 ${esc(item.label)} 原生 WebUI" aria-label="打开 ${esc(item.label)} WebUI">↗</a>`:'';
-    html+=`<div class="sidebar-instance-row"><button type="button" class="sidebar-instance-btn" data-instance-open="${esc(item.key)}" title="管理 ${esc(item.label)} 实时任务"><span class="instance-mark">${esc(item.mark)}</span><span class="instance-meta"><span class="instance-name">${esc(item.label)}</span></span></button>${jump}</div>`;
+    html+=`<div class="sidebar-instance-row"><button type="button" class="sidebar-instance-btn" data-instance-open="${esc(item.key)}" title="管理 ${esc(item.label)} 实时任务"><span class="instance-mark"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#${esc(item.icon)}"></use></svg></span><span class="instance-meta"><span class="instance-name">${esc(item.label)}</span></span></button>${jump}</div>`;
    }
    instWrap.innerHTML=html;
    if(typeof syncSidebarInstanceActive==='function')syncSidebarInstanceActive();

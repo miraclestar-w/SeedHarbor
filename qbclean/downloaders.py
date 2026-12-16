@@ -62,7 +62,10 @@ class DownloaderFleet(TorrentReader):
     def __init__(self, connection, qb_factory=QBClient, transmission_factory=TransmissionClient):
         self.connection = connection
         self.clients = {}
-        self.client_names = {'qb': 'qBittorrent', 'transmission': 'Transmission'}
+        self.client_names = {
+            'qb': (getattr(connection, 'qb_name', '') or '').strip() or 'qBittorrent',
+            'transmission': (getattr(connection, 'transmission_name', '') or '').strip() or 'Transmission',
+        }
         self.confirmed_removed = set()
         try:
             if connection.qb_enabled:
