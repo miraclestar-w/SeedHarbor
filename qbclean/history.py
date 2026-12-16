@@ -1,9 +1,14 @@
 """Human-readable views over existing local execution records and reviewed plans."""
+import hashlib
 import json
 import re
+import threading
 from .engine import storage_estimate
 from .operations import pending
 from .results import space_summary
+
+_TOTALS_LOCK = threading.Lock()
+_TOTALS_MEM_CACHE: dict[str, tuple[str, dict]] = {}
 
 
 def load(path):
@@ -92,11 +97,61 @@ def totals_entry(value):
             'unknown_space_records': int(value['estimated_reclaim'] is None)}
 
 
+def _totals_signature(directory, current=None, running=False):
+    parts = []
+    for pattern in ('execution-*.json', 'plan-*.json'):
+        for p in sorted(directory.glob(pattern)):
+            try:
+                st = p.stat()
+                parts.append(f'{p.name}:{st.st_mtime_ns}:{st.st_size}')
+            except OSError:
+                continue
+    arch = directory / 'history-archived-totals.json'
+    if arch.is_file():
+        try:
+            st = arch.stat()
+            parts.append(f'arch:{st.st_mtime_ns}:{st.st_size}')
+        except OSError:
+            pass
+    if current:
+        parts.append(
+            f"cur:{current.get('plan_id')}:{current.get('checkpoint_at')}:"
+            f"{current.get('status')}:{len(current.get('removed_tasks', (())))}:"
+            f"{len(current.get('deleted_files', (())))}"
+        )
+    parts.append(f'run:{int(bool(running))}')
+    return hashlib.sha256('|'.join(parts).encode('utf-8')).hexdigest()
+
+
 def totals(directory, current=None, running=False):
+    sig = _totals_signature(directory, current, running)
+    dir_key = str(directory)
+    with _TOTALS_LOCK:
+        cached = _TOTALS_MEM_CACHE.get(dir_key)
+        if cached and cached[0] == sig:
+            return dict(cached[1])
+    disk_cache = directory / 'history-totals-cache.json'
+    if not running:
+        disk_obj = load(disk_cache)
+        if disk_obj and disk_obj.get('sig') == sig and isinstance(disk_obj.get('totals'), dict):
+            result = dict(disk_obj['totals'])
+            with _TOTALS_LOCK:
+                _TOTALS_MEM_CACHE[dir_key] = (sig, result)
+            return dict(result)
     entries = dict(load(directory / 'history-archived-totals.json') or {})
     for row in records(directory, current, running):
         value = detail(directory, row['id'], current, running)
         if value:
             entries[row['id']] = totals_entry(value)
-    return {key: sum(entry.get(key, 0) for entry in entries.values()) for key in
-            ('removed_tasks', 'deleted_files', 'removed_directories', 'estimated_reclaim', 'unknown_space_records')}
+    result = {key: sum(entry.get(key, 0) for entry in entries.values()) for key in
+              ('removed_tasks', 'deleted_files', 'removed_directories', 'estimated_reclaim', 'unknown_space_records')}
+    with _TOTALS_LOCK:
+        _TOTALS_MEM_CACHE[dir_key] = (sig, result)
+    if not running:
+        try:
+            tmp = disk_cache.with_suffix('.tmp')
+            tmp.write_text(json.dumps({'sig': sig, 'totals': result}), encoding='utf-8')
+            tmp.replace(disk_cache)
+        except OSError:
+            pass
+    return dict(result)

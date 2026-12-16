@@ -4,7 +4,7 @@
 
 <h1 align="center">SeedHarbor · 泊种</h1>
 
-<p align="center">理清复用做种，留下值得保留的资源。<br><small>Review shared torrents and reclaim disk space with qBittorrent and Transmission.</small></p>
+<p align="center">PT 玩家的一体化做种与下载器辅助工作台。<br><small>All-in-one PT player companion for qBittorrent, Transmission, and NAS.</small></p>
 
 <p align="center">
   <strong>简体中文</strong> · <a href="README.en.md">English</a>
@@ -19,9 +19,9 @@
 
 ---
 
-SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工具**，支持 macOS、Windows 和 Docker。
+SeedHarbor（泊种）是面向 **PT 玩家与 NAS 用户的一体化辅助工作台**，支持 macOS、Windows 和 Docker，同时接管 **qBittorrent 与 Transmission**。
 
-同一批文件在多个 PT 站做种，想精简站点、释放空间，又担心影响其他任务？泊种把共用文件的任务归到一起：**先选想保留的站点，再筛选剩余资源，审核后清理。**
+集 **双端实时下载器管理（类 `qui` 三栏界面）**、**全站魔力性价比分析**、**共享文件去重清理与保留站精简**、**qB → TR 极速免校验转种**、**NAS 空间热力图** 与 **Bark 通知推送** 于一体，一站搞定日常下种、保种、腾盘与迁移。
 
 <p align="center">
   <img src="docs/release-assets/02-resources.png" width="1200" alt="资源列表：选择保留站点后，筛选未被这些站点使用的资源">
@@ -59,7 +59,7 @@ SeedHarbor 是一个按需使用的 **qBittorrent / Transmission 做种整理工
 
 ## 安装
 
-当前最新版本为 **0.2.5 正式版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
+当前最新版本为 **0.3.0 正式版**。桌面安装包见 [Releases](https://github.com/miraclestar-w/SeedHarbor/releases)，Docker 镜像见 [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor)。桌面包的选择与签名状态见 [桌面版说明](docs/DESKTOP.md)。
 
 | 使用方式 | 平台 | 启动方式 |
 | --- | --- | --- |

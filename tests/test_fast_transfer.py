@@ -1,3 +1,5 @@
+from threading import Event
+
 import pytest
 
 from qbclean import fast_transfer, transfer
@@ -91,7 +93,7 @@ class _FakeSSH:
     def batch_stat_torrents(self, specs, *, use_sudo=False):
         return dict(self.stat_results)
 
-    def inject_resume_bundle(self, tr_config_dir, bundle, *, use_sudo=True):
+    def inject_resume_bundle(self, tr_config_dir, bundle, *, use_sudo=True, create_backup=True):
         if self.fail_inject:
             raise RuntimeError('disk full during backup')
         self.injected.extend(bundle)
@@ -235,3 +237,86 @@ def test_fast_transfer_auto_restarts_tr_if_inject_fails():
     assert 'tr start' in ssh_inst.cmds
     assert tr_state.online is True
     assert qb_inst.deleted == []
+
+
+@pytest.mark.parametrize('fault', [
+    'cancel_stat', 'cancel_write', 'cancel_delete', 'cancel_offline', 'cancel_manual_restart',
+    'partial', 'disk_full', 'success',
+])
+def test_fast_transfer_checkpoints_and_cancellation(fault):
+    hashes = [f'{i:040x}' for i in range(301)]
+    tasks = [dict(hash=h, name=h, progress=1, state='uploading', save_path='/dl') for h in hashes]
+    tasks[-1]['state'] = 'pausedUP'
+    conn = Connection(qb_enabled=True, qb_url='http://localhost:8080',
+                      transmission_enabled=True, transmission_url='http://localhost:9091')
+    tr = _FakeTRState()
+    cancel = Event()
+    reports, checkpoints, saved, sizes = [], [], [], []
+
+    class Client(_FakeQB):
+        def delete_tasks(self, batch):
+            if self.deleted and fault == 'partial':
+                raise RuntimeError('second batch failed')
+            super().delete_tasks(batch)
+            if fault == 'cancel_delete':
+                cancel.set()
+
+    class Remote(_FakeSSH):
+        def batch_stat_torrents(self, specs, **kwargs):
+            if fault == 'cancel_stat':
+                cancel.set()
+            return super().batch_stat_torrents(specs, **kwargs)
+
+        def inject_resume_bundle(self, config, bundle, **kwargs):
+            sizes.append(len(bundle))
+            if fault == 'cancel_manual_restart':
+                tr.online = True
+            if fault in ('cancel_write', 'cancel_offline', 'cancel_manual_restart'):
+                cancel.set()
+            return super().inject_resume_bundle(config, bundle, **kwargs)
+
+        def run_cmd(self, cmd, **kwargs):
+            result = super().run_cmd(cmd, **kwargs)
+            if 'start' in cmd:
+                tr.rows = [dict(hash_string=item['hash'], percent_done=1, error=0) for item in self.injected]
+            return result
+
+    qb = Client(conn, tasks, {h: _single_file_torrent(h, 500) for h in hashes})
+    ssh = Remote(tr, {h: {'ok': True, 'mtimes': [123]} for h in hashes}, fail_inject=fault == 'disk_full')
+
+    def run():
+        return fast_transfer.execute_fast_transfer(
+            connection=conn, source_id='qb', target_id='transmission', hashes=hashes,
+            path_rules=[], tr_config_dir='/stub', tr_stop_cmd='tr stop',
+            tr_start_cmd='' if fault in ('cancel_offline', 'cancel_manual_restart') else 'tr start',
+            switch_mode='delete_source', sync_tags=True, sync_category_as_label=True, extra_label='',
+            skip_transferred=True, qb_factory=lambda c: qb, tr_factory=lambda c: _FakeTR(tr),
+            ledger={}, save_ledger=lambda d: saved.append(len(d)), progress=lambda *args: None,
+            ssh_factory=lambda c: ssh, stop_grace_sec=0, cancel_event=cancel,
+            on_report=reports.append, checkpoint=checkpoints.append)
+
+    if fault in ('partial', 'disk_full'):
+        with pytest.raises(RuntimeError, match='second batch|disk full'):
+            run()
+    else:
+        result = run()
+        assert result['summary'] == reports[-1]['summary']
+        assert result['cancelled'] == reports[-1]['cancelled']
+    report = reports[-1]
+    assert tr.online == (fault != 'cancel_offline')
+    assert bool(report['recovery_errors']) == (fault == 'cancel_offline')
+    assert report['cancelled'] == fault.startswith('cancel')
+    assert report['summary']['ok'] == len(qb.deleted)
+    assert set(report['pending_source_hashes']) == set(qb.paused) - set(qb.deleted)
+    if fault == 'cancel_stat':
+        assert not qb.paused and not qb.deleted
+    elif fault in ('partial', 'cancel_delete'):
+        assert saved == [200]
+        assert len(qb.deleted) == 200
+        assert report['originally_paused_hashes'] == [hashes[-1]]
+        assert any(c['removing_hashes'] == hashes[:200] for c in checkpoints)
+    elif fault == 'success':
+        assert sizes == [300, 1]
+        assert saved == [200, 301]
+    else:
+        assert sizes == [300] and not qb.deleted

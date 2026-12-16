@@ -126,6 +126,28 @@ function renderConnectionHealth(){
   if(href)link.href=href;
  }
  const recheck=$('#connection-recheck');if(recheck){recheck.disabled=connectionCheckPending||busy;recheck.textContent=connectionCheckPending?'检查中…':'检查连接';}
+ const instWrap=$('#sidebar-instances');
+ if(instWrap){
+  const downloaders=[
+   {key:'qb',mark:'qB',label:'qBittorrent'},
+   {key:'transmission',mark:'TR',label:'Transmission'},
+  ].filter(x=>isServiceAdded(x.key));
+  if(!downloaders.length){
+   instWrap.innerHTML='<button type="button" class="sidebar-instance-empty" data-go="settings">＋ 添加下载器</button>';
+  }else{
+   let html='';
+   if(downloaders.length>1){
+    html+=`<div class="sidebar-instance-row"><button type="button" class="sidebar-instance-btn" data-instance-open="all" title="查看全部下载器实时任务"><span class="instance-mark">ALL</span><span class="instance-meta"><span class="instance-name">全部下载器</span></span></button></div>`;
+   }
+   for(const item of downloaders){
+    const href=typeof downloaderWebUiUrl==='function'?downloaderWebUiUrl(item.key):'';
+    const jump=href?`<a class="sidebar-instance-jump" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="打开 ${esc(item.label)} 原生 WebUI" aria-label="打开 ${esc(item.label)} WebUI">↗</a>`:'';
+    html+=`<div class="sidebar-instance-row"><button type="button" class="sidebar-instance-btn" data-instance-open="${esc(item.key)}" title="管理 ${esc(item.label)} 实时任务"><span class="instance-mark">${esc(item.mark)}</span><span class="instance-meta"><span class="instance-name">${esc(item.label)}</span></span></button>${jump}</div>`;
+   }
+   instWrap.innerHTML=html;
+   if(typeof syncSidebarInstanceActive==='function')syncSidebarInstanceActive();
+  }
+ }
 }
 async function checkConnections(force=false,service=''){
  if(connectionCheckPending||busy||(!force&&document.hidden))return;

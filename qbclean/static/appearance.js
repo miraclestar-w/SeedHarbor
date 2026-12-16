@@ -1,19 +1,15 @@
 'use strict';
 const appearanceKey='seedharbor.appearance';
 const ACCENT_CHOICES=[
- ['titanium','钛白','默认苹果风','#f5f5f7','#0d0e10'],
- ['teal','港湾青','清透海洋青','#4fd1c5','#062a27'],
- ['blue','深海蓝','经典系统蓝','#5aa9ff','#081c33'],
- ['indigo','靛青蓝','沉稳靛蓝','#818cf8','#13163b'],
- ['purple','星云紫','低饱和紫','#a78bfa','#1b1033'],
- ['pink','绯樱粉','柔和樱粉','#f472b6','#360c22'],
- ['coral','珊瑚红','暖调珊瑚','#fb7185','#380c14'],
- ['orange','日落橙','温暖日落','#fb923c','#331604'],
- ['amber','琥珀金','质感琥珀','#f5b544','#2b1a04'],
- ['sage','松石绿','克制鼠尾草','#6fa388','#0d2419'],
+ ['default','极简黑','qui 默认中性极简风','#fafafa','#09090b'],
+ ['slate','午夜蓝','qui 蓝灰极简主题','#38bdf8','#082f49'],
+ ['emerald','翡翠绿','qui 柔和翡翠主题','#34d399','#052e16'],
+ ['violet','极光紫','qui 深邃紫调主题','#a78bfa','#1e1b4b'],
+ ['amber','琥珀金','qui 暖调琥珀主题','#fbbf24','#451a03'],
+ ['rose','玫瑰红','qui 现代玫瑰主题','#fb7185','#4c0519'],
 ];
 const ACCENT_KEYS=ACCENT_CHOICES.map(x=>x[0]);
-function normalizeAppearance(value){return {theme:['dark','light'].includes(value?.theme)?value.theme:'dark',layout:['compact','comfortable','focus'].includes(value?.layout)?value.layout:'compact',accent:ACCENT_KEYS.includes(value?.accent)?value.accent:'titanium'};}
+function normalizeAppearance(value){return {theme:['dark','light'].includes(value?.theme)?value.theme:'dark',layout:['compact','comfortable','focus'].includes(value?.layout)?value.layout:'compact',accent:ACCENT_KEYS.includes(value?.accent)?value.accent:'default'};}
 function readAppearance(){try{return normalizeAppearance(JSON.parse(localStorage.getItem(appearanceKey)));}catch{return normalizeAppearance();}}
 let appearance=readAppearance();
 function applyAppearance(){

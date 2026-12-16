@@ -43,7 +43,7 @@ async function copyPath(value){
 function editableTarget(target){return Boolean(target?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));}
 function searchShortcut(event){
  if(event.key!=='/'||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||editableTarget(event.target)||document.querySelector('dialog[open]'))return;
- const selector={crossseed:'#cross-task-search',sites:'#site-search',disk:'#disk-search'}[page];
+ const selector={crossseed:'#cross-task-search',sites:'#site-search','site-manager':'#directory-search',disk:'#disk-search'}[page];
  const input=selector&&$(selector);if(!input||input.disabled||!input.getClientRects().length)return;
  event.preventDefault();input.focus();input.select();
 }

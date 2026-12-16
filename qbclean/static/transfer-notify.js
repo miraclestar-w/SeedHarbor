@@ -4,12 +4,27 @@
   let transferEndpoints = { sources: [], targets: [], last_report: null, path_maps: [] };
   let transferPreview = null;
   let transferSelected = new Set();
+  let previewSequence = 0;
+  let probeSequence = 0;
+  let previewLoading = false;
+  let pathRefreshTimer;
+  let previewRules = [];
+  let matchingReady = [];
+  let pageReady = [];
+  let previewPage = 1;
+  let reportPage = 1;
+  let reportItems = [];
+  let retryableHashes = new Set();
+  let reportStart;
+  const cleanedFailed = new Set();
+  const cleanedSource = new Set();
+  let selectionScope = null;
+  let submitting = false;
   let transferContext = { hashes: [], resource_ids: [], site_id: '', label: '' };
   let transferIdleDays = 0;
   let transferDirFilter = '';
   let transferView = 'ready';
   let transferSearchQuery = '';
-  let transferSearchTimer = null;
   let transferPollTimer = null;
 
   function _esc(v) {
@@ -146,7 +161,10 @@
       <input class="transfer-rule-dst" type="text" placeholder="TR 路径前缀，如 /data" value="${_esc(rule.target_prefix || '')}">
       <button type="button" class="text-button transfer-rule-del" aria-label="删除规则">移除</button>
     `;
-    row.querySelector('.transfer-rule-del')?.addEventListener('click', () => row.remove());
+    row.querySelector('.transfer-rule-del')?.addEventListener('click', () => {
+      row.remove();
+      schedulePathPreview();
+    });
     list.appendChild(row);
   }
 
@@ -172,6 +190,8 @@
 
     const sources = transferEndpoints.sources || [];
     const targets = transferEndpoints.targets || [];
+    const source = srcSel.value;
+    const target = dstSel.value;
     srcSel.innerHTML = sources.length
       ? sources.map(s => `<option value="${_esc(s.id)}">${_esc(s.name)} (${_esc(s.url)})</option>`).join('')
       : '<option value="">未启用 qBittorrent</option>';
@@ -179,6 +199,8 @@
       ? targets.map(t => `<option value="${_esc(t.id)}">${_esc(t.name)} (${_esc(t.url)})</option>`).join('')
       : '<option value="">未启用 Transmission</option>';
 
+    if (sources.some(s => s.id === source)) srcSel.value = source;
+    if (targets.some(t => t.id === target)) dstSel.value = target;
     const missing = !sources.length || !targets.length;
     if (emptyNotice) {
       emptyNotice.classList.toggle('hidden', !missing);
@@ -209,6 +231,7 @@
       badge.querySelector('#transfer-clear-scope')?.addEventListener('click', () => {
         transferContext = { hashes: [], resource_ids: [], site_id: '', label: '' };
         renderTransferScopeBadge();
+        runTransferPreview();
       });
     } else {
       badge.classList.add('hidden');
@@ -216,14 +239,55 @@
     }
   }
 
+  function schedulePathPreview() {
+    clearTimeout(pathRefreshTimer);
+    // Invalidate in-flight reads before the debounce interval starts.
+    previewSequence++;
+    previewLoading = true;
+    updateExecuteButtonState();
+    pathRefreshTimer = setTimeout(runTransferPreview, 300);
+  }
+
+  function selectedMatches() {
+    return matchingReady.filter(hash => transferSelected.has(hash));
+  }
+
   function updateExecuteButtonState() {
     const btn = document.querySelector('#transfer-execute-btn');
     if (!btn) return;
-    const n = transferSelected.size;
+    const n = selectedMatches().length;
+    const outside = transferSelected.size - n;
+    const onPage = pageReady.filter(hash => transferSelected.has(hash)).length;
+    const pageCheck = document.querySelector('#transfer-select-all');
+    if (pageCheck) {
+      pageCheck.disabled = !pageReady.length || previewLoading;
+      pageCheck.checked = onPage > 0 && onPage === pageReady.length;
+      pageCheck.indeterminate = onPage > 0 && onPage < pageReady.length;
+    }
+    const selectReady = document.querySelector('#transfer-select-ready');
+    if (selectReady) {
+      selectReady.disabled = !matchingReady.length || previewLoading;
+      selectReady.textContent = `全选匹配项 (${matchingReady.length})`;
+    }
+    const note = document.querySelector('#transfer-selection-info');
+    if (note) {
+      note.textContent = previewLoading ? '正在更新预览…' :
+        `本页已选 ${onPage} 项，合计提交 ${n} 项` + (outside ? `，筛选外 ${outside} 项已排除` : '');
+    }
     const isFast = Boolean(document.querySelector('#transfer-fast-mode')?.checked);
-    btn.disabled = n === 0;
-    const prefix = isFast ? '⚡ 极速免校验转种' : '一键全自动转种';
-    btn.textContent = n > 0 ? `${prefix} (${n} 个)` : prefix;
+    btn.disabled = n === 0 || previewLoading || submitting || Boolean(transferPollTimer);
+    const mode = document.querySelector('#transfer-switch-mode')?.value || 'pause_source';
+    const strategy = {
+      delete_source: ['转种并移除旧任务', 'TR 接管做种，移除 qB 旧任务并保留文件。'],
+      pause_source: ['转种并暂停源任务', 'TR 接管做种，qB 旧任务保留并暂停。'],
+      verify_only: [isFast ? '仅导入' : '仅校验', 'TR 任务保持暂停，qB 保持原状态。'],
+    }[mode];
+    const hint = document.querySelector('#transfer-strategy-info');
+    if (hint) {
+      hint.textContent = (isFast ? '极速模式核对文件大小并重启 TR。' : '校验通过后，') + strategy[1];
+    }
+    const action = (isFast ? '极速' : '') + strategy[0];
+    btn.textContent = submitting ? '提交中…' : action + (n ? ` (${n} 项)` : '');
   }
 
   function renderClientStats() {
@@ -348,17 +412,54 @@
     }
   }
 
+  function pageItems(kind, items, page) {
+    const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const current = Math.max(1, Math.min(page, pages));
+    const start = (current - 1) * PAGE_SIZE;
+    const rows = items.slice(start, start + PAGE_SIZE);
+    const pager = document.querySelector(`#transfer-${kind}-pages`);
+    pager.classList.toggle('hidden', pages === 1);
+    pager.querySelector('span').textContent = `${start + 1}–${start + rows.length} / ${items.length} 项`;
+    pager.querySelector('[data-step="-1"]').disabled = current === 1;
+    pager.querySelector('[data-step="1"]').disabled = current === pages;
+    return { current, rows };
+  }
+
+  // Reuse rows only for the same preview objects. A fresh response replaces their data.
+  function reconcileRows(tbody, items, cells, columns, empty) {
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="${columns}" class="muted">${empty}</td></tr>`;
+      return;
+    }
+    const old = new Map(Array.from(tbody.children, row => [row.transferItem, row]));
+    const wanted = new Set(items);
+    for (const [item, row] of old) {
+      if (!wanted.has(item)) row.remove();
+    }
+    items.forEach((item, index) => {
+      let row = old.get(item);
+      if (!row) {
+        row = document.createElement('tr');
+        row.transferItem = item;
+        row.innerHTML = cells(item);
+      }
+      const atIndex = tbody.children[index];
+      if (atIndex !== row) tbody.insertBefore(row, atIndex || null);
+    });
+  }
+
+  function syncSelection() {
+    document.querySelectorAll('#transfer-preview-tbody .transfer-row-check').forEach(cb => {
+      cb.checked = transferSelected.has(cb.dataset.hash);
+    });
+    updateExecuteButtonState();
+  }
+
   function renderTransferPreview() {
-    const box = document.querySelector('#transfer-preview-box');
+    if (!transferPreview) return;
     const summaryEl = document.querySelector('#transfer-preview-summary');
     const warnEl = document.querySelector('#transfer-preview-warnings');
     const tbody = document.querySelector('#transfer-preview-tbody');
-    if (!box || !summaryEl || !tbody) return;
-
-    if (!transferPreview) {
-      return;
-    }
-    renderClientStats();
     const c = transferPreview.counts || {};
     const pools = getBaseFilteredPools();
     const qbItems = pools.qb;
@@ -367,7 +468,6 @@
     let readyBytes = 0;
     let skipExistsCount = 0;
     let skipCount = 0;
-    const staleLedgerHashes = [];
     for (const item of qbItems) {
       if (item.status === 'ready') {
         readyCount += 1;
@@ -376,7 +476,6 @@
         skipExistsCount += 1;
       } else if (_isSkippedStatus(item.status)) {
         skipCount += 1;
-        if (item.status === 'skip_transferred') staleLedgerHashes.push(item.hash);
       }
     }
     const doneCount = trOnly.length + skipExistsCount;
@@ -388,11 +487,13 @@
 
     const readySize = _bytes(readyBytes);
     const visible = getFilteredViewItems(pools);
+    const staleLedgerHashes = visible.filter(i => i.status === 'skip_transferred').map(i => i.hash);
     const staleBtnHtml = transferView === 'skipped' && staleLedgerHashes.length
       ? `<button type="button" id="transfer-reset-all-ledger" class="button small">一键重置失效账本 (${staleLedgerHashes.length})</button>`
       : '';
     summaryEl.innerHTML = `
-      <span class="transfer-pill tone-ok">当前视图显示 ${visible.length} 个</span>
+      <span class="transfer-pill tone-ok">匹配 ${visible.length} 个</span>
+      <span id="transfer-selection-info" role="status" class="transfer-pill"></span>
       <span class="muted">待转种 ${readyCount} 个（${readySize}） · TR 总计 ${c.in_tr_total || 0} 个 · qB ${_esc(transferPreview.qb_version || '-')}</span>
       ${staleBtnHtml}
     `;
@@ -404,18 +505,10 @@
       warnEl.textContent = warns.join('；');
     }
 
-    const selectAllEl = document.querySelector('#transfer-select-all');
-    const visibleReady = visible.filter(i => i.status === 'ready');
-    if (selectAllEl) {
-      selectAllEl.classList.toggle('hidden', !visibleReady.length);
-      selectAllEl.checked = visibleReady.length > 0 && visibleReady.every(i => transferSelected.has(i.hash));
-    }
-
-    if (!visible.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="muted">当前视图或筛选条件下没有匹配的任务。</td></tr>';
-      updateExecuteButtonState();
-      return;
-    }
+    const { current, rows } = pageItems('preview', visible, previewPage);
+    previewPage = current;
+    matchingReady = visible.filter(i => i.status === 'ready').map(i => i.hash);
+    pageReady = rows.filter(i => i.status === 'ready').map(i => i.hash);
 
     const statusLabels = {
       ready: ['待转种', 'tone-ok'],
@@ -429,9 +522,8 @@
     const srcId = document.querySelector('#transfer-source')?.value || 'qb';
     const srcUrl = (transferEndpoints.sources || []).find(s => s.id === srcId)?.url || '';
 
-    tbody.innerHTML = visible.slice(0, 300).map(item => {
+    reconcileRows(tbody, rows, item => {
       const canSelect = item.status === 'ready';
-      const checked = canSelect && transferSelected.has(item.hash);
       const [label, cls] = statusLabels[item.status] || [item.status, 'tone-muted'];
       const pathText = item.source_path === item.target_path
         ? _esc(item.target_path || '-')
@@ -441,7 +533,7 @@
         ? `<div class="transfer-tags-inline">${displayTags.map(t => `<span class="transfer-tag-chip">${_esc(t)}</span>`).join('')}</div>`
         : '';
       const checkCell = canSelect
-        ? `<input type="checkbox" class="transfer-row-check" data-hash="${_esc(item.hash)}" ${checked ? 'checked' : ''}>`
+        ? `<input type="checkbox" class="transfer-row-check" data-hash="${_esc(item.hash)}" aria-label="选择 ${_esc(item.name || item.hash)}">`
         : '';
       let actionCell = `<span class="transfer-pill ${cls}">${label}</span>`;
       if (item.status === 'skip_transferred') {
@@ -450,38 +542,26 @@
         actionCell = `<span class="transfer-pill ${cls}">${label}</span> <a class="text-button" href="${_esc(srcUrl)}" target="_blank" rel="noopener noreferrer">去 qB ↗</a>`;
       }
       return `
-        <tr>
           <td>${checkCell}</td>
-          <td class="transfer-name-cell"><div class="transfer-name" title="${_esc(item.name)}">${_esc(item.name)}</div><div class="muted transfer-sub">${item.site_name ? _esc(item.site_name) + ' · ' : ''}${_esc(item.reason || '')}</div>${tagsHtml}</td>
+          <td class="transfer-name-cell"><div class="transfer-name" title="${_esc(item.name)}">${_esc(item.name)}</div><div class="muted transfer-sub">${_esc([item.site_name, canSelect ? '' : item.reason].filter(Boolean).join(' · '))}</div>${tagsHtml}</td>
           <td class="num">${_bytes(item.size)}</td>
           <td class="transfer-path-cell" title="${pathText}">${pathText}</td>
           <td>${actionCell}</td>
-        </tr>
       `;
-    }).join('') + (visible.length > 300 ? `<tr><td colspan="5" class="muted">列表仅展示前 300 条，共 ${visible.length} 条；可用上方搜索框或目录筛选快速定位。</td></tr>` : '');
-
-    tbody.querySelectorAll('.transfer-reset-one').forEach(btn => {
-      btn.addEventListener('click', () => resetTransferLedger([btn.dataset.hash]));
-    });
-    tbody.querySelectorAll('.transfer-row-check').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const h = cb.dataset.hash;
-        if (cb.checked) transferSelected.add(h);
-        else transferSelected.delete(h);
-        if (selectAllEl) {
-          selectAllEl.checked = visibleReady.length > 0 && visibleReady.every(i => transferSelected.has(i.hash));
-        }
-        updateExecuteButtonState();
-      });
-    });
-    updateExecuteButtonState();
+    }, 5, '没有匹配的任务');
+    syncSelection();
   }
 
-  function renderTransferReport(report) {
+  function firstPreviewPage() {
+    previewPage = 1;
+    renderTransferPreview();
+    document.querySelector('.transfer-page-table-scroll')?.scrollTo(0, 0);
+  }
+
+  function renderTransferReport(report, preview = null) {
     const box = document.querySelector('#transfer-report-box');
     const summaryEl = document.querySelector('#transfer-report-summary');
     const tbody = document.querySelector('#transfer-report-tbody');
-    const cleanBtn = document.querySelector('#transfer-cleanup-failed-btn');
     if (!box || !summaryEl || !tbody) return;
     if (!report) {
       box.classList.add('hidden');
@@ -489,38 +569,52 @@
     }
     box.classList.remove('hidden');
     const s = report.summary || {};
+    const pending = report.pending_source_hashes || [];
+    const recovery = report.recovery_errors || [];
+    const pausedBefore = new Set(report.originally_paused_hashes || []);
     summaryEl.innerHTML = `
       <span class="transfer-pill tone-ok">成功 ${s.ok || 0}</span>
       <span class="transfer-pill tone-muted">跳过 ${s.skip || 0}</span>
       <span class="transfer-pill tone-danger">校验未通过 ${s.verify_failed || 0}</span>
       <span class="transfer-pill tone-danger">错误 ${s.error || 0}</span>
+      ${report.interrupted ? '<span class="transfer-pill tone-warn">意外中断</span>' : ''}
+      ${pending.length ? `<span class="transfer-pill tone-warn">源任务待核对 ${pending.length} 个</span>` : ''}
+      ${report.pending_tr_hashes?.length ? `<span class="transfer-pill tone-warn">TR 待恢复 ${report.pending_tr_hashes.length} 个</span>` : ''}
+      ${recovery.map(message => `<span class="transfer-pill tone-danger">${_esc(message)}</span>`).join('')}
       ${report.cancelled ? '<span class="transfer-pill tone-warn">已中途取消</span>' : ''}
     `;
 
-    const failedHashes = report.failed_tr_hashes || [];
-    if (cleanBtn) {
-      cleanBtn.classList.toggle('hidden', !failedHashes.length);
-      cleanBtn.dataset.targetId = report.target_id || 'transmission';
-      cleanBtn.dataset.hashes = JSON.stringify(failedHashes);
-      cleanBtn.textContent = `一键清理 TR 失败任务 (${failedHashes.length} 个，不删文件)`;
+    const sameRoute = pending.length && preview && report.source_id === preview.source_id
+      && report.target_id === preview.target_id;
+    const tasks = new Map((sameRoute ? preview.items : []).map(item => [item.hash, item]));
+    const targetOnly = new Map((sameRoute ? preview.transferred_items || [] : []).map(item => [item.hash, item]));
+    const outstanding = pending.map(hash => {
+      const task = tasks.get(hash);
+      const original = pausedBefore.has(hash) ? '原已暂停' : '原在运行';
+      let status = '请核对两端状态';
+      if (task?.status === 'skip_exists') status = '两端均有任务，请核对 TR 做种状态';
+      else if (targetOnly.has(hash)) status = '仅 TR 有任务，请核对加载结果';
+      else if (task?.status === 'ready') status = '仅 qB 有任务，可重试';
+      return { hash, status: 'pending', name: task?.name || targetOnly.get(hash)?.name || hash,
+               message: `${original} · ${status}` };
+    });
+    retryableHashes = new Set(pending.filter(hash => tasks.get(hash)?.status === 'ready'));
+    if (reportStart !== report.started_at) {
+      reportStart = report.started_at;
+      cleanedFailed.clear();
+      cleanedSource.clear();
+      reportPage = 1;
+      document.querySelector('#transfer-report-filter').value = 'all';
+      document.querySelector('#transfer-report-search').value = '';
     }
-    const cleanSrcBtn = document.querySelector('#transfer-cleanup-source-btn');
-    const pausedSourceHashes = report.paused_source_hashes || [];
-    if (cleanSrcBtn) {
-      cleanSrcBtn.classList.toggle('hidden', !pausedSourceHashes.length);
-      cleanSrcBtn.dataset.sourceId = report.source_id || 'qb';
-      cleanSrcBtn.dataset.hashes = JSON.stringify(pausedSourceHashes);
-      cleanSrcBtn.textContent = `一键移除 qB 已停旧任务 (${pausedSourceHashes.length} 个，不删文件)`;
-    }
-
-    const items = report.items || [];
+    reportItems = outstanding.concat(report.items || []);
     const zeroHint = document.querySelector('#transfer-zero-hint');
     if (zeroHint) {
-      const zeroItems = items.filter(i => i.status === 'verify_failed' && Number(i.percent_done || 0) < 0.001);
+      const zeroItems = reportItems.filter(i => i.status === 'verify_failed' && Number(i.percent_done) < 0.001);
       if (zeroItems.length) {
         const sampleDir = String(zeroItems[0].target_path || '').replace(/"/g, '\\"');
         const cmd = sampleDir ? `sudo chmod -R a+rX "${sampleDir}"` : 'sudo chmod -R a+rX "/你的PT目录"';
-        zeroHint.innerHTML = `<div><strong>校验为 0% 常见原因（飞牛 fnOS / 群晖 / Docker）：</strong><br>1. 目标路径映射与 TR 实际目录不一致；<br>2. qB 创建的文件默认仅 qB 账号可读（如 <code>0700</code>），TR 账号无读权限会秒报 0%。可在 NAS SSH 执行 <code>${_esc(cmd)}</code> 后重跑（不改属主、不影响 qB 做种）。</div><button type="button" id="transfer-copy-chmod" class="button small">复制命令</button>`;
+        zeroHint.innerHTML = `<div><strong>校验进度为 0%</strong>　请核对目标路径和 TR 的读取权限。下列命令会递归为所有用户开放目录读取和访问权限。<br><code>${_esc(cmd)}</code></div><button type="button" id="transfer-copy-chmod" class="button small">复制命令</button>`;
         zeroHint.classList.remove('hidden');
         zeroHint.querySelector('#transfer-copy-chmod')?.addEventListener('click', () => {
           navigator.clipboard?.writeText(cmd).then(() => _toast('已复制权限修复命令')).catch(() => _toast(cmd));
@@ -530,15 +624,56 @@
         zeroHint.innerHTML = '';
       }
     }
-    const toneMap = { ok: 'tone-ok', skip: 'tone-muted', verify_failed: 'tone-danger', error: 'tone-danger' };
-    const textMap = { ok: '成功', skip: '跳过', verify_failed: '校验未过', error: '错误' };
-    tbody.innerHTML = items.slice(0, 200).map(item => `
-      <tr>
-        <td><span class="transfer-pill ${toneMap[item.status] || 'tone-muted'}">${textMap[item.status] || item.status}</span></td>
-        <td class="transfer-name-cell"><div class="transfer-name" title="${_esc(item.name)}">${_esc(item.name)}</div></td>
-        <td class="muted">${_esc(item.message || '')}</td>
-      </tr>
-    `).join('');
+    renderReportRows();
+  }
+
+  function updateReportActions(matches) {
+    const report = transferEndpoints.last_report;
+    const hashes = new Set(matches.map(item => item.hash));
+    const failed = (report.failed_tr_hashes || []).filter(hash => hashes.has(hash) && !cleanedFailed.has(hash));
+    const paused = (report.paused_source_hashes || []).filter(hash => hashes.has(hash) && !cleanedSource.has(hash));
+    const clean = document.querySelector('#transfer-cleanup-failed-btn');
+    const source = document.querySelector('#transfer-cleanup-source-btn');
+    clean.classList.toggle('hidden', !failed.length);
+    clean.dataset.targetId = report.target_id || 'transmission';
+    clean.dataset.hashes = JSON.stringify(failed);
+    clean.textContent = `移除 TR 失败任务 (${failed.length} 项，保留文件)`;
+    source.classList.toggle('hidden', !paused.length);
+    source.dataset.sourceId = report.source_id || 'qb';
+    source.dataset.hashes = JSON.stringify(paused);
+    source.textContent = `移除 qB 已停任务 (${paused.length} 项，保留文件)`;
+    const retry = document.querySelector('#transfer-retry');
+    const retryable = [...retryableHashes].filter(hash => hashes.has(hash));
+    retry.classList.toggle('hidden', !retryable.length);
+    retry.textContent = `仅勾选可重试任务 (${retryable.length})`;
+    retry.onclick = () => {
+      transferSelected = new Set(retryable);
+      pruneSelectedToCurrentFilters();
+      syncSelection();
+    };
+  }
+
+  function renderReportRows() {
+    const filter = document.querySelector('#transfer-report-filter').value;
+    const query = document.querySelector('#transfer-report-search').value.trim().toLowerCase();
+    const matches = reportItems.filter(item => {
+      if (filter === 'failed') {
+        if (item.status !== 'error' && item.status !== 'verify_failed') return false;
+      } else if (filter !== 'all' && filter !== item.status) return false;
+      return !query || [item.name, item.hash, item.message].join(' ').toLowerCase().includes(query);
+    });
+    updateReportActions(matches);
+    const { current, rows } = pageItems('report', matches, reportPage);
+    reportPage = current;
+    document.querySelector('#transfer-report-count').textContent = `匹配 ${matches.length} 项`;
+    const toneMap = { pending: 'tone-warn', ok: 'tone-ok', skip: 'tone-muted', verify_failed: 'tone-danger', error: 'tone-danger' };
+    const textMap = { pending: '待核对', ok: '成功', skip: '跳过', verify_failed: '校验未过', error: '错误' };
+    reconcileRows(document.querySelector('#transfer-report-tbody'), rows, item => `
+      <td><span class="transfer-pill ${toneMap[item.status] || 'tone-muted'}">${_esc(textMap[item.status] || item.status)}</span></td>
+      <td class="transfer-name-cell"><div class="transfer-name" title="${_esc(item.name)}">${_esc(item.name)}</div></td>
+      <td class="muted">${_esc(item.message || '')}</td>
+    `, 3, '没有匹配的结果');
+    document.querySelector('.transfer-table-scroll')?.scrollTo(0, 0);
   }
 
   async function resetTransferLedger(hashes) {
@@ -559,6 +694,7 @@
   }
 
   async function runTransferPreview() {
+    clearTimeout(pathRefreshTimer);
     const srcId = document.querySelector('#transfer-source')?.value || 'qb';
     const dstId = document.querySelector('#transfer-target')?.value || 'transmission';
     if (!srcId || !dstId) return;
@@ -566,10 +702,19 @@
     const skipTransferred = Boolean(document.querySelector('#transfer-skip-transferred')?.checked);
     const skipDeadEl = document.querySelector('#transfer-skip-dead');
     const skipDead = skipDeadEl ? Boolean(skipDeadEl.checked) : true;
+    const sequence = ++previewSequence;
+    const rules = collectPathRules();
+    const report = transferEndpoints.last_report;
+    const recovering = report?.pending_source_hashes?.length && report.source_id === srcId && report.target_id === dstId;
+    const scope = JSON.stringify([srcId, dstId, transferContext.hashes, transferContext.resource_ids,
+      transferContext.site_id, recovering ? report.started_at ?? true : null]);
+    previewLoading = true;
+    if (report?.pending_source_hashes?.length) renderTransferReport(report);
+    updateExecuteButtonState();
     const btn = document.querySelector('#transfer-preview-btn');
     if (btn) { btn.disabled = true; btn.textContent = '刷新中…'; }
     try {
-      transferPreview = await api('transfer/preview', {
+      const next = await api('transfer/preview', {
         source_id: srcId,
         target_id: dstId,
         hashes: transferContext.hashes,
@@ -578,17 +723,40 @@
         tag_filter: tagFilter,
         dir_filter: '',
         min_idle_days: 0,
-        path_rules: collectPathRules(),
+        path_rules: rules,
         skip_transferred: skipTransferred,
         skip_dead: skipDead,
       });
+      if (sequence !== previewSequence) return;
+      transferPreview = next;
+      previewRules = rules;
+      renderClientStats();
       renderTransferDirOptions();
-      const pools = getBaseFilteredPools();
-      transferSelected = new Set(pools.qb.filter(i => i.status === 'ready').map(i => i.hash));
+      if (scope !== selectionScope) {
+        selectionScope = scope;
+        transferSelected.clear();
+        previewPage = 1;
+      } else {
+        pruneSelectedToCurrentFilters();
+      }
       renderTransferPreview();
+      renderTransferReport(transferEndpoints.last_report, transferPollTimer ? null : next);
     } catch (err) {
+      if (sequence !== previewSequence) return;
+      transferPreview = null;
+      matchingReady = [];
+      pageReady = [];
+      renderClientStats();
+      document.querySelector('#transfer-preview-pages')?.classList.add('hidden');
+      const summary = document.querySelector('#transfer-preview-summary');
+      const tbody = document.querySelector('#transfer-preview-tbody');
+      if (summary) summary.textContent = '读取失败，请刷新列表';
+      if (tbody) tbody.replaceChildren();
       _toast(err.message || '读取转种列表失败', true);
     } finally {
+      if (sequence !== previewSequence) return;
+      previewLoading = false;
+      updateExecuteButtonState();
       if (btn) { btn.disabled = false; btn.textContent = '↻ 刷新列表'; }
     }
   }
@@ -602,16 +770,23 @@
 
   function startTransferJobPoll() {
     stopTransferPoll();
+    const cancelBtn = document.querySelector('#transfer-cancel-btn');
+    if (cancelBtn) cancelBtn.disabled = false;
     const progBox = document.querySelector('#transfer-progress-box');
     const progBar = document.querySelector('#transfer-progress-bar');
     const progText = document.querySelector('#transfer-progress-text');
     if (progBox) progBox.classList.remove('hidden');
 
-    transferPollTimer = setInterval(async () => {
+    let reading = false;
+    const timer = setInterval(async () => {
+      if (reading) return;
+      reading = true;
       try {
         const job = await api('job');
+        if (timer !== transferPollTimer) return;
         if (!job || job.kind !== 'transfer') {
           stopTransferPoll();
+          updateExecuteButtonState();
           if (progBox) progBox.classList.add('hidden');
           return;
         }
@@ -619,31 +794,47 @@
         const done = Number(job.done || 0);
         const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
         if (progBar) progBar.value = pct;
-        if (progText) progText.textContent = job.message || `已处理 ${done}/${total}`;
+        if (cancelBtn) cancelBtn.disabled = Boolean(job.cancelling);
+        if (progText) progText.textContent = job.cancelling
+          ? '正在中断，等待当前操作和服务恢复完成…'
+          : job.message || `已处理 ${done}/${total}`;
 
         if (job.status !== 'running') {
+          const ep = await api('transfer/endpoints');
+          if (timer !== transferPollTimer) return;
           stopTransferPoll();
           if (progBox) progBox.classList.add('hidden');
-          const ep = await api('transfer/endpoints');
           transferEndpoints = ep;
           renderTransferReport(ep.last_report);
           runTransferPreview();
           if (job.status === 'error') {
             _toast(job.message || '转种迁移出错', true);
+          } else if (ep.last_report?.recovery_errors?.length || ep.last_report?.pending_tr_hashes?.length) {
+            _toast('Transmission 恢复未确认，请查看转种报告', true);
           } else if (job.status === 'cancelled') {
-            _toast('转种已安全中断（已完成部分已保留）');
+            _toast(ep.last_report?.pending_source_hashes?.length ? '转种已中断，请核对源任务' : '转种已中断（已完成部分已保留）');
           } else {
-            _toast('qB → TR 全自动转种已完成');
+            _toast('转种处理结束，请查看结果');
           }
         }
       } catch {
-        stopTransferPoll();
+        if (timer === transferPollTimer && progText) progText.textContent = '正在重新连接转种任务…';
+      } finally {
+        reading = false;
       }
     }, 1000);
+    transferPollTimer = timer;
+    updateExecuteButtonState();
   }
 
   async function runTransferExecute() {
-    const hashes = Array.from(transferSelected);
+    if (submitting || previewLoading || transferPollTimer) return;
+    if (!transferPreview) return;
+    if (JSON.stringify(collectPathRules()) !== JSON.stringify(previewRules)) {
+      await runTransferPreview();
+      return;
+    }
+    const hashes = selectedMatches();
     if (!hashes.length) return;
     const srcId = document.querySelector('#transfer-source')?.value || 'qb';
     const dstId = document.querySelector('#transfer-target')?.value || 'transmission';
@@ -667,12 +858,14 @@
       } catch {}
     }
 
+    submitting = true;
+    updateExecuteButtonState();
     try {
       await api('transfer/execute', {
         source_id: srcId,
         target_id: dstId,
         hashes,
-        path_rules: collectPathRules(),
+        path_rules: previewRules,
         switch_mode: switchMode,
         sync_tags: syncTags,
         sync_category_as_label: syncCategory,
@@ -688,10 +881,14 @@
       startTransferJobPoll();
     } catch (err) {
       _toast(err.message || '启动转种迁移失败', true);
+    } finally {
+      submitting = false;
+      updateExecuteButtonState();
     }
   }
 
   async function probeFastTransferEnv() {
+    const sequence = ++probeSequence;
     const box = document.querySelector('#transfer-fast-probe-box');
     const wrap = document.querySelector('#transfer-fast-toggle-wrap');
     const toggle = document.querySelector('#transfer-fast-mode');
@@ -701,6 +898,7 @@
     if (box) box.textContent = '正在自动检测 NAS 系统、qB 与 Transmission 部署方式…';
     try {
       const res = await api('transfer/fast-probe?source_id=' + encodeURIComponent(srcId) + '&target_id=' + encodeURIComponent(dstId));
+      if (sequence !== probeSequence) return;
       if (res && res.supported) {
         if (wrap) wrap.classList.remove('hidden');
         if (box) box.textContent = `✅ ${res.summary || '当前环境支持极速免校验模式'}`;
@@ -718,6 +916,7 @@
       }
       updateExecuteButtonState();
     } catch (err) {
+      if (sequence !== probeSequence) return;
       if (toggle) toggle.checked = false;
       if (wrap) wrap.classList.add('hidden');
       if (cfgBox) cfgBox.classList.add('hidden');
@@ -732,6 +931,10 @@
       transferEndpoints = await api('transfer/endpoints');
       renderTransferEndpoints();
       renderTransferReport(transferEndpoints.last_report);
+      if (transferEndpoints.running) {
+        startTransferJobPoll();
+        return;
+      }
       if ((transferEndpoints.sources || []).length && (transferEndpoints.targets || []).length) {
         probeFastTransferEnv();
         await runTransferPreview();
@@ -763,22 +966,31 @@
     document.querySelector('#notify-test-btn')?.addEventListener('click', testBarkNotification);
     document.querySelector('#notify-clear-key')?.addEventListener('click', () => saveNotificationSettings(true));
 
-    // Load notification settings when entering Notifications tab or after bootstrap
+    // Load on demand after the app has initialized.
     document.querySelectorAll('[data-settings-tab="notifications"]').forEach(btn => {
       btn.addEventListener('click', loadNotificationSettings);
     });
-    setTimeout(loadNotificationSettings, 600);
 
     // Transfer page bindings
     document.querySelector('#transfer-add-rule')?.addEventListener('click', () => addPathRuleRow());
+    document.querySelector('#transfer-path-rules')?.addEventListener('input', schedulePathPreview);
+    document.querySelector('#transfer-switch-mode')?.addEventListener('change', updateExecuteButtonState);
     document.querySelector('#transfer-preview-btn')?.addEventListener('click', runTransferPreview);
     document.querySelector('#transfer-execute-btn')?.addEventListener('click', runTransferExecute);
-    document.querySelector('#transfer-source')?.addEventListener('change', () => { renderTransferEndpoints(); runTransferPreview(); });
-    document.querySelector('#transfer-target')?.addEventListener('change', () => { renderTransferEndpoints(); runTransferPreview(); });
+    function changeEndpoint() {
+      renderTransferEndpoints();
+      if (fastToggle) fastToggle.checked = false;
+      fastBox?.classList.add('hidden');
+      document.querySelector('#transfer-fast-toggle-wrap')?.classList.add('hidden');
+      probeFastTransferEnv();
+      runTransferPreview();
+    }
+    document.querySelector('#transfer-source')?.addEventListener('change', changeEndpoint);
+    document.querySelector('#transfer-target')?.addEventListener('change', changeEndpoint);
     document.querySelector('#transfer-dir-filter')?.addEventListener('change', e => {
       transferDirFilter = (e.target.value || '').trim();
       pruneSelectedToCurrentFilters();
-      renderTransferPreview();
+      firstPreviewPage();
     });
     document.querySelector('#transfer-skip-transferred')?.addEventListener('change', runTransferPreview);
     document.querySelector('#transfer-skip-dead')?.addEventListener('change', runTransferPreview);
@@ -794,40 +1006,76 @@
     document.querySelector('#transfer-idle-select')?.addEventListener('change', e => {
       transferIdleDays = Number(e.target.value || 0);
       pruneSelectedToCurrentFilters();
-      renderTransferPreview();
+      firstPreviewPage();
     });
     document.querySelector('#transfer-search-input')?.addEventListener('input', e => {
       transferSearchQuery = e.target.value || '';
-      clearTimeout(transferSearchTimer);
-      transferSearchTimer = setTimeout(renderTransferPreview, 120);
+      firstPreviewPage();
     });
     document.querySelectorAll('[data-transfer-view]').forEach(btn => {
       btn.addEventListener('click', () => {
         transferView = btn.dataset.transferView || 'ready';
-        document.querySelectorAll('[data-transfer-view]').forEach(b => b.classList.toggle('active', b === btn));
-        renderTransferPreview();
+        document.querySelectorAll('[data-transfer-view]').forEach(b => {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-selected', String(b === btn));
+        });
+        firstPreviewPage();
       });
     });
     document.querySelector('#transfer-select-ready')?.addEventListener('click', () => {
-      const visibleReady = getFilteredViewItems().filter(i => i.status === 'ready');
-      transferSelected = new Set(visibleReady.map(i => i.hash));
-      renderTransferPreview();
+      transferSelected = new Set(matchingReady);
+      syncSelection();
     });
     document.querySelector('#transfer-clear-select')?.addEventListener('click', () => {
-      transferSelected = new Set();
-      renderTransferPreview();
+      transferSelected.clear();
+      syncSelection();
     });
     document.querySelector('#transfer-select-all')?.addEventListener('change', e => {
-      const checked = e.target.checked;
-      const visibleReady = getFilteredViewItems().filter(i => i.status === 'ready');
-      transferSelected = checked ? new Set(visibleReady.map(i => i.hash)) : new Set();
-      renderTransferPreview();
+      for (const hash of pageReady) {
+        if (e.target.checked) transferSelected.add(hash);
+        else transferSelected.delete(hash);
+      }
+      syncSelection();
     });
-    document.querySelector('#transfer-cancel-btn')?.addEventListener('click', async () => {
+    const previewRows = document.querySelector('#transfer-preview-tbody');
+    previewRows.addEventListener('change', e => {
+      const cb = e.target;
+      if (!cb.matches('.transfer-row-check')) return;
+      if (cb.checked) transferSelected.add(cb.dataset.hash);
+      else transferSelected.delete(cb.dataset.hash);
+      updateExecuteButtonState();
+    });
+    previewRows.addEventListener('click', e => {
+      const reset = e.target.closest('.transfer-reset-one');
+      if (reset) resetTransferLedger([reset.dataset.hash]);
+    });
+    document.querySelector('#transfer-preview-pages').addEventListener('click', e => {
+      const step = e.target.closest('[data-step]')?.dataset.step;
+      if (!step) return;
+      previewPage += Number(step);
+      renderTransferPreview();
+      document.querySelector('.transfer-page-table-scroll')?.scrollTo(0, 0);
+    });
+    function filterReport() {
+      reportPage = 1;
+      renderReportRows();
+    }
+    document.querySelector('#transfer-report-search').addEventListener('input', filterReport);
+    document.querySelector('#transfer-report-filter').addEventListener('change', filterReport);
+    document.querySelector('#transfer-report-pages').addEventListener('click', e => {
+      const step = e.target.closest('[data-step]')?.dataset.step;
+      if (!step) return;
+      reportPage += Number(step);
+      renderReportRows();
+    });
+    document.querySelector('#transfer-cancel-btn')?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
       try {
         const res = await api('transfer/cancel', {});
         _toast(res.message || '已发送取消请求');
       } catch (err) {
+        btn.disabled = false;
         _toast(err.message || '取消失败', true);
       }
     });
@@ -838,12 +1086,17 @@
       if (!hashes.length) return;
       btn.disabled = true;
       try {
+        const started = reportStart;
         const res = await api('transfer/cleanup-failed', {
           target_id: btn.dataset.targetId || 'transmission',
           hashes,
         });
         _toast(`已从 Transmission 移除 ${res.removed || 0} 个失败任务（硬盘文件已保留）`);
-        btn.classList.add('hidden');
+        if (started === reportStart) {
+          hashes.forEach(hash => cleanedFailed.add(hash));
+          renderReportRows();
+          if (transferPreview) runTransferPreview();
+        }
       } catch (err) {
         _toast(err.message || '清理失败任务出错', true);
       } finally {
@@ -874,12 +1127,17 @@
       if (!window.confirm(`确认从源 qBittorrent 移除这 ${hashes.length} 个已迁移并暂停的旧任务吗？（仅移除任务，绝不删除硬盘文件）`)) return;
       btn.disabled = true;
       try {
+        const started = reportStart;
         const res = await api('transfer/cleanup-source', {
           source_id: btn.dataset.sourceId || 'qb',
           hashes,
         });
         _toast(`已从 qBittorrent 移除 ${res.removed || 0} 个旧任务（硬盘文件已保留）`);
-        btn.classList.add('hidden');
+        if (started === reportStart) {
+          hashes.forEach(hash => cleanedSource.add(hash));
+          renderReportRows();
+          if (transferPreview) runTransferPreview();
+        }
       } catch (err) {
         _toast(err.message || '移除 qB 旧任务失败', true);
       } finally {

@@ -18,6 +18,8 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
             return {
                 **endpoints,
                 'last_report': state.transfer_report,
+                'running': bool(state.job and state.job.get('kind') == 'transfer'
+                                and state.job.get('status') == 'running'),
                 'history_count': len(state.transfer_history),
                 'ledger_count': len(state.transfer_ledger),
                 'path_maps': list(state.policy.path_maps or ()),
@@ -79,8 +81,13 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
 
             def save_ledger(updated):
                 with state.lock:
+                    save('transfer-ledger.json', updated, durable=True)
                     state.transfer_ledger = dict(updated)
-                    save('transfer-ledger.json', state.transfer_ledger)
+
+            def checkpoint(rep):
+                # Replaced by the final report on a clean exit. A crash leaves the last batch visible.
+                with state.lock:
+                    save('transfer-last-report.json', {**rep, 'interrupted': True}, durable=True)
 
             def work(progress):
                 partial_report = None
@@ -94,10 +101,10 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                     nonlocal persisted
                     if persisted or not rep:
                         return
-                    persisted = True
                     with state.lock:
+                        save('transfer-last-report.json', rep, durable=True)
                         state.transfer_report = rep
-                        save('transfer-last-report.json', rep)
+                        persisted = True
                         entry = {
                             'id': f"tr-{int(rep.get('started_at', 0))}",
                             'source_id': rep.get('source_id'),
@@ -106,6 +113,8 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                             'started_at': rep.get('started_at'),
                             'finished_at': rep.get('finished_at'),
                             'cancelled': bool(rep.get('cancelled')),
+                            'interrupted': bool(rep.get('interrupted')),
+                            'pending_source_hashes': rep.get('pending_source_hashes', []),
                             'summary': rep.get('summary') or {},
                             'counts_before': rep.get('counts_before'),
                             'counts_after': rep.get('counts_after'),
@@ -137,6 +146,7 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                             progress=progress,
                             cancel_event=cancel_event,
                             on_report=_capture_report,
+                            checkpoint=checkpoint,
                         )
                     else:
                         report = transfer_engine.execute_transfer(
@@ -161,20 +171,25 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
                         )
                     _persist_report(report)
                     s = report['summary']
-                    has_fail = (s.get('verify_failed', 0) + s.get('error', 0)) > 0
+                    recovery_pending = bool(report.get('recovery_errors') or report.get('pending_tr_hashes'))
+                    has_fail = recovery_pending or (s.get('verify_failed', 0) + s.get('error', 0)) > 0
                     title = 'SeedHarbor 转种完成（有失败项）' if has_fail else 'SeedHarbor 转种迁移完成'
+                    if report.get('cancelled'):
+                        title = 'SeedHarbor 转种已中断'
                     body = (
                         f"成功 {s.get('ok', 0)} 个，跳过 {s.get('skip', 0)} 个，"
                         f"校验未通过 {s.get('verify_failed', 0)} 个，错误 {s.get('error', 0)} 个"
                         + ('（已中途取消）' if report.get('cancelled') else '')
+                        + ('，请核对 Transmission 恢复状态' if recovery_pending else '')
                     )
                     state.notifier.dispatch(state.notifications, 'transfer', title=title, body=body, is_error=has_fail)
+                    return {'cancelled': bool(report.get('cancelled'))}
                 finally:
-                    if not persisted and partial_report and (partial_report.get('summary') or {}).get('ok', 0) > 0:
-                        _persist_report(partial_report)
                     with state.lock:
                         if state.transfer_cancel is cancel_event:
                             state.transfer_cancel = None
+                    if not persisted and partial_report:
+                        _persist_report({**partial_report, 'interrupted': True})
 
             return start_job('执行 qB → TR 转种迁移', work, kind='transfer')
 
@@ -186,7 +201,9 @@ def create_router(*, current_state, idle_required, start_job, data_view, save, q
             if not ev:
                 raise HTTPException(409, '当前没有正在运行的转种任务')
             ev.set()
-            return {'ok': True, 'message': '已请求取消：当前校验中的任务完成后将停止派发新任务'}
+            if state.job:
+                state.job['cancelling'] = True
+            return {'ok': True, 'message': '已请求中断，等待当前操作和服务恢复完成'}
 
     @router.post('/api/transfer/cleanup-failed')
     def transfer_cleanup_failed(req: TransferCleanupFailedRequest):

@@ -1,0 +1,21 @@
+{
+  "name": "SeedHarbor · 泊种",
+  "short_name": "SeedHarbor",
+  "description": "PT 玩家的一体化做种与下载器辅助工作台（qBittorrent + Transmission + NAS）",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/static/brand/logo-128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/brand/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

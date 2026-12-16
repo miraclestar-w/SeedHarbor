@@ -736,6 +736,18 @@ select option {
   color: var(--color-danger);
 }
 
+#readiness { margin-top: 10px; }
+.panel-head.extra-host-heading { margin: 18px 0 10px; }
+.extra-host-description { margin: 0 0 10px; }
+.extra-host-empty { margin: 4px 0; }
+.switch-label.host-toggle { align-self: end; }
+.empty.command-empty { padding: 24px; }
+.accent-heading {
+  font-size: 12px;
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+}
+
 /* qB -> TR Full-Page Auto Transfer Workspace */
 .transfer-client-stats {
   display: grid;
@@ -840,7 +852,7 @@ select option {
 }
 .transfer-quick-bar {
   display: grid;
-  grid-template-columns: 220px 260px minmax(200px, 1fr);
+  grid-template-columns: minmax(0, 220px) minmax(0, 260px) minmax(160px, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -855,7 +867,25 @@ select option {
     grid-template-columns: 1fr;
   }
 }
+.transfer-report-filters, .transfer-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+}
+.transfer-report-filters select {
+  width: auto;
+}
+.transfer-report-filters input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.transfer-pages span {
+  margin-right: auto;
+}
 .transfer-advanced > summary {
+  scroll-margin-top: 100px;
   cursor: pointer;
   font-size: var(--text-xs);
   color: var(--text-secondary);
@@ -1013,6 +1043,12 @@ select option {
   text-align: left;
   vertical-align: middle;
 }
+.transfer-table th, .transfer-table .num {
+  white-space: nowrap;
+}
+.transfer-table .muted {
+  overflow-wrap: anywhere;
+}
 .transfer-name-cell {
   max-width: 280px;
 }
@@ -1038,8 +1074,41 @@ select option {
   color: var(--text-secondary);
 }
 @media (max-width: 720px) {
+  #cross-site-numeric[open] {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  #cross-site-numeric .tile-numeric-fields {
+    position: static;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    box-shadow: none;
+  }
+  .transfer-client-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .transfer-client-arrow {
+    display: none;
+  }
+  .transfer-client-head, #page-transfer .panel-head, #transfer-view-tabs {
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .transfer-grid label, .transfer-grid select, .transfer-grid input {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .transfer-report-filters input {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .transfer-report-filters {
+    justify-content: space-between;
+  }
   .transfer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .transfer-rule-row {
     grid-template-columns: 1fr;
@@ -1072,6 +1141,58 @@ select option {
   }
   .topbar-sub {
     display: none;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    margin-left: 0;
+    padding: 0 10px calc(80px + env(safe-area-inset-bottom));
+  }
+  .sidebar, html[data-sidebar='collapsed'] .sidebar {
+    width: 100%;
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+  }
+  .sidebar .sidebar-head, .topbar .cmdk-trigger kbd {
+    display: none;
+  }
+  .sidebar nav {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .sidebar .nav, html[data-sidebar='collapsed'] .sidebar .nav {
+    padding: 4px 0;
+    min-width: 0;
+  }
+  html[data-sidebar='collapsed'] .sidebar .nav-text {
+    display: block;
+  }
+  .topbar {
+    margin: 0 -10px 10px;
+    padding: 8px 10px;
+    gap: 6px;
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .topbar-right, .transfer-view-bar, .transfer-quick-bar {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .topbar .cmdk-trigger {
+    min-width: 0;
+    width: auto;
+    white-space: nowrap;
+  }
+  .transfer-section, .transfer-toolbar-panel, .transfer-page-table-scroll {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .transfer-page-table-scroll {
+    overflow-x: auto;
+  }
+  #transfer-selection-info, #transfer-report-summary .transfer-pill {
+    border-radius: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @media (prefers-reduced-motion: reduce) {

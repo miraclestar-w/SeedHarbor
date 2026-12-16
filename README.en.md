@@ -4,7 +4,7 @@
 
 <h1 align="center">SeedHarbor · 泊种</h1>
 
-<p align="center">Understand shared seeding. Keep what matters.</p>
+<p align="center">All-in-one PT player companion for qBittorrent, Transmission, and NAS.</p>
 
 <p align="center">
   <a href="README.md">简体中文</a> · <strong>English</strong>
@@ -19,9 +19,9 @@
 
 ---
 
-SeedHarbor is an on-demand **seeding cleanup tool for qBittorrent and Transmission**, available for macOS, Windows, and Docker.
+SeedHarbor is an **all-in-one PT player companion for qBittorrent, Transmission, and NAS**, available for macOS, Windows, and Docker.
 
-Seeding the same files on several private trackers makes it difficult to retire trackers or reclaim space without disrupting other torrents. SeedHarbor groups tasks by the files they share: **choose the sites you want to keep, filter the remaining resources, then review and clean up.**
+It brings together **unified dual-client torrent management (qB + TR)**, **site bonus & seeding analytics**, **shared-file deduplicated cleanup & kept-site optimization**, **ultra-fast skip-verify qB → TR migration**, **NAS disk treemap**, and **Bark notifications** in one local-first workspace.
 
 <p align="center">
   <img src="docs/release-assets/02-resources.png" width="1200" alt="Resource list filtered to exclude files used by selected sites">
@@ -59,7 +59,7 @@ Task and disk data are cached locally and synchronized on demand. SeedHarbor doe
 
 ## Installation
 
-SeedHarbor is currently at **0.2.5**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
+SeedHarbor is currently at **0.3.0**. Desktop downloads are in [Releases](https://github.com/miraclestar-w/SeedHarbor/releases); Docker images are in [Packages](https://github.com/miraclestar-w/SeedHarbor/pkgs/container/seedharbor). See the [desktop guide](docs/DESKTOP.md) for package selection and signing status.
 
 | Option | Platform | Start |
 | --- | --- | --- |

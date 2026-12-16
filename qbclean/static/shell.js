@@ -2,14 +2,16 @@
 
 const SIDEBAR_KEY='qbclean.sidebar';
 const PERF_KEY='qbclean.performance';
-const DRAWER_KINDS=new Set(['station-dialog','resource-tasks-dialog','history-dialog','bonus-rule-dialog','coverage-dialog']);
+const DRAWER_KINDS=new Set(['station-dialog','resource-tasks-dialog','bonus-rule-dialog','coverage-dialog']);
 
 const PAGE_META={
- overview:{title:'总览',sub:'先看清可释放空间、磁盘与各站魔力概况'},
+ overview:{title:'总览',sub:'PT 玩家辅助工作台 · 双端下载器、魔力、空间与安全清理'},
  crossseed:{title:'清理',sub:'先清退非保留站，空间仍不足时再精简保留站'},
  sites:{title:'站点',sub:'查看各站占用、每小时魔力与保护规则'},
+ 'site-manager':{title:'站点管理',sub:'常用站点与主页'},
  disk:{title:'空间',sub:'按目录热力图查看真实物理占用'},
- transfer:{title:'转种',sub:'一键将 qB 任务自动校验迁入 Transmission 做种，释放 qB 内存'},
+ client:{title:'下载器管理',sub:'统一管理 qBittorrent 与 Transmission 实时任务'},
+ transfer:{title:'转种',sub:'qBittorrent → Transmission'},
  settings:{title:'设置',sub:'管理下载器、NAS、扫描路径、外观与更新'},
 };
 
@@ -108,6 +110,53 @@ function renderOverviewRedesign(){
    return `<button type="button" class="bonus-overview-row" data-site-detail="${esc(s.id)}"><span class="bonus-overview-name" title="${esc(s.name)}">${esc(s.name)}</span><span class="bonus-overview-seed" title="${esc(seedMeta)}">${esc(seedMeta)}</span><progress class="bonus-sat-progress ${barCls}" max="100" value="${sat.toFixed(1)}" aria-label="${esc(s.name)} 饱和度 ${satLabel}"></progress><span class="bonus-overview-sat">${satLabel}</span><span class="bonus-overview-rate">${Number(s.bonus.total_b).toFixed(1)}/h</span></button>`;
   }).join('')):'<p class="muted">读取任务明细后自动按各站规则估算时魔与饱和度。</p>';
  }
+ refreshOverviewInstances();
+}
+
+let _ovInstTimer=null;
+function ensureOverviewLivePoll(){
+ if(_ovInstTimer)return;
+ _ovInstTimer=setInterval(()=>{
+  if(typeof page!=='undefined'&&page==='overview'&&!document.hidden){
+   refreshOverviewInstances(true);
+  }
+ },3000);
+}
+async function refreshOverviewInstances(force=false){
+ const box=$('#overview-instances-grid');
+ if(!box||typeof api!=='function')return;
+ ensureOverviewLivePoll();
+ if(!force&&!box.classList.contains('hidden')&&box.dataset.loaded==='1')return;
+ try{
+  const w=await api('widget/summary');
+  const clients=w?.clients||[];
+  if(!clients.length){box.classList.add('hidden');return;}
+  box.dataset.loaded='1';
+  const fmt=typeof formatSpeed==='function'?formatSpeed:(v=>`${number(v)} B/s`);
+  const summaryCard=`<div class="qui-ov-inst-card total">
+   <div class="qui-ov-inst-head"><span class="client-dl-badge all">ALL</span><strong>实时传输总览</strong><button type="button" class="text-button" data-ov-open-client="all">管理全部 →</button></div>
+   <div class="qui-ov-inst-metrics">
+    <div><span>总任务</span><strong>${number(w.total||0)}</strong></div>
+    <div><span>上传速度</span><strong class="client-speed up">↑ ${fmt(w.upspeed)}</strong></div>
+    <div><span>下载速度</span><strong class="client-speed dl">↓ ${fmt(w.dlspeed)}</strong></div>
+    <div><span>站方死种</span><strong class="${w.dead?'ratio-bad':''}">${number(w.dead||0)}</strong></div>
+   </div>
+  </div>`;
+  const clientCards=clients.map(c=>`<div class="qui-ov-inst-card">
+   <div class="qui-ov-inst-head"><span class="client-dl-badge ${c.id==='qb'?'qb':'tr'}">${c.id==='qb'?'qB':'TR'}</span><strong>${esc(c.name)}</strong><span class="qui-ov-pill ${c.online?'ok':'err'}">${c.online?'在线':'离线'}</span><button type="button" class="text-button" data-ov-open-client="${esc(c.id)}">打开 →</button></div>
+   <div class="qui-ov-inst-metrics">
+    <div><span>任务数</span><strong>${number(c.count||0)}</strong></div>
+    <div><span>上传</span><strong class="client-speed up">↑ ${fmt(c.upspeed)}</strong></div>
+    <div><span>下载</span><strong class="client-speed dl">↓ ${fmt(c.dlspeed)}</strong></div>
+    <div><span>备用限速</span><strong>${c.alt_speed?'已开启':'关闭'}</strong></div>
+   </div>
+  </div>`).join('');
+  box.innerHTML=summaryCard+clientCards;
+  box.classList.remove('hidden');
+  box.querySelectorAll('[data-ov-open-client]').forEach(btn=>btn.addEventListener('click',()=>{
+   if(typeof openClientManager==='function')openClientManager(btn.dataset.ovOpenClient||'all');
+  }));
+ }catch{}
 }
 
 // ⌘K Command Palette
@@ -124,7 +173,11 @@ function buildCmdkItems(query){
   {label:'清理 · 保留站精简',hint:'Optimize Kept Sites',run:()=>{showPage('crossseed');setCrossActiveTab('optimize');}},
   {label:'清理 · 磁盘残留（未关联文件）',hint:'Orphan Files',run:()=>{showPage('disk');if(typeof setDiskView==='function')setDiskView('files');}},
   {label:'站点',hint:'Sites',run:()=>showPage('sites')},
+  {label:'站点管理',hint:'Site Manager',run:()=>showPage('site-manager')},
   {label:'空间热力图',hint:'Space',run:()=>{showPage('disk');if(typeof setDiskView==='function')setDiskView('map');}},
+  {label:'下载器管理 · 全部下载器',hint:'Torrents / Instances',run:()=>{if(typeof openClientManager==='function')openClientManager('all');}},
+  {label:'下载器管理 · qBittorrent',hint:'qBittorrent',run:()=>{if(typeof openClientManager==='function')openClientManager('qb');}},
+  {label:'下载器管理 · Transmission',hint:'Transmission',run:()=>{if(typeof openClientManager==='function')openClientManager('transmission');}},
   {label:'设置',hint:'Settings',run:()=>showPage('settings')},
  ].filter(x=>match(x.label+' '+x.hint));
  if(navEntries.length)groups.push({title:'跳转',items:navEntries});
@@ -168,7 +221,7 @@ function renderCmdkList(query=''){
   }
  }
  cmdkActiveIndex=0;
- list.innerHTML=html||'<div class="empty" style="padding:24px">没有匹配的页面、站点或资源</div>';
+ list.innerHTML=html||'<div class="empty command-empty">没有匹配的页面、站点或资源</div>';
 }
 
 function openCmdk(){
@@ -254,7 +307,7 @@ function drawExtraConnectionCards(){
   <div class="connection-card-heading"><span class="service-icon ${d.kind==='transmission'?'tr':'qb'}">${d.kind==='transmission'?'TR':'qB'}</span><div><h2>${esc(d.name||(d.kind==='transmission'?'Transmission':'qBittorrent')+' · '+d.id)}</h2><span class="settings-status">${d.enabled?'已启用':'已停用'}</span></div><button type="button" class="text-button connection-remove" data-remove-extra-dl="${idx}">移除</button></div>
   <div class="form-grid">
    <label>显示名称<input data-dl-field="name" value="${esc(d.name||'')}" placeholder="例如：客厅 qB / 盒子 TR"></label>
-   <label class="switch-label" style="align-self:end"><input type="checkbox" data-dl-field="enabled" ${d.enabled?'checked':''}>参与同步与统计</label>
+   <label class="switch-label host-toggle"><input type="checkbox" data-dl-field="enabled" ${d.enabled?'checked':''}>参与同步与统计</label>
    <label class="wide">管理地址<input data-dl-field="url" type="url" value="${esc(d.url||'')}" placeholder="${d.kind==='transmission'?'http://NAS:9091/transmission/rpc':'http://NAS:8080'}"></label>
    <label>用户名<input data-dl-field="username" value="${esc(d.username||'')}" placeholder="免登录时留空"></label>
    <label>密码<input data-dl-field="password" type="password" value="${esc(d.password||'')}" placeholder="留空保留当前密码"></label>
@@ -265,7 +318,7 @@ function drawExtraConnectionCards(){
   <div class="connection-card-heading"><span class="service-icon nas"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#server"></use></svg></span><div><h2>${esc(h.name||'SSH 主机 · '+h.id)}</h2><span class="settings-status">${h.enabled?'已保存':'已停用'}</span></div><button type="button" class="text-button connection-remove" data-remove-extra-ssh="${idx}">移除</button></div>
   <div class="form-grid">
    <label>主机名称<input data-ssh-field="name" value="${esc(h.name||'')}" placeholder="例如：备用 NAS / 矿渣主机"></label>
-   <label class="switch-label" style="align-self:end"><input type="checkbox" data-ssh-field="enabled" ${h.enabled?'checked':''}>启用</label>
+   <label class="switch-label host-toggle"><input type="checkbox" data-ssh-field="enabled" ${h.enabled?'checked':''}>启用</label>
    <label>主机<input data-ssh-field="host" value="${esc(h.host||'')}" placeholder="IP 或主机名"></label>
    <label>端口<input data-ssh-field="port" type="number" min="1" max="65535" value="${esc(h.port||22)}"></label>
    <label>用户名<input data-ssh-field="username" value="${esc(h.username||'')}"></label>
@@ -273,7 +326,7 @@ function drawExtraConnectionCards(){
   </div>
   <div class="connection-card-actions"><button type="button" class="button primary" data-save-extra>保存</button><button type="button" class="button secondary" data-test-extra-ssh="${idx}">测试 SSH</button><button type="button" class="text-button" data-promote-extra-ssh="${idx}">设为主扫描 NAS</button></div>
  </article>`).join('');
- box.innerHTML=(dlHtml+sshHtml)||'<p class="muted" style="margin:4px 0">暂未添加额外的下载器或 SSH 主机，点击右上角按钮随时新增。</p>';
+ box.innerHTML=(dlHtml+sshHtml)||'<p class="muted extra-host-empty">暂无额外的下载器或 SSH 主机。</p>';
 }
 
 function syncDraftsFromDom(){
@@ -355,6 +408,19 @@ function initExtraConnectionEvents(){
     renderConnectionOptions();
     return connectionAction(async()=>toast(`已将「${h.name||h.host}」设为主扫描 NAS。`));
    }
+  }
+ });
+ on('#sidebar-instances','click',e=>{
+  const openBtn=e.target.closest('[data-instance-open]');
+  if(openBtn&&typeof openClientManager==='function'){
+   e.preventDefault();
+   openClientManager(openBtn.dataset.instanceOpen||'all');
+   return;
+  }
+  const btn=e.target.closest('[data-instance-check]');
+  if(btn&&typeof checkConnections==='function'){
+   e.preventDefault();
+   checkConnections(true,btn.dataset.instanceCheck||'');
   }
  });
 }

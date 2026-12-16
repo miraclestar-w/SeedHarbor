@@ -27,7 +27,7 @@ function splitTagInput(raw) {
   return [...new Set(String(raw || '').split(/[,，\n]/).map(s => s.trim()).filter(Boolean))];
 }
 
-function openAddTorrentModal() {
+function openAddTorrentModal(preferredClient = '') {
   if (busy) throw Error('请等待当前操作结束');
   const options = [];
   if (connectionConfig?.qb_enabled && connectionConfig?.qb_url) options.push(['qb', 'qBittorrent']);
@@ -44,7 +44,7 @@ function openAddTorrentModal() {
     <form id="add-torrent-form">
       <div class="form-grid">
         <label>目标下载器
-          <select name="downloader">${options.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+          <select name="downloader">${options.map(([k, v]) => `<option value="${k}"${k === preferredClient ? ' selected' : ''}>${v}</option>`).join('')}</select>
         </label>
         <label>保存目录（可选）
           <input name="save_path" list="add-torrent-dirs" placeholder="留空使用下载器默认目录">

@@ -3,13 +3,22 @@ import base64
 
 from fastapi import APIRouter
 
+from ..client_hub import ClientSyncHub
 from ..engine import is_root, norm, safe_state
-from ..models import AutoTagSites, BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, TorrentAdd
+from ..log_buffer import get_logs, record_event
+from ..poster_cache import lookup_poster
+from ..models import (
+    AutoTagSites, BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate,
+    ClientPreferencesUpdate, ClientSpeedLimitRequest, ClientTorrentActionRequest, TorrentAdd,
+)
+from ..qbit import tracker_host
 
 
 def create_router(*, current_state, idle_required, data_view, store_snapshot,
                   qb_factory, tr_factory):
     router = APIRouter()
+    hub = ClientSyncHub(qb_factory=qb_factory, tr_factory=tr_factory)
+    hub.prewarm(current_state)
 
     def resolve_targets(hashes=(), resource_ids=(), site_id=''):
         selected = set(hashes)
@@ -267,5 +276,241 @@ def create_router(*, current_state, idle_required, data_view, store_snapshot,
                 store_snapshot({**state.snapshot, 'needs_refresh': True,
                                 'refresh_reason': '已按已识别站点补打标签，请同步下载器变化。'})
         return {'ok': True, 'dry_run': False, 'tagged': tagged, 'sites': len(by_site), 'by_site': by_site}
+
+    @router.get('/api/client/torrents')
+    def client_torrents(
+        client_id: str = 'all',
+        status: str = '',
+        tracker: str = '',
+        tag: str = '',
+        dir: str = '',
+        q: str = '',
+        sort: str = 'added_on',
+        order: str = 'desc',
+        page: int = 1,
+        limit: int = 100,
+        force: bool = False,
+    ):
+        state = current_state()
+        with state.lock:
+            config = state.connection.model_copy(deep=True)
+        return hub.query(
+            config,
+            client_id=client_id,
+            status=status,
+            tracker=tracker,
+            tag=tag,
+            save_dir=dir,
+            q=q,
+            sort=sort,
+            order=order,
+            page=page,
+            limit=limit,
+            force=force,
+        )
+
+    @router.post('/api/client/action')
+    def client_action(req: ClientTorrentActionRequest):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            config = state.connection.model_copy(deep=True)
+        qb_hashes = [h for h in req.hashes if not str(h).startswith('tr:')]
+        tr_hashes = [h for h in req.hashes if str(h).startswith('tr:')]
+        if req.client_id == 'transmission' and not tr_hashes:
+            tr_hashes = ['tr:' + h for h in qb_hashes]
+            qb_hashes = []
+
+        acted = 0
+        if qb_hashes:
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('qBittorrent 未连接或未配置')
+            qb = qb_factory()(config)
+            try:
+                qb.login()
+                for i in range(0, len(qb_hashes), 200):
+                    chunk = qb_hashes[i:i + 200]
+                    if req.action == 'start':
+                        qb.start_tasks(chunk)
+                    elif req.action == 'pause':
+                        qb.pause_tasks(chunk)
+                    elif req.action == 'recheck':
+                        qb.recheck_tasks(chunk)
+                    elif req.action == 'reannounce':
+                        qb.reannounce_tasks(chunk)
+                    elif req.action == 'delete_task':
+                        qb.delete_tasks(chunk)
+                    acted += len(chunk)
+            finally:
+                qb.close()
+
+        if tr_hashes:
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                tr.login()
+                for i in range(0, len(tr_hashes), 200):
+                    chunk = tr_hashes[i:i + 200]
+                    if req.action == 'start':
+                        tr.start_torrents(chunk)
+                    elif req.action == 'pause':
+                        tr.stop_torrents(chunk)
+                    elif req.action == 'recheck':
+                        tr.verify_torrents(chunk)
+                    elif req.action == 'reannounce':
+                        tr.reannounce_torrents(chunk)
+                    elif req.action == 'delete_task':
+                        tr.delete_tasks(chunk)
+                    acted += len(chunk)
+            finally:
+                tr.close()
+
+        hub.invalidate(config)
+        return {'ok': True, 'action': req.action, 'count': acted}
+
+    @router.get('/api/client/torrent-detail')
+    def client_torrent_detail(client_id: str, hash: str):
+        state = current_state()
+        with state.lock:
+            config = state.connection.model_copy(deep=True)
+        cid = str(client_id or '').strip().lower()
+        h = str(hash or '').strip()
+        if not h:
+            raise ValueError('缺少任务 hash')
+        files, trackers, peers = [], [], []
+        if cid == 'transmission' or h.startswith('tr:'):
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                tr.login()
+                ident = h if h.startswith('tr:') else 'tr:' + h
+                files = tr.files(ident)
+                trackers = tr.trackers(ident)
+                peers = tr.peers(ident)
+            finally:
+                tr.close()
+        else:
+            if not config.qb_enabled or not config.qb_url:
+                raise ValueError('qBittorrent 未连接或未配置')
+            qb = qb_factory()(config)
+            try:
+                qb.login()
+                raw_h = h[3:] if h.startswith('tr:') else h
+                files = qb.files(raw_h)
+                trackers = qb.trackers(raw_h)
+                try:
+                    peers = qb.peers(raw_h)
+                except Exception:
+                    peers = []
+            finally:
+                qb.close()
+        return {
+            'files': files[:500],
+            'file_total': len(files),
+            'trackers': trackers,
+            'peers': peers[:200],
+            'peer_total': len(peers),
+            'siblings': hub.siblings(h),
+        }
+
+    @router.post('/api/client/speed-limits')
+    def client_speed_limits(req: ClientSpeedLimitRequest):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            config = state.connection.model_copy(deep=True)
+        want = str(req.client_id or 'all').strip().lower()
+        updated = {}
+        if want in ('all', 'qb') and config.qb_enabled and config.qb_url:
+            qb = qb_factory()(config)
+            try:
+                qb.login()
+                updated['qb'] = qb.set_speed_limits(
+                    toggle_alt=req.toggle_alt, alt_enabled=req.alt_enabled,
+                    dl_limit_kib=req.dl_limit_kib, up_limit_kib=req.up_limit_kib,
+                )
+            finally:
+                qb.close()
+        if want in ('all', 'transmission') and config.transmission_enabled and config.transmission_url:
+            tr = tr_factory()(config)
+            try:
+                tr.login()
+                updated['transmission'] = tr.set_speed_limits(
+                    toggle_alt=req.toggle_alt, alt_enabled=req.alt_enabled,
+                    dl_limit_kib=req.dl_limit_kib, up_limit_kib=req.up_limit_kib,
+                )
+            finally:
+                tr.close()
+        hub.invalidate(config)
+        return {'ok': True, 'limits': updated}
+
+    @router.get('/api/client/preferences')
+    def client_get_preferences(client_id: str = 'all'):
+        state = current_state()
+        with state.lock:
+            config = state.connection.model_copy(deep=True)
+        want = str(client_id or 'all').strip().lower()
+        prefs = {}
+        if want in ('all', 'qb') and config.qb_enabled and config.qb_url:
+            qb = qb_factory()(config)
+            try:
+                qb.login()
+                prefs['qb'] = qb.get_preferences()
+            finally:
+                qb.close()
+        if want in ('all', 'transmission') and config.transmission_enabled and config.transmission_url:
+            tr = tr_factory()(config)
+            try:
+                tr.login()
+                prefs['transmission'] = tr.get_preferences()
+            finally:
+                tr.close()
+        return {'preferences': prefs}
+
+    @router.post('/api/client/preferences')
+    def client_set_preferences(req: ClientPreferencesUpdate):
+        state = current_state()
+        with state.lock:
+            idle_required()
+            config = state.connection.model_copy(deep=True)
+        cid = str(req.client_id or 'qb').strip().lower()
+        if cid == 'transmission':
+            if not config.transmission_enabled or not config.transmission_url:
+                raise ValueError('Transmission 未连接或未配置')
+            tr = tr_factory()(config)
+            try:
+                tr.login()
+                pref = tr.set_preferences(req)
+                hub.invalidate(config)
+                return {'ok': True, 'preference': pref}
+            finally:
+                tr.close()
+        if not config.qb_enabled or not config.qb_url:
+            raise ValueError('qBittorrent 未连接或未配置')
+        qb = qb_factory()(config)
+        try:
+            qb.login()
+            pref = qb.set_preferences(req)
+            hub.invalidate(config)
+            return {'ok': True, 'preference': pref}
+        finally:
+            qb.close()
+
+    @router.get('/api/widget/summary')
+    def widget_summary():
+        state = current_state()
+        with state.lock:
+            config = state.connection.model_copy(deep=True)
+        return hub.widget_summary(config)
+
+    @router.get('/api/media/poster')
+    def media_poster(q: str = '', year: str = ''):
+        return lookup_poster(q, year)
+
+    @router.get('/api/logs')
+    def runtime_logs(limit: int = 300, level: str = 'all', q: str = ''):
+        return get_logs(limit=limit, level=level, q=q)
 
     return router

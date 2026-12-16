@@ -13,6 +13,7 @@ import httpx
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -23,6 +24,7 @@ from .models import (BatchMoveLocation, BatchTagUpdate, BatchTrackerUpdate, Bonu
                      TorrentAdd, TorrentFileUpload, TransferCleanupFailedRequest, TransferCleanupSourceRequest, TransferExecuteRequest, TransferPathRule, TransferPreviewRequest, TransferResetLedgerRequest)
 from .connection_status import ConnectionStatus
 from .site_profiles import profile_for, profile_groups, GROUPS as PROFILE_GROUPS, CATALOG as PROFILE_CATALOG
+from .site_manager import ManagedSite, SiteDirectory, catalog_entries, updated_directory
 from .qbit import QBClient, task_fingerprint
 from .transmission import TransmissionClient
 from .downloaders import DownloaderFleet, source_manifest
@@ -31,6 +33,8 @@ from .sites import migrate_policy, resolve_site, BY_ID
 from .qb_labels import infer_host_aliases
 from . import catalog_sync
 from . import bonus as bonus_engine
+from .log_buffer import install_log_buffer, record_event
+install_log_buffer()
 from . import credentials
 from .media import annotate, TitleLookup, safe_query
 from .cache import merge_snapshot, merge_disk, after_cleanup
@@ -66,7 +70,7 @@ ALLOWED_ERROR_FIELDS = frozenset().union(*(
     model.model_fields for model in (
         Connection, Thresholds, SiteRule, Policy, Selection, ResourceSites, Execute,
         ReleaseGroupMapping, ColumnFilter, TableSort, ResourceFilterState,
-        SiteProfileUpdate, ProfileGroupDefinition, ProfileGroupsUpdate, FilterPreset,
+        SiteProfileUpdate, ProfileGroupDefinition, ProfileGroupsUpdate, FilterPreset, ManagedSite, SiteDirectory,
         MediaSearch, MediaConfirm, MediaBatch, TorrentAdd, TorrentFileUpload,
         BatchTagUpdate, BatchTrackerUpdate, BatchMoveLocation,
         NotificationSettings, NotificationTestRequest,
@@ -213,6 +217,7 @@ class State:
         self.media_overrides = read("media_overrides.json", {})
         self.filter_presets = read('filter-presets.json', {})
         self.site_profiles = read('site-profiles.json', {})
+        self.site_directory = read('site-directory.json', {'revision': '', 'sites': []})
         self.profile_group_settings = read('profile-groups.json', {})
         self.release_mappings = read('release-groups.json', {})
         self.directory_ledger = read('directory-ledger.json', {})
@@ -256,6 +261,30 @@ class State:
 
 state = State()
 app = FastAPI(title="SeedHarbor · 泊种", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.middleware('http')
+async def _log_api_activity(request: Request, call_next):
+    path = request.url.path
+    if not path.startswith('/api/') or path == '/api/logs':
+        return await call_next(request)
+    t0 = time.perf_counter()
+    try:
+        resp = await call_next(request)
+    except Exception as exc:
+        ms = (time.perf_counter() - t0) * 1000
+        record_event('ERROR', 'api', f'{request.method} {path} -> EXCEPTION ({ms:.0f}ms): {exc}')
+        raise
+    ms = (time.perf_counter() - t0) * 1000
+    status = resp.status_code
+    if status >= 500:
+        record_event('ERROR', 'api', f'{request.method} {path} -> HTTP {status} ({ms:.0f}ms)')
+    elif status >= 400:
+        record_event('WARNING', 'api', f'{request.method} {path} -> HTTP {status} ({ms:.0f}ms)')
+    elif request.method != 'GET' or ms >= 250.0:
+        record_event('INFO', 'api', f'{request.method} {path} -> HTTP {status} ({ms:.0f}ms)')
+    return resp
 access = Access()
 access.install(app, STATIC, lambda: state.token)
 
@@ -305,7 +334,7 @@ def idle_required():
 def start_job(title, work, *, kind=None):
     with state.lock:
         idle_required()
-        cancel_event = threading.Event()
+        cancel_event = state.transfer_cancel if kind == 'transfer' and state.transfer_cancel else threading.Event()
         state.job_cancel = cancel_event
         job = {"id": uuid.uuid4().hex, "status": "running", "title": title,
                "done": 0, "total": 0, "message": title, "started": time.time(),
@@ -327,7 +356,10 @@ def start_job(title, work, *, kind=None):
             with state.lock:
                 if kind not in ('verify', 'update'):
                     state.view_cache = None
-                was_cancelled = cancel_event.is_set()
+                was_cancelled = (result_id.get('cancelled', False)
+                                 if kind == 'transfer' and isinstance(result_id, dict)
+                                 else cancel_event.is_set())
+                job['cancelling'] = False
                 job.update(
                     status="cancelled" if was_cancelled else "done",
                     message="任务已中断（已完成部分已保留）" if was_cancelled else "完成",
@@ -346,12 +378,12 @@ def start_job(title, work, *, kind=None):
             with state.lock:
                 if kind not in ('verify', 'update'):
                     state.view_cache = None
-                job.update(status="cancelled", message=str(exc) or "任务已中断（已完成部分已保留）", finished=time.time())
+                job.update(status="cancelled", cancelling=False, message=str(exc) or "任务已中断（已完成部分已保留）", finished=time.time())
         except Exception as exc:
             with state.lock:
                 # Network exceptions may include request URLs. Never return raw credentials/URLs.
                 message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else f"{type(exc).__name__}：操作未完成，请检查连接、权限或稍后重试"
-                job.update(status="error", message=message, finished=time.time())
+                job.update(status="error", cancelling=False, message=message, finished=time.time())
             state.notifier.dispatch(
                 state.notifications, 'error',
                 title=f'SeedHarbor 任务出错：{title}',
@@ -596,10 +628,29 @@ def refresh_storage():
         state.capacity_lock.release()
 
 
+@app.get('/api/site-manager')
+def site_manager():
+    with state.lock:
+        return {**state.site_directory, 'catalog': catalog_entries()}
+
+
+@app.post('/api/site-manager')
+def save_site_directory(value: SiteDirectory):
+    with state.lock:
+        settings_writable_required()
+        if value.revision != state.site_directory['revision']:
+            raise HTTPException(409, '站点清单已在其他窗口更新，请刷新清单后重试')
+        updated = updated_directory(value, state.site_directory, (data() or {}).get('sites', []))
+        save('site-directory.json', updated)
+        state.site_directory = updated
+        return updated
+
+
 @app.get('/api/site-profiles')
 def site_profiles():
     view = data()
     return {'groups': profile_groups(state.profile_group_settings), 'description': PROFILE_CATALOG['description'],
+            'directory': state.site_directory,
             'checked_at': PROFILE_CATALOG['checked_at'], 'sources': PROFILE_CATALOG['sources'],
             'profiles': {s['id']: profile_for(s, state.site_profiles, state.profile_group_settings) for s in (view or {}).get('sites', [])},
             'references': {s['id']: profile_for(s, {}) for s in (view or {}).get('sites', [])},
@@ -838,9 +889,83 @@ def data():
         return state.view_cache
 
 
+def _view_disk_fingerprint():
+    snap = state.snapshot
+    if not snap:
+        return ''
+    h = hashlib.sha256()
+    h.update(b'view-cache-v1;')
+    for k in ('captured_at', 'qb_synced_at', 'disk_scanned_at', 'disk_scope_updated_at', 'files_complete', 'disk_scanned', 'needs_refresh', 'refresh_reason'):
+        h.update(f'{k}={snap.get(k)!r};'.encode('utf-8'))
+    h.update(f"n={len(snap.get('tasks') or ())}:{len(snap.get('disk_files') or ())};".encode('utf-8'))
+    h.update(state.policy.model_dump_json().encode('utf-8'))
+    h.update(json.dumps(state.observations, sort_keys=True, ensure_ascii=False).encode('utf-8'))
+    h.update(json.dumps(state.release_mappings, sort_keys=True, ensure_ascii=False).encode('utf-8'))
+    h.update(json.dumps(state.bonus_rules, sort_keys=True, ensure_ascii=False).encode('utf-8'))
+    h.update(json.dumps(state.media_overrides, sort_keys=True, ensure_ascii=False).encode('utf-8'))
+    for fname in ('snapshot.json', 'media-cache.json'):
+        p = data_directory() / fname
+        if p.is_file():
+            try:
+                st = p.stat()
+                h.update(f'{fname}:{st.st_mtime_ns}:{st.st_size}'.encode('utf-8'))
+            except OSError:
+                pass
+    return h.hexdigest()
+
+
+def _try_load_disk_view_cache(fp: str):
+    if not fp:
+        return None
+    meta_path = data_directory() / 'view-cache.meta.json'
+    gz_path = data_directory() / 'view-cache.json.gz'
+    if not (meta_path.is_file() and gz_path.is_file()):
+        return None
+    try:
+        meta = json.loads(meta_path.read_text(encoding='utf-8'))
+        if meta.get('fingerprint') != fp:
+            return None
+        return meta.get('etag_token') or uuid.uuid4().hex, gz_path.read_bytes()
+    except (OSError, ValueError):
+        return None
+
+
+def _save_disk_view_cache(fp: str, etag_token: str, gz_bytes: bytes):
+    if not fp or not gz_bytes:
+        return
+    try:
+        d = data_directory()
+        gz_tmp = d / 'view-cache.json.gz.tmp'
+        gz_tmp.write_bytes(gz_bytes)
+        gz_tmp.replace(d / 'view-cache.json.gz')
+        meta_tmp = d / 'view-cache.meta.json.tmp'
+        meta_tmp.write_text(json.dumps({'fingerprint': fp, 'etag_token': etag_token}), encoding='utf-8')
+        meta_tmp.replace(d / 'view-cache.meta.json')
+    except OSError:
+        pass
+
+
 @app.get("/api/data")
 def data_response(scope: str = "full", revision: str = "", request: Request = None):
     with state.lock:
+        if not state.snapshot:
+            return Response(content=b'null', media_type='application/json')
+        compressed = bool(request and accepts_gzip(request.headers.get('accept-encoding', '')))
+        if state.view_cache is None and scope != 'policy':
+            fp = _view_disk_fingerprint()
+            disk_hit = _try_load_disk_view_cache(fp)
+            if disk_hit is not None:
+                etag_tok, gz_bytes = disk_hit
+                rep = 'full-gzip' if compressed else 'full'
+                headers = {'ETag': '"' + etag_tok + '-' + rep + '"', 'Vary': 'Accept-Encoding'}
+                etag = headers['ETag']
+                if request and any(t.strip().removeprefix('W/') in (etag, '*')
+                                   for t in request.headers.get('if-none-match', '').split(',')):
+                    return Response(status_code=304, headers=headers)
+                if compressed:
+                    headers['Content-Encoding'] = 'gzip'
+                    return Response(content=gz_bytes, media_type='application/json', headers=headers)
+                return Response(content=gzip.decompress(gz_bytes), media_type='application/json', headers=headers)
         view = data()
         current = state.view_revision
         cached = state.response_cache
@@ -849,7 +974,6 @@ def data_response(scope: str = "full", revision: str = "", request: Request = No
             state.response_cache = cached
         partial = bool(view and scope == 'policy' and revision == current)
         variant = 'policy' if partial else 'full'
-        compressed = bool(request and accepts_gzip(request.headers.get('accept-encoding', '')))
         representation = variant + ('-gzip' if compressed else '')
         headers = {'ETag': '"' + cached[2] + '-' + representation + '"', 'Vary': 'Accept-Encoding'}
         etag = headers['ETag']
@@ -869,6 +993,8 @@ def data_response(scope: str = "full", revision: str = "", request: Request = No
         if compressed:
             if representation not in cached[3]:
                 cached[3][representation] = gzip.compress(cached[3][variant], compresslevel=1, mtime=0)
+                if variant == 'full':
+                    _save_disk_view_cache(_view_disk_fingerprint(), cached[2], cached[3][representation])
             headers['Content-Encoding'] = 'gzip'
         return Response(content=cached[3][representation], media_type='application/json', headers=headers)
 

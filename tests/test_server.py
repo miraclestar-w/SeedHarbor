@@ -60,6 +60,65 @@ def test_no_real_requests_for_page_load(context):
     assert client.get("/static/app.js").status_code == 200
 
 
+def test_site_directory_persists_without_tasks_and_rejects_stale_edits(context):
+    server, client, headers = context
+    path = '/api/site-manager'
+    initial = client.get(path, headers=headers).json()
+    assert initial['sites'] == []
+    catalog = next(row for row in initial['catalog'] if row['id'] == 'ptd:cspt')
+    payload = {'revision': initial['revision'], 'sites': [
+        {'name': catalog['name'], 'site_id': catalog['id'], 'homepage': catalog['homepage']},
+        {'name': '演示', 'homepage': 'https://demo.example/', 'category': '电影', 'note': '测试'},
+    ]}
+    first = client.post(path, headers=headers, json=payload).json()
+    assert first['sites'][1]['site_id'].startswith('local:')
+    assert server.State().site_directory == first
+    assert client.post(path, headers=headers, json=payload).status_code == 409
+    assert client.get('/api/site-profiles', headers=headers).json()['directory'] == first
+    first['sites'].reverse()
+    first['sites'][0].update(enabled=False, name='已编辑')
+    second = client.post(path, headers=headers, json=first).json()
+    assert second['sites'] == first['sites']
+    assert second['revision'] != first['revision']
+    assert client.post(path, headers=headers, json={**second, 'sites': []}).json()['sites'] == []
+
+
+@pytest.mark.parametrize('invalid', [
+    {'homepage': 'javascript:alert(1)'}, {'homepage': 'https://test.example/?key=private'},
+    {'homepage': 'https://private@test.example/'}, {'homepage': 'https://TEST.example:443'},
+    {'homepage': 'https://test.example:99999'}, {'site_id': 'ptd:missing-site'},
+    {'site_id': 'ptd:cspt'}, {'name': '   '}, {'homepage': ''},
+])
+def test_site_directory_invalid_batch_is_atomic(context, invalid):
+    server, client, headers = context
+    initial = server.state.site_directory
+    payload = {'revision': initial['revision'], 'sites': [
+        {'site_id': 'ptd:cspt', 'name': 'A', 'homepage': 'https://test.example/'},
+        {'name': 'B', 'homepage': 'https://b.example', **invalid},
+    ]}
+    response = client.post('/api/site-manager', headers=headers, json=payload)
+    assert response.status_code in (400, 422)
+    assert 'private' not in response.text
+    assert server.state.site_directory == initial
+    assert not (server.DATA / 'site-directory.json').exists()
+
+
+def test_site_directory_preserves_observed_sites_and_protection(context):
+    from test_engine import fixture_snapshot
+    from qbclean.models import SiteRule
+    server, client, headers = context
+    server.state.snapshot = fixture_snapshot()
+    server.state.policy.sites['a.pt'] = SiteRule(mode='keep')
+    before = server.state.policy.model_dump()
+    site = {'name': 'A', 'site_id': 'a.pt', 'enabled': False}
+    path = '/api/site-manager'
+    result = client.post(path, headers=headers, json={'revision': '', 'sites': [site]}).json()
+    assert result['sites'][0]['site_id'] == 'a.pt'
+    server.state.snapshot = None
+    assert client.post(path, headers=headers, json=result).status_code == 200
+    assert server.state.policy.model_dump() == before
+
+
 def test_mapping_save_returns_migrated_rules_and_retains_disk(context):
     from test_sites import paired
     from qbclean.models import Policy, SiteRule

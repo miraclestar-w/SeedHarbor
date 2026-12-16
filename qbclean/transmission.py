@@ -104,13 +104,151 @@ class TransmissionClient(TorrentReader):
     def login(self):
         with self.session_lock:
             if self.session is None:
-                session = self.rpc('session-get')
+                candidates = [self.connection.transmission_url, *(getattr(self.connection, 'transmission_fallback_urls', None) or ())]
+                candidates = [rpc_url(u) for u in candidates if isinstance(u, str) and u.strip()]
+                last_err = None
+                session = None
+                for idx, candidate in enumerate(candidates or [self.url]):
+                    if idx > 0:
+                        self.url = candidate
+                        self.session_id = ''
+                    try:
+                        session = self.rpc('session-get')
+                        break
+                    except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                        last_err = exc
+                        continue
+                if session is None:
+                    if last_err is not None:
+                        raise last_err
+                    session = self.rpc('session-get')
                 if not isinstance(session.get('version'), str) or not session['version'].strip():
                     raise RuntimeError('Transmission 未返回有效版本信息')
                 if session.get('rpc_version', 0) < 16:
                     raise RuntimeError('需要 Transmission 3.00 或更新版本')
                 self.session = session
         return 'Transmission ' + self.session['version']
+
+    def speed_limits(self):
+        s = self.rpc('session-get')
+        return {
+            'alt_enabled': bool(s.get('alt_speed_enabled')),
+            'dl_limit_kib': int(s.get('speed_limit_down') or 0) if s.get('speed_limit_down_enabled') else 0,
+            'up_limit_kib': int(s.get('speed_limit_up') or 0) if s.get('speed_limit_up_enabled') else 0,
+        }
+
+    def set_speed_limits(self, *, toggle_alt=False, alt_enabled=None, dl_limit_kib=None, up_limit_kib=None):
+        args = {}
+        if toggle_alt:
+            cur = self.speed_limits()
+            args['alt-speed-enabled'] = not cur['alt_enabled']
+        elif alt_enabled is not None:
+            args['alt-speed-enabled'] = bool(alt_enabled)
+        if dl_limit_kib is not None:
+            val = int(dl_limit_kib)
+            args['speed-limit-down-enabled'] = val > 0
+            if val > 0:
+                args['speed-limit-down'] = val
+        if up_limit_kib is not None:
+            val = int(up_limit_kib)
+            args['speed-limit-up-enabled'] = val > 0
+            if val > 0:
+                args['speed-limit-up'] = val
+        if args:
+            self.rpc('session-set', args)
+        return self.speed_limits()
+
+    _READONLY_SESSION_KEYS = {
+        'blocklist_size', 'config_dir', 'rpc_version', 'rpc_version_minimum',
+        'rpc_version_semver', 'session_id', 'units', 'version',
+    }
+
+    _CAMEL_SESSION_KEYS = {
+        'seed_ratio_limit': 'seedRatioLimit',
+        'seed_ratio_limited': 'seedRatioLimited',
+    }
+
+    def get_preferences(self):
+        s = self.rpc('session-get')
+        return {
+            'client_id': 'transmission',
+            'name': 'Transmission',
+            'listen_port': int(s.get('peer_port') or 0),
+            'upnp': bool(s.get('port_forwarding_enabled')),
+            'save_path': str(s.get('download_dir') or ''),
+            'alt_enabled': bool(s.get('alt_speed_enabled')),
+            'dl_limit_kib': int(s.get('speed_limit_down') or 0) if s.get('speed_limit_down_enabled') else 0,
+            'up_limit_kib': int(s.get('speed_limit_up') or 0) if s.get('speed_limit_up_enabled') else 0,
+            'alt_dl_kib': int(s.get('alt_speed_down') or 0),
+            'alt_up_kib': int(s.get('alt_speed_up') or 0),
+            'max_connec': int(s.get('peer_limit_global') or 0),
+            'max_connec_per_torrent': int(s.get('peer_limit_per_torrent') or 0),
+            'max_active_downloads': int(s.get('download_queue_size') or 0),
+            'max_active_uploads': int(s.get('seed_queue_size') or 0),
+            'dht': bool(s.get('dht_enabled')),
+            'pex': bool(s.get('pex_enabled')),
+            'network_interface': '',
+            'raw': dict(s),
+        }
+
+    def set_preferences(self, req):
+        args = {}
+        if isinstance(getattr(req, 'values', None), dict) and req.values:
+            for k, v in req.values.items():
+                ks = str(k or '').strip()
+                if not ks or ks in self._READONLY_SESSION_KEYS:
+                    continue
+                if ks == 'dl_limit_kib':
+                    iv = max(0, int(v or 0))
+                    args['speed-limit-down-enabled'] = iv > 0
+                    if iv > 0:
+                        args['speed-limit-down'] = iv
+                elif ks == 'up_limit_kib':
+                    iv = max(0, int(v or 0))
+                    args['speed-limit-up-enabled'] = iv > 0
+                    if iv > 0:
+                        args['speed-limit-up'] = iv
+                elif ks in self._CAMEL_SESSION_KEYS:
+                    args[self._CAMEL_SESSION_KEYS[ks]] = v
+                else:
+                    args[ks.replace('_', '-')] = v
+        if req.listen_port is not None:
+            args['peer-port'] = int(req.listen_port)
+        if req.upnp is not None:
+            args['port-forwarding-enabled'] = bool(req.upnp)
+        if req.save_path is not None and req.save_path.strip():
+            args['download-dir'] = req.save_path.strip()
+        if req.alt_enabled is not None:
+            args['alt-speed-enabled'] = bool(req.alt_enabled)
+        if req.dl_limit_kib is not None:
+            v = int(req.dl_limit_kib)
+            args['speed-limit-down-enabled'] = v > 0
+            if v > 0:
+                args['speed-limit-down'] = v
+        if req.up_limit_kib is not None:
+            v = int(req.up_limit_kib)
+            args['speed-limit-up-enabled'] = v > 0
+            if v > 0:
+                args['speed-limit-up'] = v
+        if req.alt_dl_kib is not None:
+            args['alt-speed-down'] = int(req.alt_dl_kib)
+        if req.alt_up_kib is not None:
+            args['alt-speed-up'] = int(req.alt_up_kib)
+        if req.max_connec is not None:
+            args['peer-limit-global'] = int(req.max_connec)
+        if req.max_connec_per_torrent is not None:
+            args['peer-limit-per-torrent'] = int(req.max_connec_per_torrent)
+        if req.max_active_downloads is not None:
+            args['download-queue-size'] = int(req.max_active_downloads)
+        if req.max_active_uploads is not None:
+            args['seed-queue-size'] = int(req.max_active_uploads)
+        if req.dht is not None:
+            args['dht-enabled'] = bool(req.dht)
+        if req.pex is not None:
+            args['pex-enabled'] = bool(req.pex)
+        if args:
+            self.rpc('session-set', args)
+        return self.get_preferences()
 
     @staticmethod
     def raw_hash(ident):
@@ -227,6 +365,27 @@ class TransmissionClient(TorrentReader):
                            'seeds': tracker.get('seeder_count'), 'peers': tracker.get('leecher_count')})
         return result
 
+    def peers(self, ident):
+        row = self.one(ident, ['peers'])
+        raw = row.get('peers') or []
+        if not isinstance(raw, list):
+            return []
+        result = []
+        for p in raw:
+            if not isinstance(p, dict):
+                continue
+            result.append({
+                'address': str(p.get('address') or ''),
+                'port': int(p.get('port') or 0),
+                'client': str(p.get('client_name') or p.get('clientName') or ''),
+                'progress': round(float(p.get('progress') or 0.0), 4),
+                'dl_speed': int(p.get('rate_to_client') or p.get('rateToClient') or 0),
+                'up_speed': int(p.get('rate_to_peer') or p.get('rateToPeer') or 0),
+                'flags': str(p.get('flag_str') or p.get('flagStr') or ''),
+                'country': '',
+            })
+        return result
+
     def delete_tasks(self, hashes):
         if not hashes:
             raise ValueError('未指定 Transmission 任务，拒绝移除全部任务')
@@ -251,6 +410,12 @@ class TransmissionClient(TorrentReader):
             return
         self.login()
         self.rpc('torrent-stop', {'ids': [self.raw_hash(h) for h in hashes]})
+
+    def reannounce_torrents(self, hashes):
+        if not hashes:
+            return
+        self.login()
+        self.rpc('torrent-reannounce', {'ids': [self.raw_hash(h) for h in hashes]})
 
     def torrent_verify_states(self, hashes):
         if not hashes:

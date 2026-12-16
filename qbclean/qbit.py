@@ -43,7 +43,13 @@ class QBClient(TorrentReader):
             raise RuntimeError(f"qBittorrent {path} 返回 HTTP {response.status_code}")
         return response
 
-    def login(self):
+    def _switch_base(self, url: str):
+        clean = str(url or "").strip().rstrip("/")
+        self.client.base_url = httpx.URL(clean)
+        self.client.headers["Referer"] = clean + "/"
+        self.client.headers["Origin"] = clean
+
+    def _login_once(self):
         # A LAN whitelist may already authorize reads; do not submit an empty
         # password merely because the previously saved username is present.
         if not self.connection.qb_password:
@@ -57,6 +63,130 @@ class QBClient(TorrentReader):
             if r.status_code != 200 or r.text.strip() != "Ok.":
                 raise RuntimeError("qBittorrent 登录失败，请检查账号密码。")
         return self.get("app/version").text.strip()
+
+    def login(self):
+        candidates = [self.connection.qb_url, *(getattr(self.connection, "qb_fallback_urls", None) or ())]
+        candidates = [u.strip().rstrip("/") for u in candidates if isinstance(u, str) and u.strip()]
+        last_err = None
+        for idx, url in enumerate(candidates):
+            if idx > 0:
+                self._switch_base(url)
+            try:
+                return self._login_once()
+            except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                last_err = exc
+                continue
+        if last_err is not None:
+            raise last_err
+        return self._login_once()
+
+    def speed_limits(self):
+        alt = str(self.get("transfer/speedLimitsMode").text or "").strip() == "1"
+        dl = int(str(self.get("transfer/downloadLimit").text or "0").strip() or 0)
+        up = int(str(self.get("transfer/uploadLimit").text or "0").strip() or 0)
+        return {"alt_enabled": alt, "dl_limit_kib": dl // 1024, "up_limit_kib": up // 1024}
+
+    def set_speed_limits(self, *, toggle_alt=False, alt_enabled=None, dl_limit_kib=None, up_limit_kib=None):
+        cur = self.speed_limits()
+        if toggle_alt or (alt_enabled is not None and bool(alt_enabled) != cur["alt_enabled"]):
+            r = self.client.post("api/v2/transfer/toggleSpeedLimitsMode")
+            if r.status_code != 200:
+                raise RuntimeError(f"切换 qBittorrent 备用限速失败：HTTP {r.status_code}")
+        if dl_limit_kib is not None:
+            r = self.client.post("api/v2/transfer/setDownloadLimit", data={"limit": str(int(dl_limit_kib) * 1024)})
+            if r.status_code != 200:
+                raise RuntimeError(f"设置 qBittorrent 下载限速失败：HTTP {r.status_code}")
+        if up_limit_kib is not None:
+            r = self.client.post("api/v2/transfer/setUploadLimit", data={"limit": str(int(up_limit_kib) * 1024)})
+            if r.status_code != 200:
+                raise RuntimeError(f"设置 qBittorrent 上传限速失败：HTTP {r.status_code}")
+        return self.speed_limits()
+
+    _SENSITIVE_PREF_KEYS = {
+        "web_ui_password", "proxy_password", "dyndns_password",
+        "mail_notification_password", "web_ui_https_key_path",
+    }
+
+    def get_preferences(self):
+        p = self.get("app/preferences").json()
+        if not isinstance(p, dict):
+            p = {}
+        raw = {k: v for k, v in p.items() if k not in self._SENSITIVE_PREF_KEYS}
+        lim = self.speed_limits()
+        return {
+            "client_id": "qb",
+            "name": "qBittorrent",
+            "listen_port": int(raw.get("listen_port") or 0),
+            "upnp": bool(raw.get("upnp")),
+            "save_path": str(raw.get("save_path") or ""),
+            "alt_enabled": lim["alt_enabled"],
+            "dl_limit_kib": lim["dl_limit_kib"],
+            "up_limit_kib": lim["up_limit_kib"],
+            "alt_dl_kib": int(raw.get("alt_dl_limit") or 0) // 1024,
+            "alt_up_kib": int(raw.get("alt_up_limit") or 0) // 1024,
+            "max_connec": int(raw.get("max_connec") or 0),
+            "max_connec_per_torrent": int(raw.get("max_connec_per_torrent") or 0),
+            "max_active_downloads": int(raw.get("max_active_downloads") or 0),
+            "max_active_uploads": int(raw.get("max_active_uploads") or 0),
+            "dht": bool(raw.get("dht")),
+            "pex": bool(raw.get("pex")),
+            "network_interface": str(raw.get("current_network_interface") or ""),
+            "raw": raw,
+        }
+
+    def set_preferences(self, req):
+        payload = {}
+        alt_toggle = req.alt_enabled
+        dl_kib = req.dl_limit_kib
+        up_kib = req.up_limit_kib
+        if isinstance(getattr(req, "values", None), dict) and req.values:
+            for k, v in req.values.items():
+                ks = str(k or "").strip()
+                if not ks or ks in self._SENSITIVE_PREF_KEYS:
+                    continue
+                if ks == "alt_enabled":
+                    alt_toggle = bool(v)
+                elif ks == "dl_limit_kib":
+                    dl_kib = max(0, int(v or 0))
+                elif ks == "up_limit_kib":
+                    up_kib = max(0, int(v or 0))
+                elif ks == "alt_dl_kib":
+                    payload["alt_dl_limit"] = max(0, int(v or 0)) * 1024
+                elif ks == "alt_up_kib":
+                    payload["alt_up_limit"] = max(0, int(v or 0)) * 1024
+                else:
+                    payload[ks] = v
+        if req.listen_port is not None:
+            payload["listen_port"] = int(req.listen_port)
+        if req.upnp is not None:
+            payload["upnp"] = bool(req.upnp)
+        if req.save_path is not None and req.save_path.strip():
+            payload["save_path"] = req.save_path.strip()
+        if req.alt_dl_kib is not None:
+            payload["alt_dl_limit"] = int(req.alt_dl_kib) * 1024
+        if req.alt_up_kib is not None:
+            payload["alt_up_limit"] = int(req.alt_up_kib) * 1024
+        if req.max_connec is not None:
+            payload["max_connec"] = int(req.max_connec)
+        if req.max_connec_per_torrent is not None:
+            payload["max_connec_per_torrent"] = int(req.max_connec_per_torrent)
+        if req.max_active_downloads is not None:
+            payload["max_active_downloads"] = int(req.max_active_downloads)
+        if req.max_active_uploads is not None:
+            payload["max_active_uploads"] = int(req.max_active_uploads)
+        if req.dht is not None:
+            payload["dht"] = bool(req.dht)
+        if req.pex is not None:
+            payload["pex"] = bool(req.pex)
+        if req.network_interface is not None:
+            payload["current_network_interface"] = req.network_interface.strip()
+        if payload:
+            r = self.client.post("api/v2/app/setPreferences", data={"json": json.dumps(payload)})
+            if r.status_code != 200:
+                raise RuntimeError(f"保存 qBittorrent 设置失败：HTTP {r.status_code}")
+        if alt_toggle is not None or dl_kib is not None or up_kib is not None:
+            self.set_speed_limits(alt_enabled=alt_toggle, dl_limit_kib=dl_kib, up_limit_kib=up_kib)
+        return self.get_preferences()
 
     def infos(self):
         data = self.get("torrents/info").json()
@@ -104,6 +234,27 @@ class QBClient(TorrentReader):
                  "message": redact_message(t.get("msg", "")), "seeds": t.get("num_seeds"),
                  "peers": t.get("num_peers")} for t in rows if tracker_host(t.get("url", ""))]
 
+    def peers(self, h):
+        data = self.get("sync/torrentPeers", {"hash": h, "rid": 0}).json()
+        raw = data.get("peers") if isinstance(data, dict) else {}
+        if not isinstance(raw, dict):
+            return []
+        result = []
+        for addr, p in raw.items():
+            if not isinstance(p, dict):
+                continue
+            result.append({
+                "address": str(p.get("ip") or addr),
+                "port": int(p.get("port") or 0),
+                "client": str(p.get("client") or ""),
+                "progress": round(float(p.get("progress") or 0.0), 4),
+                "dl_speed": int(p.get("dl_speed") or 0),
+                "up_speed": int(p.get("up_speed") or 0),
+                "flags": str(p.get("flags") or ""),
+                "country": str(p.get("country_code") or p.get("country") or ""),
+            })
+        return result
+
     def delete_tasks(self, hashes):
         if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
             raise ValueError("无效的任务 hash")
@@ -121,6 +272,30 @@ class QBClient(TorrentReader):
             r = self.client.post("api/v2/torrents/pause", data={"hashes": "|".join(hashes)})
         if r.status_code != 200:
             raise RuntimeError(f"暂停 qBittorrent 任务失败：HTTP {r.status_code}")
+
+    def start_tasks(self, hashes):
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        # qBittorrent 5.x renamed /torrents/resume to /torrents/start.
+        r = self.client.post("api/v2/torrents/start", data={"hashes": "|".join(hashes)})
+        if r.status_code == 404:
+            r = self.client.post("api/v2/torrents/resume", data={"hashes": "|".join(hashes)})
+        if r.status_code != 200:
+            raise RuntimeError(f"启动 qBittorrent 任务失败：HTTP {r.status_code}")
+
+    def recheck_tasks(self, hashes):
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        r = self.client.post("api/v2/torrents/recheck", data={"hashes": "|".join(hashes)})
+        if r.status_code != 200:
+            raise RuntimeError(f"重新校验 qBittorrent 任务失败：HTTP {r.status_code}")
+
+    def reannounce_tasks(self, hashes):
+        if not hashes or any(not re.fullmatch(r"[a-fA-F0-9]{40,64}", h) for h in hashes):
+            raise ValueError("无效的任务 hash")
+        r = self.client.post("api/v2/torrents/reannounce", data={"hashes": "|".join(hashes)})
+        if r.status_code != 200:
+            raise RuntimeError(f"重新汇报 qBittorrent 任务失败：HTTP {r.status_code}")
 
     def export_torrent(self, h):
         if not re.fullmatch(r"[a-fA-F0-9]{40,64}", str(h or "")):

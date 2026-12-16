@@ -57,10 +57,12 @@ class ExtraSshHost(BaseModel):
 class Connection(BaseModel):
     qb_enabled: bool = False
     qb_url: str = ""
+    qb_fallback_urls: list[str] = Field(default_factory=list, max_length=6)
     qb_username: str = ""
     qb_password: str = Field(default="", repr=False)
     transmission_enabled: bool = False
     transmission_url: str = ""
+    transmission_fallback_urls: list[str] = Field(default_factory=list, max_length=6)
     transmission_username: str = ""
     transmission_password: str = Field(default="", repr=False)
     ssh_enabled: bool = False
@@ -396,3 +398,37 @@ class TransferResetLedgerRequest(BaseModel):
     source_id: str = Field(default='qb', max_length=40)
     target_id: str = Field(default='transmission', max_length=40)
     hashes: list[str] = Field(default_factory=list, max_length=50000)
+
+
+class ClientTorrentActionRequest(BaseModel):
+    client_id: str = Field(default='qb', max_length=40)
+    hashes: list[str] = Field(min_length=1, max_length=50000)
+    action: Literal['start', 'pause', 'recheck', 'reannounce', 'delete_task']
+
+
+class ClientSpeedLimitRequest(BaseModel):
+    client_id: str = Field(default='all', max_length=40)
+    toggle_alt: bool = False
+    alt_enabled: bool | None = None
+    dl_limit_kib: int | None = Field(default=None, ge=0, le=10_000_000)
+    up_limit_kib: int | None = Field(default=None, ge=0, le=10_000_000)
+
+
+class ClientPreferencesUpdate(BaseModel):
+    client_id: str = Field(default='qb', max_length=40)
+    listen_port: int | None = Field(default=None, ge=1, le=65535)
+    upnp: bool | None = None
+    save_path: str | None = Field(default=None, max_length=500)
+    alt_enabled: bool | None = None
+    dl_limit_kib: int | None = Field(default=None, ge=0, le=10_000_000)
+    up_limit_kib: int | None = Field(default=None, ge=0, le=10_000_000)
+    alt_dl_kib: int | None = Field(default=None, ge=0, le=10_000_000)
+    alt_up_kib: int | None = Field(default=None, ge=0, le=10_000_000)
+    max_connec: int | None = Field(default=None, ge=0, le=50000)
+    max_connec_per_torrent: int | None = Field(default=None, ge=0, le=5000)
+    max_active_downloads: int | None = Field(default=None, ge=0, le=1000)
+    max_active_uploads: int | None = Field(default=None, ge=0, le=10000)
+    dht: bool | None = None
+    pex: bool | None = None
+    network_interface: str | None = Field(default=None, max_length=120)
+    values: dict = Field(default_factory=dict)
