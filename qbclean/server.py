@@ -13,7 +13,6 @@ import httpx
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -261,7 +260,6 @@ class State:
 
 state = State()
 app = FastAPI(title="SeedHarbor · 泊种", docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 @app.middleware('http')
