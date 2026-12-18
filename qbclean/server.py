@@ -296,7 +296,7 @@ async def _log_api_activity(request: Request, call_next):
     elif request.method != 'GET' or ms >= 250.0:
         record_event('INFO', 'api', f'{request.method} {path} -> HTTP {status} ({ms:.0f}ms)')
     return resp
-access = Access()
+access = Access(data_dir=DATA)
 access.install(app, STATIC, lambda: state.token)
 
 

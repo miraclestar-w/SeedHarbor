@@ -1,6 +1,7 @@
 """Explicit local/server access policy; no secrets are sent through bootstrap."""
 import hashlib
 import ipaddress
+import json
 import os
 import secrets
 import threading
@@ -26,14 +27,23 @@ def hostname(value):
 
 class Access:
     cookie = 'seedharbor_session'
-    ttl = 12 * 3600
+    ttl = 30 * 24 * 3600
+    session_file = 'sessions.json'
 
-    def __init__(self, env=None):
+    def __init__(self, env=None, data_dir=None):
         env = os.environ if env is None else env
         self.mode = env.get('QBCLEAN_ACCESS', 'local')
         if self.mode not in ('local', 'password'):
             raise ValueError('QBCLEAN_ACCESS 必须为 local 或 password')
         self.secure = env.get('QBCLEAN_SECURE_COOKIE', '0') == '1'
+        ttl_days_raw = env.get('QBCLEAN_SESSION_TTL_DAYS', '').strip()
+        if ttl_days_raw:
+            try:
+                days = max(1, min(365, int(ttl_days_raw)))
+                self.ttl = days * 24 * 3600
+            except ValueError:
+                pass
+        self.data_dir = Path(data_dir) if data_dir is not None else None
         self.hosts = {'127.0.0.1', 'localhost', '::1', 'testserver'}
         self.salt, self.digest = secrets.token_bytes(32), None
         if self.mode == 'password':
@@ -50,6 +60,57 @@ class Access:
         self.sessions = {}
         self.attempts = deque()
         self.lock = threading.Lock()
+        if self.mode == 'password' and self.data_dir is not None:
+            self._load_sessions()
+
+    def _session_path(self):
+        return (self.data_dir / self.session_file) if self.data_dir is not None else None
+
+    def _load_sessions(self):
+        path = self._session_path()
+        if path is None or not path.is_file():
+            return
+        try:
+            raw = json.loads(path.read_text(encoding='utf-8'))
+            if not isinstance(raw, dict):
+                return
+            now_wall = time.time()
+            now_mono = time.monotonic()
+            for hex_key, exp_wall in raw.items():
+                if not isinstance(hex_key, str) or not isinstance(exp_wall, (int, float)):
+                    continue
+                rem = float(exp_wall) - now_wall
+                if rem <= 0:
+                    continue
+                try:
+                    digest = bytes.fromhex(hex_key)
+                except ValueError:
+                    continue
+                if len(digest) == 32:
+                    self.sessions[digest] = now_mono + min(rem, float(self.ttl))
+        except (OSError, ValueError):
+            pass
+
+    def _save_sessions(self):
+        path = self._session_path()
+        if path is None:
+            return
+        try:
+            now_wall = time.time()
+            now_mono = time.monotonic()
+            payload = {
+                k.hex(): now_wall + (v - now_mono)
+                for k, v in self.sessions.items()
+                if v > now_mono
+            }
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.parent / f'.{path.name}.{secrets.token_hex(4)}.tmp'
+            tmp.write_text(json.dumps(payload), encoding='utf-8')
+            if os.name != 'nt':
+                os.chmod(tmp, 0o600)
+            tmp.replace(path)
+        except OSError:
+            pass
 
     def password_hash(self, password):
         return hashlib.scrypt(password.encode('utf-8'), salt=self.salt, n=16384, r=8, p=1)
@@ -109,6 +170,7 @@ class Access:
             if len(self.sessions) >= 32:
                 self.sessions.pop(next(iter(self.sessions)))
             self.sessions[hashlib.sha256(token.encode()).digest()] = time.monotonic() + self.ttl
+            self._save_sessions()
         response = JSONResponse({'ok': True})
         response.set_cookie(self.cookie, token, httponly=True, secure=self.secure, samesite='strict', max_age=self.ttl, path='/')
         return response
@@ -164,6 +226,7 @@ class Access:
         def logout(request: Request):
             with self.lock:
                 self.sessions.pop(hashlib.sha256(request.cookies.get(self.cookie, '').encode()).digest(), None)
+                self._save_sessions()
             response = JSONResponse({'ok': True})
             response.delete_cookie(self.cookie, path='/', secure=self.secure, httponly=True, samesite='strict')
             return response

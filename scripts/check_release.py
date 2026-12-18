@@ -39,7 +39,7 @@ SOURCE = DOCUMENTATION | {
     'scripts/build_desktop.py', 'scripts/desktop_entry.py', 'packaging/desktop.spec', 'docs/DESKTOP.md',
 }
 PRIVATE = {'.local', '.venv', '.venv-native', '.pytest_cache', '.hypothesis', '__pycache__', '.git', 'node_modules'}
-CREDENTIAL_FILES = {'credentials.enc', '.credentials.key', 'site-credentials.enc', 'site-accounts.json'}
+CREDENTIAL_FILES = {'credentials.enc', '.credentials.key', 'site-credentials.enc', 'site-accounts.json', 'sessions.json'}
 SECRET_MARKERS = (
     re.compile(rb'-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----'),
     re.compile(rb'\bgh[pousr]_[A-Za-z0-9]{30,}\b'),

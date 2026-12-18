@@ -21,7 +21,7 @@ let clientDetailTab = 'general';
 let clientDetailCache = new Map();
 let clientDetailLoading = false;
 let clientTable = null;
-const CLIENT_COLS_KEY = 'seedharbor.client.cols.v1';
+const CLIENT_COLS_KEY = 'seedharbor.client.cols.v2';
 let clientTableReady = false;
 let clientTableBuilt = false;
 let pendingClientRows = null;
@@ -943,21 +943,34 @@ function renderClientColMenu() {
     '<button type="button" id="client-col-reset" class="text-button">恢复默认列</button>';
 }
 
+function applySavedClientCols(baseCols) {
+  const saved = loadSavedClientCols();
+  if (!Array.isArray(saved) || !saved.length) return baseCols;
+  const byField = new Map(baseCols.map(c => [c.field, { ...c }]));
+  const ordered = [];
+  const used = new Set();
+  for (const sc of saved) {
+    const col = byField.get(sc?.field);
+    if (!col || used.has(col.field)) continue;
+    used.add(col.field);
+    if (col.field !== 'hash') {
+      if (typeof sc.visible === 'boolean') col.visible = sc.visible;
+      if (typeof sc.width === 'number' && sc.width >= 36 && sc.width <= 1200) col.width = Math.round(sc.width);
+    }
+    ordered.push(col);
+  }
+  for (const col of baseCols) {
+    if (!used.has(col.field)) ordered.push({ ...col });
+  }
+  return ordered;
+}
+
 function ensureClientTable(initialRows = []) {
   if (clientTableReady && clientTable) return true;
   const host = $('#client-torrent-table');
   if (!host || typeof Tabulator === 'undefined') return false;
   clientTableBuilt = false;
-  clientTable = new Tabulator(host, {
-    data: initialRows,
-    layout: 'fitColumns',
-    height: '100%',
-    index: 'hash',
-    movableColumns: true,
-    resizableColumnFit: false,
-    headerSort: false,
-    placeholder: '暂无匹配的种子任务',
-    columns: [
+  const baseColumns = [
       {
         title: '',
         field: 'hash',
@@ -1011,8 +1024,8 @@ function ensureClientTable(initialRows = []) {
       {
         title: '名称',
         field: 'name',
-        minWidth: 240,
-        widthGrow: 3.6,
+        width: 240,
+        minWidth: 80,
         formatter: cell => {
           const r = cell.getRow().getData();
           const warnDot = r.error_code ? `<i class="qui-inline-err ${r.error_code === 3 ? 'err' : 'warn'}" title="${esc(r.error_string)}">●</i>` : '';
@@ -1022,7 +1035,8 @@ function ensureClientTable(initialRows = []) {
       {
         title: '端',
         field: 'downloader',
-        width: 44,
+        width: 52,
+        minWidth: 44,
         hozAlign: 'center',
         formatter: cell => {
           const v = cell.getValue();
@@ -1033,6 +1047,7 @@ function ensureClientTable(initialRows = []) {
         title: '大小',
         field: 'size',
         width: 82,
+        minWidth: 64,
         hozAlign: 'right',
         formatter: cell => bytes(cell.getValue()),
       },
@@ -1040,19 +1055,48 @@ function ensureClientTable(initialRows = []) {
         title: '进度',
         field: 'progress',
         width: 78,
+        minWidth: 62,
         hozAlign: 'right',
         formatter: cell => {
           const pct = Math.max(0, Math.min(100, Number(cell.getValue() || 0) * 100));
-          return `<div class="client-prog-cell"><span>${pct >= 99.95 ? '100%' : pct.toFixed(1) + '%'}</span><progress class="client-prog-bar" max="100" value="${pct.toFixed(1)}"></progress></div>`;
+          if (pct >= 99.95) return '<div class="client-prog-cell"><span>100%</span></div>';
+          return `<div class="client-prog-cell"><span>${pct.toFixed(1)}%</span><progress class="client-prog-bar" max="100" value="${pct.toFixed(1)}"></progress></div>`;
         },
       },
       {
         title: '状态',
         field: 'bucket',
-        width: 82,
+        width: 84,
+        minWidth: 68,
         formatter: cell => {
           const st = clientStateLabel(cell.getRow().getData());
           return `<span class="client-state-pill ${st.cls}">${esc(st.text)}</span>`;
+        },
+      },
+      {
+        title: '做种',
+        field: 'seeders',
+        width: 78,
+        minWidth: 56,
+        hozAlign: 'right',
+        formatter: cell => {
+          const r = cell.getRow().getData();
+          const conn = Number(r.seeders || 0);
+          const tot = Number(r.seeders_total || 0);
+          return tot > 0 ? `${number(conn)} <span class="muted">(${number(tot)})</span>` : (conn > 0 ? number(conn) : '<span class="muted">0</span>');
+        },
+      },
+      {
+        title: '下载用户',
+        field: 'leechers',
+        width: 82,
+        minWidth: 56,
+        hozAlign: 'right',
+        formatter: cell => {
+          const r = cell.getRow().getData();
+          const conn = Number(r.leechers || 0);
+          const tot = Number(r.leechers_total || 0);
+          return tot > 0 ? `${number(conn)} <span class="muted">(${number(tot)})</span>` : (conn > 0 ? number(conn) : '<span class="muted">0</span>');
         },
       },
       {
@@ -1119,7 +1163,8 @@ function ensureClientTable(initialRows = []) {
       {
         title: '添加',
         field: 'added_on',
-        width: 80,
+        width: 84,
+        minWidth: 68,
         hozAlign: 'right',
         formatter: cell => {
           const ts = Number(cell.getValue() || 0);
@@ -1127,7 +1172,107 @@ function ensureClientTable(initialRows = []) {
           return new Date(ts * 1000).toLocaleDateString('zh-CN', { year: '2-digit', month: '2-digit', day: '2-digit' });
         },
       },
-    ],
+      {
+        title: '已下载',
+        field: 'downloaded',
+        width: 84,
+        minWidth: 64,
+        visible: false,
+        hozAlign: 'right',
+        formatter: cell => bytes(cell.getValue() || 0),
+      },
+      {
+        title: '剩余时间',
+        field: 'eta',
+        width: 84,
+        minWidth: 64,
+        visible: false,
+        hozAlign: 'right',
+        formatter: cell => {
+          const s = Number(cell.getValue() ?? -1);
+          if (s < 0 || s >= 8640000) return '<span class="muted">∞</span>';
+          if (s < 60) return `${s}s`;
+          if (s < 3600) return `${Math.floor(s / 60)}m`;
+          if (s < 86400) return `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m`;
+          return `${Math.floor(s / 86400)}d`;
+        },
+      },
+      {
+        title: '做种时长',
+        field: 'seeding_time',
+        width: 84,
+        minWidth: 64,
+        visible: false,
+        hozAlign: 'right',
+        formatter: cell => {
+          const s = Number(cell.getValue() || 0);
+          if (!s) return '<span class="muted">—</span>';
+          const d = Math.floor(s / 86400);
+          const h = Math.floor((s % 86400) / 3600);
+          return d > 0 ? `${d}天${h ? h + '时' : ''}` : `${Math.max(1, h)}小时`;
+        },
+      },
+      {
+        title: '完成时间',
+        field: 'completed_on',
+        width: 88,
+        minWidth: 68,
+        visible: false,
+        hozAlign: 'right',
+        formatter: cell => {
+          const ts = Number(cell.getValue() || 0);
+          if (!ts || ts <= 0) return '<span class="muted">—</span>';
+          return new Date(ts * 1000).toLocaleDateString('zh-CN', { year: '2-digit', month: '2-digit', day: '2-digit' });
+        },
+      },
+      {
+        title: '最后活动',
+        field: 'last_activity',
+        width: 88,
+        minWidth: 68,
+        visible: false,
+        hozAlign: 'right',
+        formatter: cell => {
+          const ts = Number(cell.getValue() || 0);
+          if (!ts || ts <= 0) return '<span class="muted">—</span>';
+          return new Date(ts * 1000).toLocaleDateString('zh-CN', { year: '2-digit', month: '2-digit', day: '2-digit' });
+        },
+      },
+      {
+        title: '分类',
+        field: 'category',
+        width: 96,
+        minWidth: 64,
+        visible: false,
+        formatter: cell => {
+          const v = String(cell.getValue() || '');
+          return v ? `<span class="qui-cell-ellipsis" title="${esc(v)}">${esc(v)}</span>` : '<span class="muted">—</span>';
+        },
+      },
+      {
+        title: '保存路径',
+        field: 'save_path',
+        width: 180,
+        minWidth: 80,
+        visible: false,
+        formatter: cell => {
+          const v = String(cell.getValue() || '');
+          return v ? `<span class="qui-cell-ellipsis mono" title="${esc(v)}">${esc(v)}</span>` : '<span class="muted">—</span>';
+        },
+      },
+  ];
+  clientTable = new Tabulator(host, {
+    data: initialRows,
+    layout: 'fitData',
+    height: '100%',
+    index: 'hash',
+    movableColumns: true,
+    resizableColumnFit: false,
+    columnDefaults: {
+      headerSort: false,
+    },
+    placeholder: '暂无匹配的种子任务',
+    columns: applySavedClientCols(baseColumns),
     rowFormatter: row => {
       const h = row.getData()?.hash;
       const el = row.getElement();
@@ -1157,13 +1302,14 @@ function ensureClientTable(initialRows = []) {
     });
   });
   clientTable.on('headerClick', (e, col) => {
+    if (e?.target?.closest?.('.tabulator-col-resize-handle')) return;
     const f = col.getField();
     if (!f || f === 'hash' || f === 'tags') return;
     if (clientSortField === f) {
       clientSortDir = clientSortDir === 'desc' ? 'asc' : 'desc';
     } else {
       clientSortField = f;
-      clientSortDir = (f === 'name' || f === 'tracker' || f === 'downloader') ? 'asc' : 'desc';
+      clientSortDir = (f === 'name' || f === 'tracker' || f === 'downloader' || f === 'category' || f === 'save_path' || f === 'eta') ? 'asc' : 'desc';
     }
     clientPage = 1;
     syncSortHeaderIndicators();
@@ -1178,15 +1324,6 @@ function ensureClientTable(initialRows = []) {
   });
   clientTable.on('tableBuilt', () => {
     clientTableBuilt = true;
-    const savedCols = loadSavedClientCols();
-    if (Array.isArray(savedCols) && savedCols.length) {
-      for (const sc of savedCols) {
-        const col = clientTable.getColumn(sc.field);
-        if (!col) continue;
-        if (sc.visible === false) col.hide();
-        else col.show();
-      }
-    }
     renderClientColMenu();
     syncSortHeaderIndicators();
     if (pendingClientRows) {

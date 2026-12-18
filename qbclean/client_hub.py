@@ -23,13 +23,17 @@ TR_STATE_NAMES = {
 
 TR_LIVE_FIELDS = [
     'id', 'hashString', 'name', 'totalSize', 'percentDone', 'status',
-    'rateUpload', 'rateDownload', 'uploadedEver', 'uploadRatio',
-    'addedDate', 'downloadDir', 'labels', 'error', 'errorString', 'trackers',
+    'rateUpload', 'rateDownload', 'uploadedEver', 'downloadedEver', 'uploadRatio',
+    'addedDate', 'doneDate', 'activityDate', 'eta', 'secondsSeeding',
+    'peersSendingToUs', 'peersGettingFromUs', 'trackerStats',
+    'downloadDir', 'labels', 'error', 'errorString', 'trackers',
 ]
 
 SORT_FIELDS = {
     'name', 'downloader', 'size', 'progress', 'bucket',
-    'dlspeed', 'upspeed', 'ratio', 'uploaded', 'tracker', 'added_on',
+    'seeders', 'leechers', 'dlspeed', 'upspeed', 'ratio',
+    'uploaded', 'downloaded', 'eta', 'seeding_time',
+    'completed_on', 'last_activity', 'tracker', 'category', 'save_path', 'added_on',
 }
 
 
@@ -90,7 +94,16 @@ def _normalize_qb_row(h: str, t: dict) -> dict:
         'upspeed': int(t.get('upspeed') or 0),
         'dlspeed': int(t.get('dlspeed') or 0),
         'uploaded': int(t.get('uploaded') or 0),
+        'downloaded': int(t.get('downloaded') or 0),
         'ratio': round(float(t.get('ratio') or 0.0), 2),
+        'seeders': int(t.get('num_seeds') or 0),
+        'seeders_total': int(t.get('num_complete') or 0),
+        'leechers': int(t.get('num_leechs') or 0),
+        'leechers_total': int(t.get('num_incomplete') or 0),
+        'eta': int(t.get('eta') or -1),
+        'seeding_time': int(t.get('seeding_time') or 0),
+        'completed_on': int(t.get('completion_on') or 0),
+        'last_activity': int(t.get('last_activity') or 0),
         'added_on': int(t.get('added_on') or 0),
         'save_path': str(t.get('save_path') or ''),
         'category': str(t.get('category') or ''),
@@ -114,6 +127,9 @@ def _normalize_tr_row(r: dict) -> dict | None:
     trks = r.get('trackers') or []
     trk_host = tracker_host(str(trks[0].get('announce') or '')) if trks and isinstance(trks[0], dict) else ''
     err_str = str(r.get('error_string') or '')
+    tstats = r.get('tracker_stats') or r.get('trackerStats') or []
+    s_tot = max((int(ts.get('seederCount', ts.get('seeder_count', -1)) or -1) for ts in tstats if isinstance(ts, dict)), default=-1)
+    l_tot = max((int(ts.get('leecherCount', ts.get('leecher_count', -1)) or -1) for ts in tstats if isinstance(ts, dict)), default=-1)
     return {
         'hash': 'tr:' + raw_h,
         'raw_hash': raw_h,
@@ -127,7 +143,16 @@ def _normalize_tr_row(r: dict) -> dict | None:
         'upspeed': int(r.get('rate_upload') or 0),
         'dlspeed': int(r.get('rate_download') or 0),
         'uploaded': int(r.get('uploaded_ever') or 0),
+        'downloaded': int(r.get('downloaded_ever') or 0),
         'ratio': round(max(0.0, float(r.get('upload_ratio') or 0.0)), 2),
+        'seeders': int(r.get('peers_sending_to_us') or 0),
+        'seeders_total': max(0, s_tot),
+        'leechers': int(r.get('peers_getting_from_us') or 0),
+        'leechers_total': max(0, l_tot),
+        'eta': int(r.get('eta') if r.get('eta') is not None else -1),
+        'seeding_time': int(r.get('seconds_seeding') or 0),
+        'completed_on': int(r.get('done_date') or 0),
+        'last_activity': int(r.get('activity_date') or 0),
         'added_on': int(r.get('added_date') or 0),
         'save_path': str(r.get('download_dir') or ''),
         'category': '',
@@ -702,10 +727,25 @@ class ClientSyncHub:
 
         sort_key = sort if sort in SORT_FIELDS else 'added_on'
         reverse = str(order or 'desc').lower() != 'asc'
-        if sort_key in ('name', 'downloader', 'bucket', 'tracker'):
+        if sort_key in ('name', 'downloader', 'bucket', 'tracker', 'category', 'save_path'):
             filtered.sort(key=lambda r: str(r.get(sort_key) or '').lower(), reverse=reverse)
+        elif sort_key == 'seeders':
+            filtered.sort(
+                key=lambda r: (int(r.get('seeders_total') or 0), int(r.get('seeders') or 0)),
+                reverse=reverse,
+            )
+        elif sort_key == 'leechers':
+            filtered.sort(
+                key=lambda r: (int(r.get('leechers_total') or 0), int(r.get('leechers') or 0)),
+                reverse=reverse,
+            )
+        elif sort_key == 'eta':
+            def _eta_key(r: dict) -> int:
+                v = int(r.get('eta') if r.get('eta') is not None else -1)
+                return v if 0 <= v < 8640000 else 999999999
+            filtered.sort(key=_eta_key, reverse=reverse)
         else:
-            filtered.sort(key=lambda r: r.get(sort_key) or 0, reverse=reverse)
+            filtered.sort(key=lambda r: float(r.get(sort_key) or 0), reverse=reverse)
 
         if limit and limit > 0:
             safe_limit = min(int(limit), 500)
