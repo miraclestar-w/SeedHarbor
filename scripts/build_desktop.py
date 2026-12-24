@@ -123,16 +123,28 @@ def main():
     arch = {'amd64': 'x64', 'x86_64': 'x64', 'arm64': 'arm64', 'aarch64': 'arm64'}.get(machine)
     if not arch:
         parser.error('Unsupported CPU: ' + machine)
-    from PIL import Image
     icon_dir = ROOT / 'build/desktop-icons'
     icon_dir.mkdir(parents=True, exist_ok=True)
     (icon_dir / 'seedharbor-build.json').write_text(json.dumps({
         'app_id': 'app.seedharbor.desktop', 'version': version,
         'platform': 'macos' if sys.platform == 'darwin' else 'windows', 'arch': arch}), encoding='utf-8')
-    with Image.open(ROOT / 'qbclean/static/brand/logo-128.png') as icon:
-        icon.convert('RGBA').resize((256, 256), Image.Resampling.LANCZOS).save(icon_dir / 'app.ico')
-        if sys.platform == 'darwin':
-            icon.convert('RGBA').resize((1024, 1024), Image.Resampling.LANCZOS).save(icon_dir / 'app.icns')
+    shutil.copy2(ROOT / 'qbclean/static/brand/favicon.ico', icon_dir / 'app.ico')
+    if sys.platform == 'darwin':
+        src_png = ROOT / 'qbclean/static/brand/logo-128.png'
+        with tempfile.TemporaryDirectory(prefix='seedharbor-iconset-') as icon_temp:
+            iconset = Path(icon_temp) / 'app.iconset'
+            iconset.mkdir()
+            for size, filename in (
+                (16, 'icon_16x16.png'), (32, 'icon_16x16@2x.png'),
+                (32, 'icon_32x32.png'), (64, 'icon_32x32@2x.png'),
+                (128, 'icon_128x128.png'), (256, 'icon_128x128@2x.png'),
+                (256, 'icon_256x256.png'), (512, 'icon_256x256@2x.png'),
+                (512, 'icon_512x512.png'), (1024, 'icon_512x512@2x.png'),
+            ):
+                subprocess.run(['sips', '-z', str(size), str(size), str(src_png),
+                    '--out', str(iconset / filename)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(['iconutil', '-c', 'icns', str(iconset),
+                '-o', str(icon_dir / 'app.icns')], check=True)
     with tempfile.TemporaryDirectory(prefix='seedharbor-licenses-') as license_temp:
         staged = Path(license_temp) / 'licenses'
         collect_licenses(staged)
