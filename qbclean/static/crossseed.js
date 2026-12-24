@@ -107,7 +107,11 @@ function crossResources(){
  return crossResourceCache=(resources||[]).map(g=>{
   const members=g.hashes.map(h=>tasks.get(h)).filter(Boolean),display=members.find(t=>t.media?.title)||members[0];
   const releaseInfo=releasePresentation(g.release);
-  const blocked=members.filter(t=>!t.resource_eligible),reason=blocked.length?blocked[0].protected?'关联任务所属站点完全保留':blocked[0].reasons.find(r=>r.includes('保护期')||r.includes('不允许'))||'关联任务受保护':'可整份清理';
+  const unsafe=members.filter(t=>!t.selectable);
+  const blocked=unsafe.length?unsafe:members.filter(t=>!t.resource_eligible);
+  const reason=unsafe.length
+   ?`不可勾选：${unsafe.slice(0,2).map(t=>`${downloaderName(t)}「${t.name}」(${t.state||'状态异常'}${t.progress!=null&&t.progress<0.9999?' '+(t.progress*100).toFixed(1)+'%':''})`).join('；')}${unsafe.length>2?` 等 ${unsafe.length} 个任务`:''}（未完成/校验/移动/缺文件）`
+   :(blocked.length?blocked[0].protected?'关联任务所属站点完全保留':blocked[0].reasons.find(r=>r.includes('保护期')||r.includes('不允许'))||'关联任务受保护':'可整份清理');
   return {...g,releaseInfo,release_origin:releaseInfo.origin,release_tags:releaseInfo.tags,...resourceActivity(members,data.captured_at,g.storage_coverage?.unmeasured?null:g.allocated),members,display,title:display?.media?.title||display?.name||'未命名资源',amount:measuredStorage(g),eligibility:g.eligible?'allowed':canSelectCross(g)?'protected':'blocked',reason,
    search:[releaseInfo.search,...members.map(t=>[t.name,t.media?.title,t.save_path,t.content_path,t.tags,t.category].join(' '))].join(' ').toLowerCase()};
  });
@@ -288,8 +292,8 @@ function renderCrossSiteGrid(sites){
 function ensureCrossTables(groups){
  if(!crossTable){
   crossTable=new Tabulator('#cross-resource-table',{...crossTableOptions(),maxHeight:580,data:crossGridRows(groups),pagination:true,paginationSize:50,paginationSizeSelector:[25,50,100],paginationButtonCount:3,paginationCounter:'rows',paginationOutOfRange:'first',initialSort:[{column:'amount',dir:'desc'}],rowFormatter:row=>{const el=row.getElement(),g=row.getData();el.dataset.resourceRow=g.id;el.tabIndex=0;el.setAttribute('aria-selected',String(crossSelected.has(g.id)));el.classList.toggle('cross-selected-row',crossSelected.has(g.id));el.classList.toggle('cross-multi-row',g.site_count>1);el.classList.toggle('cross-protected-row',!g.eligible);},columns:[
-   {title:'选择',field:'pick',width:compactResourceLayout()?34:54,minWidth:34,headerSort:false,resizable:false,formatter:cell=>{const g=cell.getRow().getData();return `<input type="checkbox" data-cross-resource="${esc(g.id)}" ${crossSelected.has(g.id)?'checked':''} ${canSelectCross(g)&&!busy?'':'disabled'} aria-label="选择资源 ${esc(g.title)}">`;}},
-   {...filterColumn('资源 / 保存位置','title'),minWidth:140,widthGrow:3,variableHeight:true,formatter:cell=>{const g=cell.getRow().getData();return `<div class="grid-resource-title"><div class="resource-name-line"><button class="task-name" data-cross-group="${esc(g.id)}" title="${esc(g.title)}">${esc(g.title)}</button><span class="task-count-badge ${g.eligible?'':'protected'}" title="${esc(g.reason)}">${g.task_count} 任务</span></div><div class="resource-reference-line">${isReusedResource(g)?'<span class="sharing-label">复用做种</span>':''}<span class="cross-path" title="${esc(g.path)}">${esc(g.path)}</span>${pathCopyButton(g.path)}</div><div class="mobile-official-origin">${resourceOriginCell(g)}</div><div class="mobile-resource-sites"><span title="${esc(g.sites.map(siteName).join(' · '))}">${esc(g.sites.map(siteName).join(' · '))}</span></div></div>`;}},
+   {title:'选择',field:'pick',width:compactResourceLayout()?34:54,minWidth:34,headerSort:false,resizable:false,formatter:cell=>{const g=cell.getRow().getData();return `<input type="checkbox" data-cross-resource="${esc(g.id)}" ${crossSelected.has(g.id)?'checked':''} ${canSelectCross(g)&&!busy?'':'disabled'} title="${esc(g.reason)}" aria-label="选择资源 ${esc(g.title)}">`;}},
+   {...filterColumn('资源 / 保存位置','title'),minWidth:140,widthGrow:3,variableHeight:true,formatter:cell=>{const g=cell.getRow().getData();return `<div class="grid-resource-title"><div class="resource-name-line"><button class="task-name" data-cross-group="${esc(g.id)}" title="${esc(g.title)}">${esc(g.title)}</button><span class="task-count-badge ${g.eligible?'':'protected'}" title="${esc(g.reason)}">${g.task_count} 任务</span>${!canSelectCross(g)?`<span class="tag amber" title="${esc(g.reason)}">不可选</span>`:''}</div><div class="resource-reference-line">${isReusedResource(g)?'<span class="sharing-label">复用做种</span>':''}<span class="cross-path" title="${esc(g.path)}">${esc(g.path)}</span>${pathCopyButton(g.path)}</div><div class="mobile-official-origin">${resourceOriginCell(g)}</div><div class="mobile-resource-sites"><span title="${esc(g.sites.map(siteName).join(' · '))}">${esc(g.sites.map(siteName).join(' · '))}</span></div></div>`;}},
    {...filterColumn('官种归属','release_origin','choices',false,()=>releaseOriginChoices(crossResources())),minWidth:145,width:160,variableHeight:true,headerSort:false,headerTooltip:'根据任务名及文件名推断的原发布站，与当前做种站点分开。点击归属可查看依据并校对。',formatter:cell=>resourceOriginCell(cell.getRow().getData())},
    {...filterColumn('做种站点','sites','choices',false,()=>data.sites.map(s=>[s.id,s.name])),minWidth:220,widthGrow:2,headerSort:false,formatter:cell=>resourceStationChips(cell.getRow().getData().sites)},
    {...filterColumn('任务','task_count','number'),minWidth:100,width:100,sorter:'number',hozAlign:'right',formatter:cell=>`<span class="metric-tasks">${number(cell.getValue())}</span>`},
@@ -350,13 +354,32 @@ function openCrossGroup(id,resume=false){
  const g=crossResources().find(g=>g.id===id);if(!g)return;
  if(!resume||resourceDetailState.id!==id)resourceDetailState={id,query:'',page:1};
  const state=resourceDetailState,members=[...g.members].sort((a,b)=>(b.uploaded||0)-(a.uploaded||0));
- modal('资源关联的做种任务',`${releaseDetail(g.release)}${sharingDetail(g)}<p class="muted">${number(g.task_count)} 个任务 · ${number(g.site_count)} 个站点 · 按累计上传排序。上传量来自各下载器任务，多 tracker 任务无法按站点拆分。</p><input id="resource-task-search" type="search" aria-label="搜索关联任务" placeholder="搜索任务名、站点、标签或路径" value="${esc(state.query)}"><div class="table-scroll resource-members-scroll"><table class="resource-members-table"><thead><tr><th>下载器 / 站点</th><th>任务 / 保存位置</th><th>文件数</th><th>累计上传</th><th>分享率</th><th>做种天数</th></tr></thead><tbody id="resource-task-body"></tbody></table></div><div class="station-task-pages"><span id="resource-task-count"></span><button id="resource-task-prev" class="button small">上一页</button><button id="resource-task-next" class="button small">下一页</button></div>`, 'resource-tasks-dialog');
+ modal('资源关联的做种任务',`${!canSelectCross(g)?`<div class="info-box">${esc(g.reason)}</div>`:''}${releaseDetail(g.release)}${sharingDetail(g)}<p class="muted">${number(g.task_count)} 个任务 · ${number(g.site_count)} 个站点 · 按累计上传排序。上传量来自各下载器任务，多 tracker 任务无法按站点拆分。</p><input id="resource-task-search" type="search" aria-label="搜索关联任务" placeholder="搜索任务名、站点、标签或路径" value="${esc(state.query)}"><div class="table-scroll resource-members-scroll"><table class="resource-members-table"><thead><tr><th>下载器 / 站点</th><th>任务 / 保存位置</th><th>文件数</th><th>累计上传</th><th>分享率</th><th>做种天数</th></tr></thead><tbody id="resource-task-body"></tbody></table></div><div class="station-task-pages"><span id="resource-task-count"></span><button id="resource-task-prev" class="button small">上一页</button><button id="resource-task-next" class="button small">下一页</button></div>`, 'resource-tasks-dialog');
  const render=()=>{
   const rows=resourceMemberRows(members,state.query),pages=Math.max(1,Math.ceil(rows.length/50));state.page=Math.min(state.page,pages);
-  $('#resource-task-body').innerHTML=rows.slice((state.page-1)*50,state.page*50).map(t=>`<tr><td><span class="client-tag">${esc(downloaderName(t))}</span><div>${esc(t.sites.map(siteName).join(' · '))}</div></td><td><button class="task-name" data-inspect="${esc(t.hash)}" data-from-group="${esc(id)}">${esc(t.media?.title||t.name)}</button>${officialBadge(releasePresentation(t.release))}${t.media?`<div><button class="text-button media-button" data-media="${esc(t.media.key)}">${t.media.status==='suggested'?'确认候选中文名':'匹配 / 校对中文名'} ↗</button></div>`:''}<div class="path-value">${esc(t.content_path||t.save_path)}</div></td><td>${number(g.member_file_counts?.[t.hash])}</td><td class="metric-files">${bytes(t.uploaded)}</td><td>${t.ratio==null||t.ratio<0?'未知':t.ratio>=1e12?'∞':Number(t.ratio).toFixed(2)}</td><td class="metric-trackers">${t.seeding_time==null?'未知':(t.seeding_time/86400).toFixed(1)}</td></tr>`).join('')||empty('没有匹配的关联任务。',6);
+  $('#resource-task-body').innerHTML=rows.slice((state.page-1)*50,state.page*50).map(t=>`<tr><td><span class="client-tag">${esc(downloaderName(t))}</span><div>${esc(t.sites.map(siteName).join(' · '))}</div></td><td><button class="task-name" data-inspect="${esc(t.hash)}" data-from-group="${esc(id)}">${esc(t.media?.title||t.name)}</button>${!t.selectable?` <span class="tag amber">不可清理：${esc(t.state||'未完成/异常')}${t.progress!=null&&t.progress<0.9999?' · '+(t.progress*100).toFixed(1)+'%':''}</span> <button type="button" class="text-button" data-remove-stuck-hash="${esc(t.hash)}" data-remove-stuck-client="${esc(t.client_id||(t.hash.startsWith('tr:')?'transmission':'qb'))}" title="仅从下载器移除此未完成/异常任务，保留硬盘文件">仅移除任务</button>`:''}${officialBadge(releasePresentation(t.release))}${t.media?`<div><button class="text-button media-button" data-media="${esc(t.media.key)}">${t.media.status==='suggested'?'确认候选中文名':'匹配 / 校对中文名'} ↗</button></div>`:''}<div class="path-value">${esc(t.content_path||t.save_path)}</div></td><td>${number(g.member_file_counts?.[t.hash])}</td><td class="metric-files">${bytes(t.uploaded)}</td><td>${t.ratio==null||t.ratio<0?'未知':t.ratio>=1e12?'∞':Number(t.ratio).toFixed(2)}</td><td class="metric-trackers">${t.seeding_time==null?'未知':(t.seeding_time/86400).toFixed(1)}</td></tr>`).join('')||empty('没有匹配的关联任务。',6);
   $('#resource-task-count').textContent=`${number(rows.length)} / ${number(g.task_count)} 个任务 · ${state.page} / ${pages} 页`;
   $('#resource-task-prev').disabled=state.page<=1;$('#resource-task-next').disabled=state.page>=pages;
  };
+ on('#resource-task-body','click',async e=>{
+  const rmBtn=e.target.closest('[data-remove-stuck-hash]');
+  if(!rmBtn||busy)return;
+  const h=rmBtn.dataset.removeStuckHash,cid=rmBtn.dataset.removeStuckClient||'qb';
+  rmBtn.disabled=true;rmBtn.textContent='移除中…';
+  try{
+   await api('client/action',{client_id:cid,hashes:[h],action:'delete_task'});
+   toast('已从下载器移除该异常任务（硬盘文件已保留），正在刷新列表…');
+   rmBtn.textContent='已移除';
+   if(typeof reload==='function'){
+    await reload();
+    if(crossResources().some(item=>item.id===id))openCrossGroup(id,true);
+    else $('#dialog')?.close();
+   }
+  }catch(err){
+   rmBtn.disabled=false;rmBtn.textContent='仅移除任务';
+   toast('移除失败：'+(err.message||err));
+  }
+ });
  on('#resource-task-search','input',e=>{state.query=e.target.value;state.page=1;render();});
  on('#resource-task-prev','click',()=>{state.page--;render();});on('#resource-task-next','click',()=>{state.page++;render();});render();
 }

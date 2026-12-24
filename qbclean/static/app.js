@@ -436,7 +436,7 @@ async function pollJob(){
     if(job.status!=='error')toast(job.status==='cancelled'?'核实已中断。':'结果核实完成，当前筛选保持不变。');
    }else{
     policy=(await api('bootstrap')).policy;savedSitePolicy=structuredClone(policy);await reload();
-    if(job?.status==='error')notice(job.message);else if(job?.status==='cancelled')toast(job.message||'任务已中断（已完成部分已保留）。');else if(data?.cache?.needs_refresh)notice(data.cache.refresh_reason||'数据仍待同步，请同步下载器变化后继续审核。');else if(job){notice('');toast('操作完成，列表已更新。');}
+    if(job?.status==='error'){notice(job.message);toast('操作未完成：'+job.message);}else if(job?.status==='cancelled')toast(job.message||'任务已中断（已完成部分已保留）。');else if(data?.cache?.needs_refresh)notice(data.cache.refresh_reason||'数据仍待同步，请同步下载器变化后继续审核。');else if(job){notice('');toast('操作完成，列表已更新。');}
     await loadHistoryStats();
    }
    lastJobId='';setBusy(false);jobResultView=null;
@@ -499,7 +499,7 @@ on('#dialog','click',e=>{const dismiss=dialogBackdropDown&&historyBackdropHit(e)
 on('#sync-labels-button','click',()=>launch('sync-labels'));
 on('#label-search','input',renderQbMetadata);
 on('#qb-label-list','click',e=>{const b=e.target.closest('[data-label-type]');if(!b)return;crossColumnFilters={};const field=b.dataset.labelType==='tag'?'tags':'categories';crossColumnFilters[field]={values:[b.dataset.labelValue]};$('#cross-task-search').value='';$('#cross-kind').value='all';$('#cross-only-selected').checked=false;showPage('crossseed');applyCrossTableFilters();toast('已筛选资源：'+b.dataset.labelValue+'；仍排除保留站点的资源。');});
-on('#refresh-button','click',()=>launch(data?.files_complete?'refresh':'details'));
+on('#refresh-button','click',()=>launch(data?.files_complete?'refresh?include_disk=true':'details?include_disk=true'));
 on('#cache-sync','click',()=>launch('refresh'));on('#cache-disk','click',()=>launch('disk'));
 on('#force-qb','click',()=>launch('details?force=true'));on('#force-disk','click',()=>launch('disk?force=true'));
 on('#details-button','click',()=>launch('details'));
@@ -614,7 +614,7 @@ async function previewSelection(deleteFiles=$('#delete-task-files').checked,sele
  if(previewPending)return;
  if(busy)throw Error('请等待当前操作完成');
  $('#delete-task-files').checked=deleteFiles;
- const requested={...(selection||{hashes:[...selected],orphan_paths:[...orphans]}),allow_protected:true,allow_unmeasured:deleteFiles,delete_task_files:deleteFiles};
+ const requested={...(selection||{hashes:[...selected],orphan_paths:[...orphans]}),allow_protected:true,allow_unmeasured:deleteFiles,delete_task_files:deleteFiles,auto_sync:true};
  previewPending=true;previewSession=null;activePlan=null;renderReadyPreview();setBusy(true);notice('');
  previewProgress({started:Date.now()/1000,message:'正在提交所选任务…'});
  try{const job=await submitJobRequest('preview',requested);lastJobId=job.id;await poll();}
@@ -631,7 +631,7 @@ function showPlan(plan){
  on('#execute-text','input',update);for(const id of ['confirm-protected','confirm-unmeasured'])if($('#'+id))on('#'+id,'change',update);
  on('#execute-button','click',async()=>{
   if(!allowed()){if(session.current()&&activePlan?.id!==plan.id){button.disabled=true;toast('清理清单已失效，请按当前选择重新预览。');}return;}
-  const request={plan_id:plan.id,confirmation:input.value,confirm_protected:Boolean($('#confirm-protected')?.checked),confirm_unmeasured:Boolean($('#confirm-unmeasured')?.checked)};
+  const request={plan_id:plan.id,confirmation:input.value,confirm_protected:Boolean($('#confirm-protected')?.checked),confirm_unmeasured:Boolean($('#confirm-unmeasured')?.checked),auto_sync_disk:true};
   submitting=true;button.disabled=true;activePlan=null;jobResultView=backgroundView();setBusy(true);
   $('#job').classList.remove('hidden');$('#job-message').textContent='正在提交已审核清单…';$('#job-number').textContent='';$('#job-progress').removeAttribute('value');
   try{

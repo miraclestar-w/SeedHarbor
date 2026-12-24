@@ -149,6 +149,7 @@ class Selection(BaseModel):
     keep_sites: list[str] = Field(default_factory=list)
     allow_protected: bool = False
     allow_unmeasured: bool = False
+    auto_sync: bool = False
 
 
 class ResourceSites(BaseModel):
@@ -160,6 +161,7 @@ class Execute(BaseModel):
     confirmation: str
     confirm_protected: bool = False
     confirm_unmeasured: bool = False
+    auto_sync_disk: bool = False
 
 
 class ReleaseGroupMapping(BaseModel):

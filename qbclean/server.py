@@ -1169,9 +1169,24 @@ def sync_qb(progress, include_details=False, force=False):
         qb.close()
 
 
+def _maybe_sync_disk_after_qb(progress):
+    if (
+        state.connection.ssh_enabled
+        and state.connection.ssh_host
+        and state.snapshot
+        and state.snapshot.get('files_complete')
+        and root_paths(state.snapshot, state.policy)
+    ):
+        sync_disk(lambda done, total, msg: progress(done, total, '核对 NAS · ' + msg), force=False)
+
+
 @app.post("/api/refresh")
-def refresh():
-    return start_job('同步下载器变化', lambda progress: sync_qb(progress))
+def refresh(include_disk: bool = False):
+    def work(progress):
+        sync_qb(progress)
+        if include_disk:
+            _maybe_sync_disk_after_qb(progress)
+    return start_job('同步下载器与 NAS 变化' if include_disk else '同步下载器变化', work)
 
 
 @app.post("/api/sync-labels")
@@ -1202,9 +1217,26 @@ def task_detail(torrent_hash: str, offset: int = Query(0, ge=0), limit: int = Qu
 
 
 @app.post("/api/details")
-def details(force: bool = False):
-    return start_job('完整重读下载器明细' if force else '增量更新任务明细',
-                     lambda progress: sync_qb(progress, include_details=True, force=force))
+def details(force: bool = False, include_disk: bool = False):
+    def work(progress):
+        sync_qb(progress, include_details=True, force=force)
+        if include_disk:
+            _maybe_sync_disk_after_qb(progress)
+    return start_job('完整重读下载器明细' if force else ('同步明细与 NAS 变化' if include_disk else '增量更新任务明细'), work)
+
+
+def sync_disk(progress, force: bool = False):
+    snap = dict(state.snapshot)
+    previous = state.disk_cache
+    known = {f['path']: stat_signature(f) for f in previous['files']} if previous and not force else None
+    known_dirs = {d['path']: stat_signature(d) for d in previous.get('directories', [])} if previous and not force else None
+    progress(0, 0, f"核对 NAS 文件元数据；复用 {len(known or {})} 条本地记录，仅传回变化项")
+    with nas_client(state.connection) as nas:
+        result = nas.run({"op": "scan", "roots": root_paths(snap, state.policy),
+                          "excludes": scan_excludes(snap, state.policy), 'known': known, 'known_dirs': known_dirs})
+    snap['disk'] = merge_disk(previous, result)
+    snap['disk_scope_pending'] = []
+    store_snapshot(snap)
 
 
 @app.post("/api/disk")
@@ -1213,19 +1245,7 @@ def disk(force: bool = False):
         raise HTTPException(400, "请先完成任务明细扫描")
     if not root_paths(state.snapshot, state.policy):
         raise ValueError('扫描范围为空，请在“目录与连接 → 扫描目录”添加目录')
-    def work(progress):
-        snap = dict(state.snapshot)
-        previous = state.disk_cache
-        known = {f['path']: stat_signature(f) for f in previous['files']} if previous and not force else None
-        known_dirs = {d['path']: stat_signature(d) for d in previous.get('directories', [])} if previous and not force else None
-        progress(0, 0, f"核对 NAS 文件元数据；复用 {len(known or {})} 条本地记录，仅传回变化项")
-        with nas_client(state.connection) as nas:
-            result = nas.run({"op": "scan", "roots": root_paths(snap, state.policy),
-                              "excludes": scan_excludes(snap, state.policy), 'known': known, 'known_dirs': known_dirs})
-        snap['disk'] = merge_disk(previous, result)
-        snap['disk_scope_pending'] = []
-        store_snapshot(snap)
-    return start_job("完整重读 NAS 文件" if force else "增量核对 NAS 文件", work)
+    return start_job("完整重读 NAS 文件" if force else "增量核对 NAS 文件", lambda progress: sync_disk(progress, force=force))
 
 
 @app.post("/api/plan")
@@ -1264,9 +1284,28 @@ def preview(selection: Selection):
         if not state.snapshot:
             raise HTTPException(400, '请先读取任务')
         snapshot, policy, connection = state.snapshot, state.policy.model_copy(deep=True), state.connection
+
         def work(progress):
+            nonlocal snapshot, policy, connection, selection
+            if selection.auto_sync:
+                progress(0, 0, '清理前自动同步下载器与 NAS 变化…')
+                sync_qb(lambda d, t, m: progress(d, t, '清理前同步 · ' + m))
+                _maybe_sync_disk_after_qb(progress)
+                with state.lock:
+                    snapshot = state.snapshot
+                    policy = state.policy.model_copy(deep=True)
+                    connection = state.connection
+                # Drop any selected hashes or orphan paths that already disappeared during pre-sync.
+                cur_hashes = {t['hash'] for t in snapshot.get('torrents', [])}
+                cur_disk = {f['path'] for f in (snapshot.get('disk') or {}).get('files', [])}
+                kept_hashes = [h for h in selection.hashes if h in cur_hashes]
+                kept_orphans = [p for p in selection.orphan_paths if (not cur_disk or p in cur_disk)]
+                if not kept_hashes and not kept_orphans and not selection.resource_ids:
+                    raise ValueError('自动同步后发现所选任务或残留文件已全部不存在，无需清理（页面数据已自动刷新）')
+                selection = selection.model_copy(update={'hashes': kept_hashes, 'orphan_paths': kept_orphans})
             return build_plan(snapshot, policy, connection, selection, progress, background=True)['id']
-        return start_job('生成清理预览', work, kind='preview')
+
+        return start_job('同步并生成清理预览' if selection.auto_sync else '生成清理预览', work, kind='preview')
 
 
 @app.get('/api/plan/{ident}')
@@ -1451,7 +1490,10 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
                 report["space"] = {"before": result["space"]}
                 checkpoint()
             if any(not r["ok"] for r in result["results"]):
-                raise ValueError("文件自预览后发生变化，或已无法访问；尚未移除任务，请重新扫描")
+                bad = [r for r in result["results"] if not r.get("ok")]
+                samples = [os.path.basename(str(r.get("path") or "")) for r in bad[:2] if r.get("path")]
+                sample_txt = f"（如 {'、'.join(samples)}{' 等' if len(bad) > 2 else ''}）" if samples else ""
+                raise ValueError(f"{len(bad)} 个文件自预览后发生变化或已不存在{sample_txt}；尚未移除任务，请先点击「核对 NAS 变化」刷新后再清理")
         # Recheck after the potentially long preflight, immediately before the first write.
         if task_fingerprint(qb.infos()) != plan["task_fingerprint"]:
             raise ValueError("核对期间任务发生变化，已停止")
@@ -1582,7 +1624,7 @@ def execute_plan(plan, progress, confirm_protected=False, confirm_unmeasured=Fal
         qb.close()
 
 
-def execute_and_sync(plan, progress, confirm_protected=False, confirm_unmeasured=False):
+def execute_and_sync(plan, progress, confirm_protected=False, confirm_unmeasured=False, auto_sync_disk=False):
     """Finish the reviewed cleanup, then refresh downloader metadata in the same job."""
     try:
         execute_plan(plan, progress, confirm_protected, confirm_unmeasured)
@@ -1596,12 +1638,30 @@ def execute_and_sync(plan, progress, confirm_protected=False, confirm_unmeasured
                 save('last_report.json', report)
                 save('execution-' + plan['id'] + '.json', report)
                 return
-            progress(0, 0, '清理已结束，正在自动同步下载器变化')
+            progress(0, 0, '清理已结束，正在自动同步下载器与 NAS 变化')
             try:
                 sync_qb(lambda done, total, message: progress(done, total, '自动同步 · ' + message))
+                disk_synced = False
+                if (
+                    auto_sync_disk
+                    and (plan.get('files') or report.get('status') == 'error')
+                    and state.connection.ssh_enabled
+                    and state.connection.ssh_host
+                    and state.disk_cache
+                    and state.snapshot
+                    and state.snapshot.get('files_complete')
+                    and root_paths(state.snapshot, state.policy)
+                ):
+                    try:
+                        sync_disk(lambda done, total, message: progress(done, total, '自动核对 NAS · ' + message), force=False)
+                        disk_synced = True
+                    except Exception:
+                        pass
                 pending = bool(state.snapshot.get('needs_refresh'))
                 report['auto_sync'] = {'status': 'pending' if pending else 'done', 'finished': time.time(),
-                                       'message': state.snapshot.get('refresh_reason', '') if pending else '任务列表已自动更新，NAS 磁盘缓存已保留'}
+                                       'message': state.snapshot.get('refresh_reason', '') if pending else (
+                                           '任务列表与 NAS 变化已自动更新' if disk_synced else '任务列表已自动更新，NAS 磁盘缓存已保留'
+                                       )}
             except Exception as exc:
                 # An offline downloader must not turn a successful deletion into a failed deletion.
                 message = str(exc) if isinstance(exc, (ValueError, RuntimeError)) else type(exc).__name__
@@ -1640,7 +1700,7 @@ def execute(req: Execute):
         # Allocation and consumption share one lock. Even a fast completed job
         # cannot allow a concurrent request to reuse this one-time plan.
         save("plan-" + selected_plan["id"] + ".json", selected_plan)
-        response = start_job("执行审核清单", lambda progress: execute_and_sync(selected_plan, progress, req.confirm_protected, req.confirm_unmeasured), kind="execute")
+        response = start_job("执行审核清单", lambda progress: execute_and_sync(selected_plan, progress, req.confirm_protected, req.confirm_unmeasured, req.auto_sync_disk), kind="execute")
         response["plan_id"] = selected_plan["id"]
         state.plans.pop(req.plan_id, None)
         return response

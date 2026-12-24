@@ -368,6 +368,19 @@ def create_router(*, current_state, idle_required, data_view, store_snapshot,
                 tr.close()
 
         hub.invalidate(config)
+        if req.action == 'delete_task' and acted > 0:
+            removed_set = set(qb_hashes) | set(tr_hashes)
+            with state.lock:
+                snap = state.snapshot
+                if snap and isinstance(snap.get('torrents'), list):
+                    kept_torrents = [t for t in snap['torrents'] if t.get('hash') not in removed_set]
+                    if len(kept_torrents) != len(snap['torrents']):
+                        next_snap = {**snap, 'torrents': kept_torrents}
+                        if isinstance(snap.get('files'), dict):
+                            next_snap['files'] = {k: v for k, v in snap['files'].items() if k not in removed_set}
+                        if isinstance(snap.get('details'), dict):
+                            next_snap['details'] = {k: v for k, v in snap['details'].items() if k not in removed_set}
+                        store_snapshot(next_snap)
         return {'ok': True, 'action': req.action, 'count': acted}
 
     @router.get('/api/client/torrent-detail')
